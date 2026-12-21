@@ -24,7 +24,7 @@ public final class DiscordPresence {
      * Folder (with a trailing slash) that holds the animated icons default.gif, h000.gif ... h350.gif.
      * config/astravisuals/rpc.json {"iconBase": "https://.../"} overrides it.
      */
-    private static final String ICON_BASE = "https://ghostvisuals.xyz/rpc-icons/";
+    private static final String ICON_BASE = "https://ghostvisuals.xyz/rpc-icons/v2/";
     private static final int OP_HANDSHAKE = 0, OP_FRAME = 1, OP_CLOSE = 2, OP_PING = 3, OP_PONG = 4;
     private static final long RETRY_MS = 15_000, REFRESH_MS = 30_000, MIN_GAP_MS = 5_000;
 
