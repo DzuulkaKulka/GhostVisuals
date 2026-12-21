@@ -1,23 +1,35 @@
 package com.astravisuals.client.gui;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
 
 public final class AstraMark {
     private AstraMark() {}
 
+    private static final Identifier ECHO = layer("echo"), BODY = layer("body"), SHADE = layer("shade"),
+            FACE = layer("face");
+    /** Edge of the textured square the ghost is drawn in, in GUI units. */
+    private static final float SIZE = 30f;
+
+    private static Identifier layer(String name) {
+        return Identifier.fromNamespaceAndPath("astravisuals", "textures/logo/" + name + ".png");
+    }
+
+    /** The Ghost mark, centred on (x, y - 1). The layers are white, so the theme colour can tint them. */
     static void draw(GuiGraphicsExtractor g,float x,float y,float intro,int color,float alpha,boolean animate) {
         double phase = animate ? System.nanoTime()*2.5e-9 : 0;
-        y += (float)Math.sin(phase)*1.25f;
         float a = alpha * Math.clamp(intro*2,0f,1f);
-        int tint = Theme.mulAlpha(Theme.mix(color|0xff000000,0xffffffff,.28f),a);
-        int dark = Theme.mulAlpha(0xff101016,a);
-        RenderUtils.dot(g,x,y-2,12,Theme.mulAlpha(tint,.12f));
-        RenderUtils.dot(g,x,y-2,9,tint);
-        RenderUtils.rounded(g,x-9,y-2,18,9,1,tint);
-        for(int i=-1;i<=1;i++) RenderUtils.dot(g,x+i*6,y+6+(float)Math.sin(phase+i)*.65f,3,tint);
-        float eye = animate ? (float)Math.max(0,1-Math.pow(Math.max(0,Math.cos(phase*.7)),90)) : 1f;
-        for(int i:new int[]{-1,1}) Sdf.line(g,x+i*3.2f,y-2-eye,x+i*3.2f,y-2+eye,3,dark);
-        RenderUtils.dot(g,x,y+3,1.35f,dark);
+        float left = x - SIZE/2f + 1f;
+        float top = y - 1f - SIZE/2f + (float)Math.sin(phase)*1.25f;
+        int accent = color | 0xff000000;
+        // the trail follows a moment behind the body
+        float lag = animate ? (float)(Math.sin(phase - .9) - Math.sin(phase))*1.25f : 0f;
+        ImgSdf.draw(g,ECHO,left,top+lag,SIZE,SIZE,0,Theme.mulAlpha(Theme.mix(accent,0xffffffff,.12f),a));
+        ImgSdf.draw(g,BODY,left,top,SIZE,SIZE,0,Theme.mulAlpha(0xffffffff,a));
+        ImgSdf.draw(g,SHADE,left,top,SIZE,SIZE,0,Theme.mulAlpha(Theme.isMono() ? 0xff8f95b4 : accent,a));
+        float open = animate ? (float)Math.max(.12,1-Math.pow(Math.max(0,Math.cos(phase*.7)),90)) : 1f;
+        float eyes = SIZE*.39f;
+        ImgSdf.draw(g,FACE,left,top+eyes*(1-open),SIZE,SIZE*open,0,Theme.mulAlpha(0xffffffff,a));
     }
 
     public static void title(GuiGraphicsExtractor g,int width,float opacity) {

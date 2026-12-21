@@ -103,6 +103,7 @@ public class AstraClient implements ClientModInitializer {
             ModuleManager.getInstance().onTick();
         });
 
+        com.astravisuals.client.gui.GhostMenuScreen.registerReturnButton();
         AstraMod.LOGGER.info("Ghost client initialized");
     }
 

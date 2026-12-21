@@ -6,6 +6,8 @@ import com.astravisuals.client.module.Module;
 import com.astravisuals.client.module.ModuleManager;
 import com.astravisuals.client.module.modules.visuals.MainMenu;
 import com.mojang.realmsclient.RealmsMainScreen;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -82,6 +84,54 @@ public class GhostMenuScreen extends Screen {
         if (current != null && current.getClass() == TitleScreen.class && wanted()) {
             mc.setScreenAndShow(new GhostMenuScreen());
         }
+    }
+
+    private static final float BACK_X = 8f, BACK_Y = 5f, BACK_H = 20f;
+
+    private static boolean offersReturn(Screen screen) {
+        MainMenu menu = module();
+        return classic && menu != null && menu.isEnabled() && screen.getClass() == TitleScreen.class
+                && !Minecraft.getInstance().isDemo();
+    }
+
+    private static String returnLabel() {
+        return Minecraft.getInstance().options.languageCode.startsWith("pl") ? "Menu GhostVisuals" : "GhostVisuals menu";
+    }
+
+    private static float returnWidth() {
+        return RenderUtils.stringWidth(Msdf.Face.MEDIUM, returnLabel()) * .8f + 35f;
+    }
+
+    /** A button in the corner of the classic title screen that brings this menu back. */
+    public static void registerReturnButton() {
+        ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            if (screen.getClass() != TitleScreen.class) return;
+            ScreenEvents.afterExtract(screen).register((s, ctx, mx, my, delta) -> {
+                if (!offersReturn(s)) return;
+                float width = returnWidth();
+                boolean over = inside(mx, my, BACK_X, BACK_Y, width, BACK_H);
+                RenderUtils.rounded(ctx, BACK_X, BACK_Y, width, BACK_H, BACK_H / 2f,
+                        Theme.withAlpha(0x101116, over ? .88f : .66f));
+                RenderUtils.border(ctx, BACK_X, BACK_Y, width, BACK_H, BACK_H / 2f,
+                        Theme.withAlpha(0xFFFFFF, over ? .34f : .14f));
+                ctx.pose().pushMatrix();
+                ctx.pose().translate(BACK_X + 14, BACK_Y + BACK_H / 2f);
+                ctx.pose().scale(.6f, .6f);
+                AstraMark.draw(ctx, 0, 1, 1, Theme.accent(), 1f,
+                        Theme.guiAnimations());
+                ctx.pose().popMatrix();
+                RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, returnLabel(), BACK_X + 26, BACK_Y + BACK_H / 2f,
+                        white(over ? 1f : .86f), .8f);
+            });
+            ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
+                if (event.button() != 0 || !offersReturn(s)
+                        || !inside(event.x(), event.y(), BACK_X, BACK_Y, returnWidth(), BACK_H)) return true;
+                click();
+                classic = false;
+                client.setScreenAndShow(new GhostMenuScreen());
+                return false;
+            });
+        });
     }
 
     private String tr(String pl, String en) {
