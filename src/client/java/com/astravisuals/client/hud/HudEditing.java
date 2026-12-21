@@ -17,16 +17,9 @@ import java.util.Map;
 
 /**
  * Interactive editing of the HUD (drag, merge, detach, scale, options menu).
- * Used by the layout editor screen and, automatically, while the chat is open.
+ * Used by the layout editor screen.
  */
 public final class HudEditing {
-
-    private static final HudEditing CHAT = new HudEditing();
-
-    /** Shared instance used while the chat screen is open. */
-    public static HudEditing chat() {
-        return CHAT;
-    }
 
     private static final float SNAP = 5f;
     private static final float MIN_SCALE = 0.10f;
@@ -143,8 +136,13 @@ public final class HudEditing {
         menuOpen = true;
     }
 
+    /** Options visible right now; hidden sub-options take no space. */
+    private List<Setting> shownOptions() {
+        return menuOptions.stream().filter(Setting::isShown).toList();
+    }
+
     private float menuHeight() {
-        float h = SLIDER_H + (menuOptions.size() + menuItems.size()) * rowHeight + 8f;
+        float h = SLIDER_H + (shownOptions().size() + menuItems.size()) * rowHeight + 8f;
         if (!menuOptions.isEmpty() && !menuItems.isEmpty()) h += 5f;
         return h;
     }
@@ -235,8 +233,19 @@ public final class HudEditing {
         RenderUtils.dot(ctx, tx + tw * t, ty + 1.5f, sliding ? 4.6f : 4f, Theme.mulAlpha(INK, p));
 
         float iy = y + SLIDER_H + 4f;
-        for (int i = 0; i < menuOptions.size(); i++, iy += rowHeight) {
-            Setting s = menuOptions.get(i);
+        List<Setting> shown = shownOptions();
+        // one shared box behind a toggle and the sub-options that belong to it
+        for (int i = 0; i < shown.size(); i++) {
+            int end = i + 1;
+            while (end < shown.size() && shown.get(end).isConditional()) end++;
+            if (end > i + 1) {
+                RenderUtils.rounded(ctx, menuX + 3f, iy + i * rowHeight, MENU_W - 6f, (end - i) * rowHeight, 5f,
+                        Theme.withAlpha(Theme.accent(), .10f * p));
+            }
+            i = end - 1;
+        }
+        for (int i = 0; i < shown.size(); i++, iy += rowHeight) {
+            Setting s = shown.get(i);
             boolean hv = mx >= menuX + 3f && mx <= menuX + MENU_W - 3f && my >= iy && my <= iy + rowHeight;
             float v = anim("o" + menuTarget.id + i, hv, dt);
             RenderUtils.rounded(ctx, menuX + 3f, iy, MENU_W - 6f, rowHeight, 4f, Theme.withAlpha(0xFFFFFFFF, 0.08f * v * p));
@@ -293,10 +302,11 @@ public final class HudEditing {
                 return true;
             }
             float rel = (float) (my - menuY - SLIDER_H - 4f);
-            int optionRows = menuOptions.size();
+            List<Setting> shown = shownOptions();
+            int optionRows = shown.size();
             if (rel >= 0f && rel < optionRows * rowHeight) {
                 // options stay open so several can be changed in a row
-                cycleOption(menuOptions.get((int) (rel / rowHeight)));
+                cycleOption(shown.get((int) (rel / rowHeight)));
                 return true;
             }
             float actionRel = rel - optionRows * rowHeight - (optionRows > 0 && !menuItems.isEmpty() ? 5f : 0f);
@@ -493,9 +503,25 @@ public final class HudEditing {
         return true;
     }
 
+    /** Mouse wheel in the options menu: up raises the value under the cursor, down lowers it. */
+    private boolean menuScroll(double mx, double my, double amount, int sw, int sh) {
+        if (adding || menuTarget == null || amount == 0) return false;
+        if (mx < menuX || mx > menuX + MENU_W || my < menuY || my > menuY + menuHeight()) return false;
+        float dir = (float) Math.signum(amount);
+        if (my < menuY + SLIDER_H) {
+            setScale(menuTarget, menuTarget.scale + dir * 0.05f, sw, sh);
+            return true;
+        }
+        List<Setting> shown = shownOptions();
+        int i = (int) Math.floor((my - menuY - SLIDER_H - 4f) / rowHeight);
+        if (i >= 0 && i < shown.size() && shown.get(i) instanceof NumberSetting n) n.set(n.get() + dir * stepOf(n));
+        return true;
+    }
+
     /** Mouse wheel over an element resizes it. Returns true when consumed. */
     public boolean scroll(double mx, double my, double amount, int sw, int sh) {
-        if (menuOpen || drag != null) return false;
+        if (menuOpen) return menuScroll(mx, my, amount, sw, sh);
+        if (drag != null) return false;
         HudElement target = null;
         InfoHost.RowRect rr = hud().rowAt((float) mx, (float) my);
         if (rr != null) target = hud().host();

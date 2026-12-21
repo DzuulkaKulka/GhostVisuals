@@ -15,6 +15,9 @@ final class MusicHud extends HudElement {
     private final MediaBridge media = MediaBridge.get();
     private boolean started;
     private boolean fake;
+    /** Top-left of the card as last drawn; the buttons are clickable only then. */
+    private float cardX, cardY;
+    private boolean drawn;
 
     MusicHud(BooleanSetting visible) {
         super("musichud", "Music", visible, H.LEFT, V.BOTTOM, 6, 6, null);
@@ -22,14 +25,18 @@ final class MusicHud extends HudElement {
 
     @Override public void measure(Minecraft mc, boolean editor) {
         w = h = 0;
+        drawn = false;
         if (!started) { media.start(); started = true; }
         fake = !media.hasSession();
-        if (fake && !editor && !(mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) return;
+        if (fake && !editor) return;
         w = CW;
         h = CH;
     }
 
     @Override public void draw(GuiGraphicsExtractor ctx, float x, float y, float alpha, float dt, boolean editor) {
+        cardX = x;
+        cardY = y;
+        drawn = !fake;
         HudStyle.panel(ctx, x, y, CW, CH, alpha);
         float ax = x + 4f, ay = y + (CH - ART) / 2f;
         int accent = Theme.accent();
@@ -61,6 +68,20 @@ final class MusicHud extends HudElement {
         RenderUtils.lucide(ctx, Msdf.NEXT, ix, cy, 7f, ic);
         RenderUtils.lucide(ctx, !fake && media.isPlaying() ? Msdf.PAUSE : Msdf.PLAY, ix - 11f, cy, 7.5f, ic);
         RenderUtils.lucide(ctx, Msdf.PREVIOUS, ix - 22f, cy, 7f, ic);
+    }
+
+    /** Previous / play-pause / next; coordinates are GUI-scaled screen pixels. */
+    boolean click(float mx, float my) {
+        if (!drawn) return false;
+        float lx = (mx - cardX) / drawScale(), ly = (my - cardY) / drawScale();
+        if (ly < 17f || ly > CH) return false;
+        // icon centres sit at 6, 17 and 28 px from the right edge of the text column
+        float fromRight = CW - 5f - lx;
+        if (fromRight < .5f || fromRight >= 33.5f) return false;
+        if (fromRight < 11.5f) media.next();
+        else if (fromRight < 22.5f) media.toggle();
+        else media.previous();
+        return true;
     }
 
     private static String time(float seconds) {

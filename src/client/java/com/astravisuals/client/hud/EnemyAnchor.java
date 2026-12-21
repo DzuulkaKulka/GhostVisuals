@@ -12,7 +12,7 @@ final class EnemyAnchor {
         Player best = null;
         double limit = range * range;
         for (Player p : mc.level.players()) {
-            if (p == mc.player || p.isSpectator() || !p.isAlive() || p.isInvisibleTo(mc.player)) continue;
+            if (p == mc.player || com.astravisuals.client.module.modules.visuals.KillEffects.isBody(p) || p.isSpectator() || !p.isAlive() || p.isInvisibleTo(mc.player)) continue;
             double distance = mc.player.distanceToSqr(p);
             if (distance > limit || !mc.player.hasLineOfSight(p)) continue;
             best = p;

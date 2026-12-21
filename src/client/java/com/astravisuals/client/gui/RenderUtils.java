@@ -258,6 +258,7 @@ public final class RenderUtils {
                                         float cx, float cy, int color) {
         int glyph = switch (category) {
             case VISUALS -> Msdf.EYE;
+            case PLAYER -> Msdf.SWORDS;
 
 
             default -> Msdf.MORE;

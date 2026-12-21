@@ -17,5 +17,6 @@ public class GuiPassMixin {
                     shift = At.Shift.AFTER))
     private void astravisuals$afterGui(DeltaTracker deltaTracker, boolean advanceGameTime, CallbackInfo ci) {
         ShardSnapshot.onGuiRendered();
+        com.astravisuals.client.hud.StatsSampler.frame();
     }
 }

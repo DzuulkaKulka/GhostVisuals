@@ -27,6 +27,11 @@ public class ModuleManager {
         register(new com.astravisuals.client.module.modules.visuals.ViewModel());
         register(new com.astravisuals.client.module.modules.visuals.Swing());
         register(new com.astravisuals.client.module.modules.visuals.Particles());
+        register(new com.astravisuals.client.module.modules.visuals.SkinChanger());
+        register(new com.astravisuals.client.module.modules.player.FakePlayer());
+        register(new com.astravisuals.client.module.modules.visuals.KillEffects());
+        register(new com.astravisuals.client.module.modules.player.HitSounds());
+        register(new com.astravisuals.client.module.modules.player.NameChanger());
     }
 
     private void register(Module module) {

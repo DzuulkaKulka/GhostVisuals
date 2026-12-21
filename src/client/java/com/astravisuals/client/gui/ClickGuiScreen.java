@@ -76,12 +76,12 @@ public class ClickGuiScreen extends Screen {
     private static final float DOCK_H = 64f;
     private static final float DOCK_STEP = 52f;
     private static final float TOTAL_H = DOCK_Y + DOCK_H;
-    private final Animation[] columnScroll = {new Animation(0f), new Animation(0f), new Animation(0f)};
-    private final Map<Module, Animation> expansion = new IdentityHashMap<>();
-    private float columnTarget;
-    private float columnLimit;
-    private int openColumn = -1;
-    private boolean revealSelection;
+    // the settings window of the module in expandedModule; sheetModule keeps drawing while it fades out
+    private static final float SHEET_W = 440f, SHEET_HEAD = 76f, SHEET_PAD = 14f, TILE_PAD = 6f, TILE_GAP = 6f;
+    private final Animation sheetA = new Animation(0f);
+    private final Animation sheetScroll = new Animation(0f);
+    private float sheetTarget;
+    private Module sheetModule;
     private final Animation pointerX = new Animation(0.5f);
     private final Animation pointerY = new Animation(0.5f);
 
@@ -390,8 +390,6 @@ public class ClickGuiScreen extends Screen {
 
     private void resetContent() {
         inspect(null);
-        expansion.clear();
-        for (Animation column : columnScroll) column.set(0f);
         scrollAnim.set(0f);
         contentNanos = System.nanoTime();
     }
@@ -581,7 +579,7 @@ public class ClickGuiScreen extends Screen {
         al = contentA;
         {
             pose.pushMatrix();
-            float hoverX = paletteOpen || popup.isOpen() || ctxOpen ? -1000f : lx;
+            float hoverX = paletteOpen || popup.isOpen() || ctxOpen || expandedModule != null ? -1000f : lx;
             float te = anim ? enter(0.15f, 0.30f) : 1f;
             pose.pushMatrix();
             pose.translate(0f, -6f * (1f - te));
@@ -599,6 +597,8 @@ public class ClickGuiScreen extends Screen {
 
         al = contentA;
         drawDock(ctx, lx, ly, dt);
+        drawSheet(ctx, lx, ly, contentA, dt);
+        al = contentA;
         drawToast(ctx);
         drawDropdown(ctx, lx, ly, dt);
 
@@ -731,33 +731,45 @@ public class ClickGuiScreen extends Screen {
         return counters.computeIfAbsent(id, k -> new Animation(target)).update(target, dt, 9f);
     }
 
-    /** One thin line with a dot on the newest value. */
-    private void spark(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float[] data, int n, int color) {
-        if (n < 2) return;
+    /** One thin line with a dot on the newest value; it scrolls smoothly between samples. */
+    private void spark(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float[] data, int n, float max, int color) {
+        if (n < 3) return;
         int from = data.length - n;
-        float max = 1f;
-        for (int i = from; i < data.length; i++) max = Math.max(max, data[i]);
-        max *= 1.12f;
-        float step = w / (n - 1);
-        float prevX = 0f, prevY = 0f;
-        for (int i = 0; i < n; i++) {
-            float px = x + i * step;
-            float py = y + h - (data[from + i] / max) * h;
-            if (i > 0) Sdf.line(ctx, prevX, prevY, px, py, 1.1f, m(color));
+        float step = w / (n - 2);
+        float phase = com.astravisuals.client.hud.StatsSampler.phase();
+        float prevX = x;
+        float prevY = sparkY(y, h, data[from] + (data[from + 1] - data[from]) * phase, max);
+        for (int i = 1; i < n; i++) {
+            float px = x + (i - phase) * step;
+            float value = data[from + i];
+            // the newest sample slides in from the right edge
+            if (i == n - 1) {
+                px = x + w;
+                value = data[from + i - 1] + (value - data[from + i - 1]) * phase;
+            }
+            float py = sparkY(y, h, value, max);
+            Sdf.line(ctx, prevX, prevY, px, py, 1.1f, m(color));
             prevX = px;
             prevY = py;
         }
         RenderUtils.dot(ctx, prevX, prevY, 3f, m(color));
     }
 
-    private void stat(GuiGraphicsExtractor ctx, float x, String label, String value, String unit, float[] data, int n) {
+    private static float sparkY(float y, float h, float value, float max) {
+        return y + h - Math.min(1f, value / max) * h;
+    }
+
+    private void stat(GuiGraphicsExtractor ctx, float x, String label, String value, String unit, float[] data, int n, float dt) {
         float y = STATS_Y - scrollAnim.get();
         RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, label, x + 18f, y + 24f, m(MUTED), s(11f));
         RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, value, x + 18f, y + 52f, m(INK), s(21f));
         float vw = RenderUtils.stringWidth(Msdf.Face.MEDIUM, value) * s(21f);
         RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, unit, x + 23f + vw, y + 56f, m(MUTED), s(10.5f));
         float colW = gridW / 3f;
-        spark(ctx, x + colW * 0.46f, y + 22f, colW * 0.46f, STATS_H - 42f, data, n,
+        float max = 1f;
+        for (int i = data.length - n; i < data.length; i++) max = Math.max(max, data[i]);
+        // the scale eases too, so the whole line does not jump when a new peak arrives
+        spark(ctx, x + colW * 0.46f, y + 22f, colW * 0.46f, STATS_H - 42f, data, n, counter(label + " max", max * 1.12f, dt),
                 Theme.isMono() ? TEXT_2 : Theme.accent());
     }
 
@@ -777,16 +789,17 @@ public class ClickGuiScreen extends Screen {
         moduleShadow(ctx, gridX, STATS_Y - scrollAnim.get(), gridW, STATS_H);
         float colW = gridW / 3f;
         int n = com.astravisuals.client.hud.StatsSampler.size();
-        float fpsNow = counter("fps", mc.getFps(), dt);
+        float[] fps = com.astravisuals.client.hud.StatsSampler.fps();
+        float fpsNow = counter("fps", n > 0 ? fps[fps.length - 1] : mc.getFps(), dt);
         stat(ctx, gridX, "Frames per second", String.valueOf(Math.round(fpsNow)), "fps",
-                com.astravisuals.client.hud.StatsSampler.fps(), n);
+                fps, n, dt);
         float[] ping = com.astravisuals.client.hud.StatsSampler.ping();
         float pingNow = counter("ping", ping[ping.length - 1], dt);
         boolean hasPing = mc.getConnection() != null && !mc.isLocalServer() && ping[ping.length - 1] > 0f;
-        stat(ctx, gridX + colW, "Ping", hasPing ? String.valueOf(Math.round(pingNow)) : "-", "ms", ping, n);
+        stat(ctx, gridX + colW, "Ping", hasPing ? String.valueOf(Math.round(pingNow)) : "-", "ms", ping, n, dt);
         float[] mem = com.astravisuals.client.hud.StatsSampler.speed();
         float memNow = counter("mem", mem[mem.length - 1], dt);
-        stat(ctx, gridX + colW * 2f, "Memory", String.valueOf(Math.round(memNow)), "MB", mem, n);
+        stat(ctx, gridX + colW * 2f, "Memory", String.valueOf(Math.round(memNow)), "MB", mem, n, dt);
         ctx.pose().popMatrix();
 
         al = base;
@@ -1482,13 +1495,6 @@ public class ClickGuiScreen extends Screen {
             }
         }
 
-        if (openColumn >= 0 && columnLimit > 0f) {
-            float h = LIST_BOTTOM - LIST_TOP;
-            float thumb = h * h / (h + columnLimit);
-            float progress = clamp01(columnScroll[openColumn].get() / columnLimit);
-            float x = gridX + openColumn * (cardW + GAP) + cardW - 2f;
-            RenderUtils.rounded(ctx, x, LIST_TOP + (h - thumb) * progress, 2f, thumb, 1f, m(0x35FFFFFF));
-        }
         if (maxScroll > 0.5f && !glassOn()) {
             int solid = Theme.isBlur() ? 0xFF0E0E10 : WINDOW;
             if (scrollAnim.get() > 2f) {
@@ -1568,17 +1574,6 @@ public class ClickGuiScreen extends Screen {
         }
 
         switchControl(ctx, toggleX, midY - 10f - TOGGLE_H / 2f, tg);
-        if (h <= CARD_H + 0.1f) return;
-        float top = y + CARD_H;
-        float clipTop = Math.max(LIST_TOP, top), clipBottom = Math.min(LIST_BOTTOM, y + h);
-        if (clipBottom <= clipTop) return;
-        ctx.enableScissor(Math.round(x), Math.round(clipTop), Math.round(x + w), Math.round(clipBottom));
-        for (RowHit row : buildRows(module)) {
-            float ry = top + row.dy;
-            if (ry + row.h <= clipTop || ry >= clipBottom) continue;
-            drawRow(ctx, module, row, x + 18f, ry, w - 36f, mx, my, 1f);
-        }
-        ctx.disableScissor();
     }
 
     private void inspect(Module module) {
@@ -1586,9 +1581,13 @@ public class ClickGuiScreen extends Screen {
         bindingModule = null;
         dropdown = null;
         draggedSlider = null;
-        if (module != null) searchFocused = false;
-        revealSelection = module != null;
-        openColumn = -1;
+        if (module != null) {
+            searchFocused = configInputFocused = false;
+            if (module != sheetModule) sheetA.set(0f);
+            sheetModule = module;
+            sheetTarget = 0f;
+            sheetScroll.set(0f);
+        }
     }
 
     /** Highlight search matches without introducing another colour. */
@@ -1687,6 +1686,118 @@ public class ClickGuiScreen extends Screen {
             float dir = openNow ? -1f : 1f;
             RenderUtils.line(ctx, cxr - 3.5f, cy - 1.5f * dir, cxr, cy + 1.8f * dir, m(over ? INK : TEXT_2));
             RenderUtils.line(ctx, cxr, cy + 1.8f * dir, cxr + 3.5f, cy - 1.5f * dir, m(over ? INK : TEXT_2));
+        }
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // Module settings window
+    // ═════════════════════════════════════════════════════════════════
+
+    /** Height of all setting tiles together. */
+    private static float sheetBody(Module module) {
+        float h = 0f;
+        for (RowHit row : buildRows(module)) h += row.h + TILE_PAD * 2f + TILE_GAP;
+        return h - TILE_GAP;
+    }
+
+    /** x, y, width, height; centred in the menu window and no taller than it. */
+    private float[] sheetRect() {
+        float h = Math.min(WIN_H - 32f, SHEET_HEAD + sheetBody(sheetModule) + SHEET_PAD);
+        return new float[]{(WIN_W - SHEET_W) / 2f, (WIN_H - h) / 2f, SHEET_W, h};
+    }
+
+    private float sheetLimit() {
+        return Math.max(0f, sheetBody(sheetModule) - (sheetRect()[3] - SHEET_HEAD - SHEET_PAD));
+    }
+
+    private void drawSheet(GuiGraphicsExtractor ctx, float mx, float my, float alpha, float dt) {
+        if (sheetModule == null) return;
+        boolean open = expandedModule != null;
+        float fade = sheetA.update(open ? 1f : 0f, dt, 20f);
+        if (!Theme.guiAnimations()) fade = open ? 1f : 0f;
+        if (!open && fade < 0.03f) {
+            sheetModule = null;
+            return;
+        }
+        Module module = sheetModule;
+        float[] r = sheetRect();
+        float x = r[0], y = r[1], w = r[2], h = r[3];
+        sheetTarget = clamp(sheetTarget, 0f, sheetLimit());
+        float scroll = sheetScroll.update(sheetTarget, dt, 24f);
+
+        al = alpha * clamp01(fade);
+        boolean glass = glassOn();
+        RenderUtils.rounded(ctx, 0f, 0f, WIN_W, WIN_H, WIN_R, m(glass ? 0x66000000 : 0x99000000));
+        var pose = ctx.pose();
+        pose.pushMatrix();
+        float k = 0.94f + 0.06f * clamp01(fade);
+        pose.translate(WIN_W / 2f, WIN_H / 2f);
+        pose.scale(k, k);
+        pose.translate(-WIN_W / 2f, -WIN_H / 2f);
+        RenderUtils.shadow(ctx, x, y, w, h, 18f, 30, 0x000000, 0.6f * al);
+        if (glass) {
+            // the same liquid glass as the main window: blurred, refracting, with a bright rim
+            Glass.sheet(ctx, x, y, w, h, WIN_R + 8f, Glass.tint(Glass.TINT), al, Glass.BLUR, 18f,
+                    0f, pointerX.get(), pointerY.get());
+        } else {
+            RenderUtils.rounded(ctx, x - 1f, y - 1f, w + 2f, h + 2f, 19f, m(0x30FFFFFF));
+            RenderUtils.rounded(ctx, x, y, w, h, 18f, m(0xFF18181B));
+        }
+
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, displayName(module), x + 22f, y + 28f, m(INK), s(18f));
+        RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, RenderUtils.clip(font, shortDescription(module), w - 130f, s(11.5f)),
+                x + 22f, y + 51f, m(MUTED), s(11.5f));
+        switchControl(ctx, x + w - 96f, y + 28f - TOGGLE_H / 2f, module.isEnabled() ? 1f : 0f);
+        float cx = x + w - 30f, cy = y + 28f;
+        RenderUtils.dot(ctx, cx, cy, 13f, m(hit(mx, my, cx - 14f, cy - 14f, 28f, 28f) ? 0x30FFFFFF : 0x14FFFFFF));
+        RenderUtils.lucide(ctx, Msdf.CROSS, cx, cy, 13f, m(INK));
+
+        float top = y + SHEET_HEAD, bottom = y + h - SHEET_PAD;
+        ctx.enableScissor(Math.round(x), Math.round(top), Math.round(x + w), Math.round(bottom));
+        float ty = top - scroll;
+        for (RowHit row : buildRows(module)) {
+            float th = row.h + TILE_PAD * 2f;
+            if (ty + th > top && ty < bottom) {
+                if (glass) {
+                    Sdf.draw(ctx, x + SHEET_PAD, ty, w - SHEET_PAD * 2f, th, 14f, 0f, 1f, m(0x30000000), m(0x1C000000));
+                } else {
+                    RenderUtils.rounded(ctx, x + SHEET_PAD, ty, w - SHEET_PAD * 2f, th, 10f, m(0x14FFFFFF));
+                }
+                drawRow(ctx, module, row, x + SHEET_PAD + 14f, ty + TILE_PAD, w - SHEET_PAD * 2f - 28f, mx, my, 1f);
+            }
+            ty += th + TILE_GAP;
+        }
+        ctx.disableScissor();
+        float limit = sheetLimit();
+        if (limit > 0f) {
+            float view = bottom - top, thumb = view * view / (view + limit);
+            RenderUtils.rounded(ctx, x + w - 8f, top + (view - thumb) * clamp01(scroll / limit), 3f, thumb, 1.5f, m(0x50FFFFFF));
+        }
+        pose.popMatrix();
+    }
+
+    /** The window takes every click while it is open; one outside closes it. */
+    private void sheetClick(float mx, float my, int button) {
+        float[] r = sheetRect();
+        float x = r[0], y = r[1], w = r[2], h = r[3];
+        if (!hit(mx, my, x, y, w, h) || (button == 0 && hit(mx, my, x + w - 44f, y + 14f, 28f, 28f))) {
+            inspect(null);
+            return;
+        }
+        if (button == 0 && hit(mx, my, x + w - 102f, y + 16f, TOGGLE_W + 12f, 24f)) {
+            expandedModule.toggle();
+            return;
+        }
+        if (my < y + SHEET_HEAD || my > y + h - SHEET_PAD) return;
+        float ty = y + SHEET_HEAD - sheetScroll.get();
+        for (RowHit row : buildRows(expandedModule)) {
+            float th = row.h + TILE_PAD * 2f;
+            if (hit(mx, my, x + SHEET_PAD, ty, w - SHEET_PAD * 2f, th)) {
+                applyRow(expandedModule, row.setting, x + SHEET_PAD + 14f, w - SHEET_PAD * 2f - 28f,
+                        ty + th / 2f, mx, button);
+                return;
+            }
+            ty += th + TILE_GAP;
         }
     }
 
@@ -2102,6 +2213,7 @@ public class ClickGuiScreen extends Screen {
         return switch (cat) {
             case VISUALS -> Msdf.EYE;
             case MOVEMENT -> Msdf.MOVE;
+            case PLAYER -> Msdf.SWORDS;
 
 
             default -> Msdf.MORE;
@@ -2148,38 +2260,10 @@ public class ClickGuiScreen extends Screen {
         float viewport = LIST_BOTTOM - LIST_TOP;
         maxScroll = Math.max(0f, rows * ROW_STEP - viewport);
         scroll = clamp(scroll, 0f, maxScroll);
-        int selected = modules.indexOf(expandedModule);
-        if (selected < 0 && expandedModule != null) inspect(null);
-        openColumn = selected < 0 ? -1 : selected % COLS;
-        if (selected >= 0) {
-            float body = settingsHeight(expandedModule);
-            int count = 1 + (modules.size() - 1 - openColumn) / COLS;
-            columnLimit = Math.max(0f, count * ROW_STEP + body - viewport);
-            if (revealSelection) {
-                // Move only the selected column, and only far enough to reveal its controls.
-                float start = selected / COLS * ROW_STEP;
-                float needed = Math.min(start, start + CARD_H + body - viewport);
-                columnTarget = Math.min(start, Math.max(scroll, needed));
-                revealSelection = false;
-            }
-            columnTarget = clamp(columnTarget, 0f, columnLimit);
-        }
-        float[] next = new float[COLS];
-        for (int col = 0; col < COLS; col++) {
-            float target = col == openColumn ? columnTarget : scroll;
-            if (!Theme.guiAnimations() || Math.abs(target - columnScroll[col].get()) < 0.1f) columnScroll[col].set(target);
-            next[col] = LIST_TOP - columnScroll[col].update(target, dt, 24f);
-        }
         for (int i = 0; i < modules.size(); i++) {
             int col = i % COLS;
-            Module module = modules.get(i);
-            Animation expand = expansion.computeIfAbsent(module, k -> new Animation(0f));
-            float target = module == expandedModule ? 1f : 0f;
-            if (!Theme.guiAnimations()) expand.set(target);
-            float amount = expand.update(target, dt, 24f);
-            float extra = amount == 0f ? 0f : settingsHeight(module) * amount;
-            cards.add(new CardLayout(module, gridX + col * (cardW + GAP), next[col], cardW, CARD_H + extra));
-            next[col] += ROW_STEP + extra;
+            cards.add(new CardLayout(modules.get(i), gridX + col * (cardW + GAP),
+                    LIST_TOP - scroll + i / COLS * ROW_STEP, cardW, CARD_H));
         }
     }
 
@@ -2267,6 +2351,11 @@ public class ClickGuiScreen extends Screen {
             return true;
         }
 
+        if (expandedModule != null) {
+            sheetClick(mx, my, button);
+            return true;
+        }
+
         int dest = dockHit(mx, my);
         if (dest >= 0) {
             inspect(null);
@@ -2321,25 +2410,13 @@ public class ClickGuiScreen extends Screen {
             for (CardLayout card : cards) {
                 if (!card.contains(mx, my)) continue;
                 Module module = card.module;
-                if (my >= card.y + CARD_H) {
-                    if (module != expandedModule) return true;
-                    for (RowHit row : buildRows(module)) {
-                        float y = card.y + CARD_H + row.dy;
-                        if (hit(mx, my, card.x + 12f, y, card.w - 24f, row.h)) {
-                            applyRow(module, row.setting, card.x + 18f, card.w - 36f, y + row.h / 2f, mx, button);
-                            break;
-                        }
-                    }
-                    return true;
-                }
-
                 float toggleX = card.x + card.w - 14f - TOGGLE_W;
                 if (button == 0 && mx >= toggleX - 6f && Math.abs(my - card.y - CARD_H / 2f + 10f) <= 16f) {
                     module.toggle();
                     return true;
                 }
 
-                inspect(module == expandedModule ? null : module);
+                inspect(module);
                 return true;
             }
             return true;
@@ -2422,9 +2499,9 @@ public class ClickGuiScreen extends Screen {
         float mx = (float) ((mouseX - originX(scale)) / scale);
         float my = (float) ((mouseY - originY(scale)) / scale);
         if (popup.isOpen() || ctxOpen) return true;
-        if (openColumn >= 0 && hit(mx, my, gridX + openColumn * (cardW + GAP), LIST_TOP, cardW, LIST_BOTTOM - LIST_TOP)) {
+        if (expandedModule != null) {
             dropdown = null;
-            columnTarget = clamp(columnTarget - (float) vAmount * 44f, 0f, columnLimit);
+            sheetTarget = clamp(sheetTarget - (float) vAmount * 44f, 0f, sheetLimit());
             return true;
         }
         if (mx < gridX - 4f || mx > gridX + gridW + 4f || my < LIST_TOP - 4f || my > LIST_BOTTOM) return false;

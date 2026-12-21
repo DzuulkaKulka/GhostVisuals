@@ -30,7 +30,7 @@ final class ArmorHud extends HudElement {
         if (mc.player == null) return;
         for (int i = 0; i < 4; i++) worn[i] = mc.player.getItemBySlot(SLOTS[i]);
         if (!equipped(worn)) {
-            if (!editor && !(mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) return;
+            if (!editor) return;
             if (preview == null) preview = new ItemStack[]{new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.DIAMOND_CHESTPLATE),
                     new ItemStack(Items.DIAMOND_LEGGINGS), new ItemStack(Items.DIAMOND_BOOTS)};
             System.arraycopy(preview, 0, worn, 0, 4);
