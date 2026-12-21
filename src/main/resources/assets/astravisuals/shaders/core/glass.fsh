@@ -101,43 +101,31 @@ void main() {
     refr -= vec2(rel.x, -rel.y) * lensAmount * 0.28 * (1.0 - dot(rel, rel) * 0.5) * (halfPx / texSize);
 
     float luma;
-#ifdef ZOOM_HUD
-    float curve = 1.0 - smoothstep(0.0, thickness * 0.83, inside);
-    vec3 scene = blurred(uv + refr, texel, blurAmount * mix(32.0, 13.0, curve), vec3(0.0));
-    luma = dot(scene, vec3(0.2126, 0.7152, 0.0722));
-    // Preserve a hint of the world's colour. Limit brightness behind the type only.
-    float through = (1.0 - tintAmount + 0.22 * curve) / (1.0 + luma * (1.20 - 0.57 * curve));
-    vec3 col = mix(vertexColor.rgb, mix(vec3(luma), scene, 0.21), through);
-    float sheen = rel.x + rel.y * 0.46 + 0.64;
-    col += exp(-6.0 * sheen * sheen) * (0.085 + 0.03 * curve) * (0.5 - 0.5 * rel.y);
-    // Narrow, directional reflections stay on the glass as the world moves.
-    float reflection = rel.x + 0.32 * rel.y - 0.74;
-    col += exp(-21.0 * reflection * reflection) * (0.022 + 0.03 * curve);
-#elif defined(ZOOM_MENU)
+#if defined(ZOOM_MENU) || defined(ZOOM_HUD)
     // Keep detail and contrast at the bevel, diffuse the centre behind text.
     float bevel = 1.0 - smoothstep(0.0, thickness * 0.8, inside);
-    vec3 col = blurred(uv + refr, texel, blurAmount * mix(32.0, 6.0, bevel), vec3(0.0));
+    vec3 col = blurred(uv + refr, texel, blurAmount * mix(21.0, 5.0, bevel), vec3(0.0));
     luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     // Compress snow/sky highlights while retaining texture in caves.
     // Small HUD surfaces should not form a white ring against bright skies.
     float edgeLight = mix(0.26, 1.0, smoothstep(4.0, 9.0, thickness));
     bevel *= edgeLight * 0.2;
-    float transmission = 1.0 - tintAmount * (1.0 - 0.34 * bevel);
-    transmission /= 1.0 + 0.82 * luma * (1.0 - bevel);
-    col = mix(vec3(vertexColor.b), vec3(luma), transmission);
+    float transmission = 1.0 - 0.70 * tintAmount * (1.0 - 0.34 * bevel);
+    transmission /= 1.0 + (0.48 + 0.48 * luma) * luma * (1.0 - bevel);
+    col = mix(vec3(vertexColor.b), mix(vec3(luma), col, 0.42), transmission);
     // Wide softbox highlight sweeping across the curved top during opening.
     float diagonal = rel.x + rel.y * 0.38 + 0.78 - lensAmount * 1.6;
     col += 0.048 * exp(-3.8 * diagonal * diagonal) * (0.5 - rel.y * 0.5);
 #else
     float dispPx = edge * 2.2;
-    vec3 col = blurred(uv + refr, texel, blurAmount * 32.0, vec3(-dispPx, 0.0, dispPx));
+    vec3 col = blurred(uv + refr, texel, blurAmount * 21.0, vec3(-dispPx, 0.0, dispPx));
 
     // vibrance: glass makes what is behind it a touch richer
     luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col = mix(vec3(luma), col, 1.2);
 
     // tint
-    col = mix(col, vertexColor.rgb, tintAmount);
+    col = mix(col, vertexColor.rgb, tintAmount * 0.72);
 #endif
 
     float insidePx = inside * pxPerUnit;
@@ -146,9 +134,7 @@ void main() {
 
     // fresnel: the rim gets a little brighter (much subtler than a milky band)
     float rim = pow(clamp(1.0 - inside / (thickness * 1.15), 0.0, 1.0), 3.0);
-#ifdef ZOOM_HUD
-    rim *= 0.05;
-#elif defined(ZOOM_MENU)
+#if defined(ZOOM_MENU) || defined(ZOOM_HUD)
     rim *= edgeLight * 0.15;
 #endif
     col = mix(col, vec3(1.0), rim * (0.07 + 0.30 * lensAmount));
@@ -156,9 +142,7 @@ void main() {
     // thin specular edge: strong where the edge faces the light, faint on the far side
     float band = exp(-insidePx / max(1.4, thickPx * 0.09));
     float facing = dot(normalize(g.yz + vec2(1e-5)), lightDir);
-#ifdef ZOOM_HUD
-    col += band * (0.05 * pow(max(facing, 0.0), 4.0) + 0.02 * pow(max(-facing, 0.0), 5.0));
-#elif defined(ZOOM_MENU)
+#if defined(ZOOM_MENU) || defined(ZOOM_HUD)
     col += edgeLight * band * (0.05 * max(facing, 0.0) + 0.012 * max(-facing, 0.0)) * (1.0 + lensAmount);
 #else
     col += band * (0.50 * max(facing, 0.0) + 0.16 * max(-facing, 0.0) + 0.06) * (1.0 + lensAmount);
@@ -166,7 +150,7 @@ void main() {
 
     // depth: a soft inner shade just inside the rim
     float inner = (1.0 - smoothstep(thickPx * 0.25, thickPx * 1.6, insidePx)) * (1.0 - band);
-    col *= 1.0 - 0.09 * inner;
+    col *= 1.0 - 0.055 * inner;
 
     // light from above
     col += 0.03 * (0.5 - 0.5 * clamp(localPos.y / max(halfSize.y, 1.0), -1.0, 1.0));

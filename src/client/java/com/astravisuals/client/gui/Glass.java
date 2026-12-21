@@ -66,7 +66,7 @@ public final class Glass {
     public static void hud(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius,
                            int tint, float alpha) {
         float bevel = Math.clamp(Math.min(w, h) * 0.26f, 2f, 7f);
-        draw(ctx, x, y, w, h, radius, tint, alpha, 4f, bevel, 0.38f, HUD);
+        draw(ctx, x, y, w, h, radius, tint, alpha, Math.clamp(h * 0.48f, 6f, 16f), bevel, 0f, HUD);
     }
 
     // The monochrome sheet only needs one tint channel. RG carry the smoothed light position.

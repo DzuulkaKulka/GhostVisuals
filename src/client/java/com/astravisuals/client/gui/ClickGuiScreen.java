@@ -650,7 +650,7 @@ public class ClickGuiScreen extends Screen {
         float x = r[0], y = r[1] + slide, w = r[2], h = r[3];
         float saved = al;
         al = p;
-        RenderUtils.rounded(ctx, x, y, w, h, 8f, m(0xFF151517));
+        com.astravisuals.client.hud.HudStyle.surface(ctx, x, y, w, h, 8f, 0xFF151517, al);
         for (int i = 0; i < m.count(); i++) {
             float iy = y + 4f + i * itemH;
             boolean selected = i == m.getIndex();
@@ -1143,7 +1143,7 @@ public class ClickGuiScreen extends Screen {
         pose.scale(k, k);
         pose.translate(-cx, -cy0);
 
-        RenderUtils.rounded(ctx, x, y, w, h, 14f, m(0xFF191919));
+        com.astravisuals.client.hud.HudStyle.surface(ctx, x, y, w, h, 14f, 0xFF191919, al);
 
         // input
         searchGlyph(ctx, x + 26f, y + 28f, 1.2f, m(MUTED));
@@ -1361,7 +1361,7 @@ public class ClickGuiScreen extends Screen {
             String name = navLabel(over);
             float tw = RenderUtils.stringWidth(Msdf.Face.MEDIUM, name) * s(12f) + 24f;
             float cx = dockCenter(over);
-            RenderUtils.rounded(ctx, cx - tw / 2f, y - 37f, tw, 27f, 13.5f, m(0xF5121212));
+            com.astravisuals.client.hud.HudStyle.surface(ctx, cx - tw / 2f, y - 37f, tw, 27f, 13.5f, 0xF5121212, al);
             RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, name, cx, y - 23.5f, m(INK), s(12f));
         }
         al = before;
@@ -1897,7 +1897,7 @@ public class ClickGuiScreen extends Screen {
         float ty = LIST_BOTTOM - 36f;
         float saved = al;
         al = a;
-        RenderUtils.rounded(ctx, tx, ty, tw, 28f, CTRL_R + 2f, m(0xFF242424));
+        com.astravisuals.client.hud.HudStyle.surface(ctx, tx, ty, tw, 28f, CTRL_R + 2f, 0xFF242424, al);
         RenderUtils.dot(ctx, tx + 13f, ty + 14f, 2.5f, m(configMsgError ? Theme.DANGER : INK));
         RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, configMsg, tx + 22f, ty + 14f, m(INK), s(12f));
         al = saved;
@@ -2032,7 +2032,7 @@ public class ClickGuiScreen extends Screen {
 
         al = Math.min(1f, fade);
         RenderUtils.shadow(ctx, x, y, w, h, 18f, 28, 0, al * 0.55f);
-        RenderUtils.rounded(ctx, x, y, w, h, 18f, m(0xF5151518));
+        com.astravisuals.client.hud.HudStyle.surface(ctx, x, y, w, h, 18f, 0xF5151518, al);
 
         float base = al;
         for (int i = 0; i < MENU_ITEMS.length; i++) {
