@@ -1,0 +1,89 @@
+package com.astravisuals.client.hud;
+
+import com.astravisuals.client.gui.RenderUtils;
+import com.astravisuals.client.module.setting.BooleanSetting;
+import net.minecraft.client.AttackIndicatorStatus;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+
+/** The nine item slots on a glass panel; hearts, food and experience stay where the game puts them. */
+final class HotbarHud extends HudElement {
+    private static final int SLOT = 20, WIDTH = 182, HEIGHT = 22;
+
+    private float selected = -1f;
+
+    HotbarHud(BooleanSetting visible) {
+        super("hotbar", "Hotbar", visible, H.CENTER, V.BOTTOM, 0, 0, null);
+    }
+
+    private static Player player(Minecraft mc) {
+        return mc.getCameraEntity() instanceof Player p ? p : null;
+    }
+
+    @Override public void measure(Minecraft mc, boolean editor) {
+        w = h = 0;
+        if (player(mc) == null || (!editor && mc.player.isSpectator())) return;
+        w = WIDTH;
+        h = HEIGHT;
+    }
+
+    @Override public void draw(GuiGraphicsExtractor ctx, float x, float y, float alpha, float dt, boolean editor) {
+        Minecraft mc = Minecraft.getInstance();
+        Player player = player(mc);
+        if (player == null) return;
+        int slot = player.getInventory().getSelectedSlot();
+        // the highlight glides between slots instead of jumping
+        if (selected < 0f) selected = slot;
+        selected += (slot - selected) * (1f - (float) Math.exp(-28f * dt));
+
+        var pose = ctx.pose();
+        pose.pushMatrix();
+        pose.translate(x, y);
+        HudStyle.panel(ctx, 0, 0, WIDTH, HEIGHT, alpha);
+        float sx = 1f + selected * SLOT;
+        RenderUtils.rounded(ctx, sx, 1f, SLOT, SLOT, 6f, HudStyle.a(0x52FFFFFF, alpha));
+        RenderUtils.rounded(ctx, sx + 6f, 19f, SLOT - 12f, 1.5f, .75f, HudStyle.a(0xF0FFFFFF, alpha));
+
+        ItemStack off = player.getOffhandItem();
+        boolean rightHanded = player.getMainArm() == HumanoidArm.RIGHT;
+        if (!off.isEmpty()) {
+            int left = rightHanded ? -HEIGHT - 5 : WIDTH + 5;
+            HudStyle.panel(ctx, left, 0, HEIGHT, HEIGHT, alpha);
+            item(ctx, mc, player, off, left + 3, 3, 10);
+        }
+        for (int i = 0; i < 9; i++)
+            item(ctx, mc, player, player.getInventory().getItem(i), 3 + i * SLOT, 3, i + 1);
+        attackCharge(ctx, mc, rightHanded ? WIDTH + 4 : -8, alpha);
+        pose.popMatrix();
+    }
+
+    /** Same pop when an item is picked up, count and durability bar as the game. */
+    private static void item(GuiGraphicsExtractor ctx, Minecraft mc, Player player, ItemStack stack, int x, int y, int seed) {
+        if (stack.isEmpty()) return;
+        float pop = stack.getPopTime() - mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        var pose = ctx.pose();
+        if (pop > 0f) {
+            float s = 1f + pop / 5f;
+            pose.pushMatrix();
+            pose.translate(x + 8, y + 12);
+            pose.scale(1f / s, (s + 1f) / 2f);
+            pose.translate(-(x + 8), -(y + 12));
+        }
+        ctx.item(player, stack, x, y, seed);
+        if (pop > 0f) pose.popMatrix();
+        ctx.itemDecorations(mc.font, stack, x, y);
+    }
+
+    /** Only for players who put the game's attack indicator on the hotbar. */
+    private static void attackCharge(GuiGraphicsExtractor ctx, Minecraft mc, float x, float alpha) {
+        if (mc.options.attackIndicator().get() != AttackIndicatorStatus.HOTBAR) return;
+        float charge = mc.player.getAttackStrengthScale(0f);
+        if (charge >= 1f) return;
+        RenderUtils.rounded(ctx, x, 2f, 4f, HEIGHT - 4f, 2f, HudStyle.a(0x70000000, alpha));
+        float fill = Math.max(2f, (HEIGHT - 4f) * charge);
+        RenderUtils.rounded(ctx, x, HEIGHT - 2f - fill, 4f, fill, Math.min(2f, fill / 2f), HudStyle.a(0xF0FFFFFF, alpha));
+    }
+}

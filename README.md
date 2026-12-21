@@ -7,7 +7,7 @@ A client-side **Fabric** mod for **Minecraft 26.2** that adds a liquid-glass int
 ## Features
 
 - **Liquid Glass GUI**: translucent, blurred, animated menus and widgets.
-- **HUD editor**: drag, hide and reset every element. Includes a Dynamic Island (media, notifications, boss bar handling), Armor HUD, Enemy HUD, keystrokes with CPS and more.
+- **HUD editor**: drag, hide and reset every element. Includes a Dynamic Island (media, notifications, boss bar handling), Armor HUD, Enemy HUD, a glass hotbar and scoreboard, keystrokes with CPS and more.
 - **Ambience**: custom sky, fog, darkness, weather and time of day (visual only).
 - **Lyrics**: synced song lyrics in the HUD, plus **Lyrics 3D** that places lyrics in the world around you with animations.
 - **Particles**: configurable particle types and amounts for the map, walking, jumping and hitting.
