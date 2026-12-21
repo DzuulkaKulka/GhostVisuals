@@ -27,7 +27,12 @@ public final class Glass {
 
     public static final RenderPipeline PIPELINE = pipeline("glass").build();
     private static final RenderPipeline MENU = pipeline("menu_glass").withShaderDefine("ZOOM_MENU", 1).build();
-    private static final RenderPipeline HUD = pipeline("hud_glass").withShaderDefine("ZOOM_HUD", 1).build();
+    static final float BLUR = 24f, TINT = 0.61f;
+
+    static int tint(float strength) {
+        int base = Theme.isMono() ? 0x090909 : Theme.mix(0xFF090909, Theme.accent(), 0.13f);
+        return (Math.round(255f * strength) << 24) | (base & 0xFFFFFF);
+    }
 
     private static RenderPipeline.Builder pipeline(String name) {
         return RenderPipeline.builder()
@@ -64,9 +69,9 @@ public final class Glass {
     }
 
     public static void hud(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius,
-                           int tint, float alpha) {
-        float bevel = Math.clamp(Math.min(w, h) * 0.26f, 2f, 7f);
-        draw(ctx, x, y, w, h, radius, tint, alpha, Math.clamp(h * 0.48f, 6f, 16f), bevel, 0f, HUD);
+                           float alpha) {
+        float bevel = Math.clamp(Math.min(w, h) * 0.30f, 0.5f, 18f);
+        menu(ctx, x, y, w, h, radius, tint(TINT), alpha, BLUR, bevel, 0f);
     }
 
     // The monochrome sheet only needs one tint channel. RG carry the smoothed light position.

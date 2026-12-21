@@ -113,15 +113,39 @@ public final class Swing extends Module {
     private static float bezier(float x1, float y1, float x2, float y2, float x) {
         if (x <= 0f) return 0f;
         if (x >= 1f) return 1f;
-        float t = x;
-        for (int i = 0; i < 8; i++) { // Newton
-            float cx = 3 * x1 * t * (1 - t) * (1 - t) + 3 * x2 * t * t * (1 - t) + t * t * t - x;
-            float dx = 3 * x1 * (1 - t) * (1 - t) + 6 * (x2 - x1) * t * (1 - t) + 3 * (1 - x2) * t * t;
-            if (Math.abs(cx) < 1e-5f || Math.abs(dx) < 1e-5f) break;
-            t -= cx / dx;
+        float lo = 0f, hi = 1f;
+        for (int i = 0; i < 16; i++) {
+            float m = (lo + hi) * .5f, u = 1f - m;
+            if (3*x1*m*u*u + 3*x2*m*m*u + m*m*m < x) lo = m;
+            else hi = m;
         }
-        t = Math.max(0f, Math.min(1f, t));
+        float t = (lo + hi) * .5f;
         return 3 * y1 * t * (1 - t) * (1 - t) + 3 * y2 * t * t * (1 - t) + t * t * t;
+    }
+
+    private double began = -100, lastFrame = -100;
+    private float previous;
+    private int lastMode = -1;
+    private boolean queued;
+
+    // Let long swings finish even when vanilla progress resets. Buffer at most one hit.
+    private float phase(double now, float attack, int mode, boolean allowed) {
+        float duration = ticks.get();
+        if (mode != lastMode || now < lastFrame || now - lastFrame > 10) {
+            began = now - duration;
+            previous = 0;
+            queued = false;
+        }
+        boolean start = attack > 0 && (previous == 0 || attack < previous - .01f);
+        previous = attack;
+        lastFrame = now;
+        lastMode = mode;
+        if (start && allowed) queued = true;
+        if (now - began >= duration && queued) {
+            began = now;
+            queued = false;
+        }
+        return Math.clamp((float)((now - began) / duration), 0f, 1f);
     }
 
     /** Camera-space pose for the main hand. Called before the hand is moved to its resting place. */
@@ -133,15 +157,30 @@ public final class Swing extends Module {
         if (p == null) return;
         Minecraft mc = Minecraft.getInstance();
         boolean onBlock = mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK;
-        float t = attack;
-        if (onBlock && !instance.blocks.get()) t = 0f;
-        if (t <= 0f && !instance.holdPose.get()) return;
-        float done = Math.min(1f, t * 6f / instance.ticks.get());
+        if (mc.player == null || mc.player.getMainHandItem().isEmpty() || mc.player.isUsingItem()) {
+            instance.lastMode = -1;
+            return;
+        }
+        double now = (double)mc.player.tickCount + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        float done = instance.phase(now, attack, mode, !onBlock || instance.blocks.get());
+        boolean hold = instance.holdPose.get();
+        if (done >= 1f && !hold) return;
+        boolean loop = mode == 9 || mode == 14;
+        boolean custom = mode == STYLES.length - 1;
         float e = bezier(p.x1, p.y1, p.x2, p.y2, done);
-        if (p.back) e = (float) Math.sin(Math.sqrt(Math.max(0f, e)) * Math.PI);
-        float k = instance.strength.get();
+        if (p.back) e = (float)Math.sin(Math.PI * smooth(e));
+        if (loop) {
+            float speed = instance.strength.get();
+            e = smooth(done / (done + (1f - done) / speed));
+        }
+        float k = custom || loop ? 1f : instance.strength.get();
+        float envelope = hold ? 1f : smooth(done / .18f) * smooth((1f - done) / .22f);
+        if (custom && !p.back) e *= smooth((1f - done) / .18f);
         float[] a = p.from.v(), b = p.to.v(), v = new float[9];
-        for (int i = 0; i < 9; i++) v[i] = a[i] + (b[i] - a[i]) * e * (mode == STYLES.length - 1 ? 1f : k);
+        for (int i = 0; i < 9; i++) {
+            float value = a[i] + (b[i] - a[i]) * e * k;
+            v[i] = i < 3 || loop ? value : value * envelope;
+        }
         float side = mc.options.mainHand().get() == HumanoidArm.LEFT ? -1f : 1f;
         pose.translate(v[0] * side, v[1], v[2]);
         pose.translate(v[3] * side, v[4], v[5]);
@@ -158,14 +197,8 @@ public final class Swing extends Module {
     }
 
     public static float verticalOnly(float attack, PoseStack pose) {
-        if (custom() && instance.style.getIndex() >= FIRST_KEYFRAME) return 0f;
-        if (!custom() || instance.style.getIndex() != 0 || attack <= 0f) return attack;
-        HitResult hit = Minecraft.getInstance().hitResult;
-        if (instance.blocks.get() || hit == null || hit.getType() != HitResult.Type.BLOCK) {
-            float dip = attack < .35f ? smooth(attack / .35f) : smooth((1f - attack) / .65f);
-            pose.translate(0f, -.6f * dip * instance.strength.get(), 0f);
-        }
-        return 0f;
+        if (custom() && (instance.style.getIndex() >= FIRST_KEYFRAME || instance.style.getIndex() == 0)) return 0f;
+        return attack;
     }
 
     public static boolean apply(PoseStack pose, float t, int dir, HumanoidArm arm) {
@@ -183,7 +216,7 @@ public final class Swing extends Module {
         float bump = (float) Math.sin(Math.sqrt(t) * Math.PI);
         float s = (float) Math.sin(t * Math.PI);
         switch (mode) {
-            case 0 -> { /* Applied before ViewModel rotation. */ }
+            case 0 -> { /* Keep the resting pose. */ }
             case 2 -> { // full forward loop
                 // Negative pitch moves the upper tip toward camera-space -Z on both hands.
                 pose.mulPose(Axis.XP.rotationDegrees(-360f * smooth(t)));

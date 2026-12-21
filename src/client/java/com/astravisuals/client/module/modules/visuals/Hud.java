@@ -32,11 +32,12 @@ public class Hud extends Module {
     private final BooleanSetting lyrics = add(new BooleanSetting("Spotify Lyrics", true));
     private final BooleanSetting armor = add(new BooleanSetting("Armor HUD", true));
     private final BooleanSetting enemy = add(new BooleanSetting("Enemy HUD", true));
+    private final BooleanSetting music = add(new BooleanSetting("Music", false));
     private final HudManager manager;
 
     public Hud() {
         super("HUD", "Movable on-screen elements and island", Category.VISUALS);
-        manager = new HudManager(watermark, fps, coords, speed, keystrokes, effects, cooldowns, moduleList, island, lyrics, enemy, armor);
+        manager = new HudManager(watermark, fps, coords, speed, keystrokes, effects, cooldowns, moduleList, island, lyrics, enemy, armor, music);
 
         HudElementRegistry.attachElementBefore(
                 net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CROSSHAIR,

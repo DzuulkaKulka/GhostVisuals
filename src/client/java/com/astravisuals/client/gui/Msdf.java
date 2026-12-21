@@ -109,6 +109,7 @@ public final class Msdf {
             .build();
 
     private static final RenderPipeline FLOAT_TEXT = RenderPipeline.builder()
+            .withShaderDefine("LYRIC_CONTRAST", 1)
             .withLocation(Identifier.fromNamespaceAndPath("astravisuals", "pipeline/float_text"))
             .withBindGroupLayout(BindGroupLayouts.MATRICES_PROJECTION)
             .withVertexShader(Identifier.fromNamespaceAndPath("astravisuals", "core/msdf"))
@@ -355,15 +356,27 @@ public final class Msdf {
                     RenderSetup.builder(depthTest ? WORLD_TEXT : FLOAT_TEXT).withTexture("Sampler0", key,
                             () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)).createRenderSetup()));
             ctx.submitNodeCollector().submitCustomGeometry(ctx.poseStack(), type, (pose,vc) -> {
-                for (int pass = shadow ? 0 : 1; pass <= 1; pass++) {
-                    int tint = pass == 0 ? ((c >>> 24) / 2 << 24) : c;
-                    float bias = pass == 0 ? .05f : 0f;
+                // Feather the shadow vertically, keeping the baseline crisp on stained glass.
+                int layers = depthTest ? 1 : 3;
+                for (int pass = shadow ? layers : 0; pass >= 0; pass--) {
+                    int tint = c;
+                    float bias = 0f;
+                    if (pass > 0) {
+                        if (depthTest) {
+                            tint = ((c >>> 24) / 2 << 24);
+                            bias = .032f;
+                        } else {
+                            int shade = ((c & 0xfcfcfc) >>> 2) + 0x08091c;
+                            tint = (Math.round((c >>> 24) * (.26f - .06f * pass)) << 24) | shade;
+                            bias = .018f * pass;
+                        }
+                    }
                     for (float[] q : quads) for (int i = 0; i < 4; i++) {
                         int x = i < 2 ? 0 : 2, y = i == 1 || i == 2 ? 3 : 1;
-                        float qx = q[x] + bias, qy = q[y] + bias;
+                        float qx = q[x] + (depthTest ? bias : 0f), qy = q[y] + bias;
                         vc.addVertex(pose, cx + rx * qx - ux * qy, cy + ry * qx - uy * qy, cz + rz * qx - uz * qy)
                                 .setColor(tint).setUv(q[x+4],q[y+4])
-                                .setUv1(w,h).setUv2(Math.round(r*16),0).setNormal(0f,0f,0f);
+                                .setUv1(w,h).setUv2(Math.round(r*16),0).setNormal(!depthTest && pass == 0 ? .10f : 0f,0f,0f);
                     }
                 }
             });

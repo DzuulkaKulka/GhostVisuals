@@ -49,6 +49,8 @@ public final class Island extends HudElement {
     private String lastTitle = "";
     private String compactLabel = "Ghost";
     private float compactWidth = COMPACT_W;
+    private float expandedWidth = EXPANDED_W;
+    private String cardTitle = "", cardArtist = "";
     private float labelWidth;
 
     private void fitLabel(String label) {
@@ -61,7 +63,7 @@ public final class Island extends HudElement {
             if (labelWidth <= limit || end == 0) break;
             end = label.offsetByCodePoints(end, -1);
         }
-        compactWidth = Math.max(COMPACT_W, labelWidth + 44f);
+        compactWidth = labelWidth + 38f;
     }
     private long expandUntil;
     private long hoverSince;
@@ -119,6 +121,16 @@ public final class Island extends HudElement {
         float dt = lastNanos == 0L ? 1f / 60f : Math.min(0.1f, (now - lastNanos) / 1_000_000_000f);
         lastNanos = now;
 
+        String song = media.hasSession() ? media.title().strip() : "Ghost";
+        String artistName = media.hasSession() ? media.artist().strip() : "Nothing playing";
+        if (!song.equals(cardTitle) || !artistName.equals(cardArtist)) {
+            cardTitle = song;
+            cardArtist = artistName;
+            float content = Math.max(HudStyle.width(Msdf.Face.MEDIUM, song, 7.5f),
+                    HudStyle.width(Msdf.Face.REGULAR, artistName, 6.5f));
+            expandedWidth = Math.clamp(content + 66f, 84f, EXPANDED_W);
+        }
+
         // A new track opens the card for a moment.
         boolean session = media.hasSession() && nowPlaying.get();
         String title = session ? media.title() : "";
@@ -132,7 +144,7 @@ public final class Island extends HudElement {
         Notifications.Note active = notifications.get() ? Notifications.active() : null;
         if (active != null) {
             note = active;
-            notifW = Math.max(COMPACT_W, 22f + HudStyle.width(Msdf.Face.MEDIUM, note.title(), 7f) + 20f
+            notifW = Math.max(64f, 22f + HudStyle.width(Msdf.Face.MEDIUM, note.title(), 7f) + 20f
                     + HudStyle.width(Msdf.Face.MEDIUM, note.sub(), 7f) + 8f);
         }
 
@@ -194,7 +206,7 @@ public final class Island extends HudElement {
             case IDLE -> IDLE_W;
             case COMPACT -> compactWidth;
             case NOTIFICATION -> notifW;
-            case EXPANDED -> EXPANDED_W;
+            case EXPANDED -> expandedWidth;
         };
     }
 
@@ -311,7 +323,7 @@ public final class Island extends HudElement {
                 }
                 case COMPACT -> {
                     cover(ctx, 3f, 2.5f, 11f, 3.5f, a);
-                    HudStyle.text(ctx, Msdf.Face.MEDIUM, compactLabel, (cw - labelWidth) / 2f - 2.5f,
+                    HudStyle.text(ctx, Msdf.Face.MEDIUM, compactLabel, 17f,
                             ch / 2f, HudStyle.a(HudStyle.INK, a), 7f);
                     waveform(ctx, cw - 6f, ch / 2f, 8f, a);
                 }
@@ -362,8 +374,8 @@ public final class Island extends HudElement {
 
         cover(ctx, 9f, 8f, 24f, 6f, a);
         float tx = 39f, maxW = cw - tx - 30f;
-        String title = session ? media.title() : "Ghost";
-        String artist = session ? media.artist() : "Nothing playing";
+        String title = cardTitle;
+        String artist = cardArtist;
         HudStyle.text(ctx, Msdf.Face.MEDIUM, RenderUtils.clip(mc.font, title, maxW, HudStyle.s(7.5f)), tx, 15f,
                 HudStyle.a(HudStyle.INK, a), 7.5f);
         HudStyle.text(ctx, Msdf.Face.REGULAR, RenderUtils.clip(mc.font, artist, maxW, HudStyle.s(6.5f)), tx, 25f,

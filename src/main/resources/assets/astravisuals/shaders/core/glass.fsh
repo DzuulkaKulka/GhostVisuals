@@ -65,11 +65,7 @@ void main() {
     float aa = max(fwidth(dist), 0.0001);
     // Derivatives require the full fragment quad, including pixels outside the lens.
     float pxPerUnit = 1.0 / max(fwidth(localPos.x), 1e-4);
-#ifdef ZOOM_HUD
-    float coverage = 1.0 - smoothstep(-aa * 0.85, aa * 0.85, dist);
-#else
     float coverage = 1.0 - smoothstep(-aa * 0.5, aa * 0.5, dist);
-#endif
     if (coverage <= 0.0) discard;
 
     vec2 texSize = vec2(textureSize(Sampler0, 0));
@@ -79,29 +75,21 @@ void main() {
     // refraction near the rim (snell, as in ReGlass)
     float inside = max(-dist, 0.0);
     vec2 n = vec2(g.y, -g.z);
-#ifdef ZOOM_HUD
-    // Roll the displacement back to zero at the silhouette. No long samples across
-    // the opposite edge of a thin pill when a bright object moves past it.
-    float u = clamp(inside / thickness, 0.0, 1.0);
-    float bend = 6.75 * u * (1.0-u) * (1.0-u);
-    vec2 refr = -n * bend * min(10.0, thickness * pxPerUnit * 0.60) * texel;
-#else
     float xR = 1.0 - inside / thickness;
     float thetaI = asin(pow(clamp(xR, 0.0, 1.0), 2.0));
     float thetaT = asin((1.0 / 1.45) * sin(thetaI));
     float edge = inside >= thickness ? 0.0 : -tan(thetaT - thetaI);
     vec2 refr = -n * edge * 0.08 * vec2(texSize.y / texSize.x, 1.0);
-#endif
+    // Limit sample travel on narrow pills; full-size sheets retain their original optics.
+    float travel = length(refr * texSize);
+    refr *= min(1.0, min(halfSize.x, halfSize.y) * pxPerUnit * 0.55 / max(travel, 0.001));
     // liquid lens: while the drop is forming its middle magnifies what is behind it
     vec2 rel = localPos / max(halfSize, vec2(1.0));
     vec2 halfPx = halfSize * pxPerUnit;
-#ifdef ZOOM_HUD
-    halfPx = min(halfPx, vec2(64.0)) * smoothstep(0.0, 1.0, u);
-#endif
     refr -= vec2(rel.x, -rel.y) * lensAmount * 0.28 * (1.0 - dot(rel, rel) * 0.5) * (halfPx / texSize);
 
     float luma;
-#if defined(ZOOM_MENU) || defined(ZOOM_HUD)
+#ifdef ZOOM_MENU
     // Keep detail and contrast at the bevel, diffuse the centre behind text.
     float bevel = 1.0 - smoothstep(0.0, thickness * 0.8, inside);
     vec3 col = blurred(uv + refr, texel, blurAmount * mix(21.0, 5.0, bevel), vec3(0.0));
@@ -134,7 +122,7 @@ void main() {
 
     // fresnel: the rim gets a little brighter (much subtler than a milky band)
     float rim = pow(clamp(1.0 - inside / (thickness * 1.15), 0.0, 1.0), 3.0);
-#if defined(ZOOM_MENU) || defined(ZOOM_HUD)
+#ifdef ZOOM_MENU
     rim *= edgeLight * 0.15;
 #endif
     col = mix(col, vec3(1.0), rim * (0.07 + 0.30 * lensAmount));
@@ -142,7 +130,7 @@ void main() {
     // thin specular edge: strong where the edge faces the light, faint on the far side
     float band = exp(-insidePx / max(1.4, thickPx * 0.09));
     float facing = dot(normalize(g.yz + vec2(1e-5)), lightDir);
-#if defined(ZOOM_MENU) || defined(ZOOM_HUD)
+#ifdef ZOOM_MENU
     col += edgeLight * band * (0.05 * max(facing, 0.0) + 0.012 * max(-facing, 0.0)) * (1.0 + lensAmount);
 #else
     col += band * (0.50 * max(facing, 0.0) + 0.16 * max(-facing, 0.0) + 0.06) * (1.0 + lensAmount);
