@@ -84,8 +84,6 @@ final class ScoreboardHud extends HudElement {
 
     @Override public void draw(GuiGraphicsExtractor ctx, float x, float y, float alpha, float dt, boolean editor) {
         HudStyle.panel(ctx, x, y, w, h, alpha);
-        com.astravisuals.client.gui.RenderUtils.rounded(ctx, x + PAD_X, y + PAD_Y + LINE_H + HEAD / 2f - .5f,
-                w - PAD_X * 2, 1f, .5f, HudStyle.a(HudStyle.LINE, alpha));
         Font font = Minecraft.getInstance().font;
         int ink = HudStyle.a(0xFFFFFFFF, alpha);
         var pose = ctx.pose();
