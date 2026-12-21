@@ -58,7 +58,7 @@ public final class HudStyle {
      */
     public static void surface(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float r, int solid, float alpha) {
         if (glass()) {
-            int tintA = Math.round((solid >>> 24) * 0.40f);
+            int tintA = Math.round((solid >>> 24) * 0.55f);
             com.astravisuals.client.gui.Glass.hud(ctx, x, y, w, h, r, (tintA << 24) | (solid & 0xFFFFFF), alpha);
         } else {
             RenderUtils.rounded(ctx, x, y, w, h, r, Theme.mulAlpha(solid, alpha));

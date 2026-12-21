@@ -127,7 +127,7 @@ public class SettingsPopup {
         pose.scale(zoom,zoom);
         pose.translate(-pivotX,-pivotY);
         RenderUtils.shadow(ctx, x, y, W, h, 22f, 34, 0x000000, 0.6f * a);
-        RenderUtils.rounded(ctx, x, y, W, h, 22f, Theme.mulAlpha(0xF7131316, a));
+        com.astravisuals.client.hud.HudStyle.surface(ctx, x, y, W, h, 22f, 0xF7131316, a);
 
         float e = entrance(0);
         float al = a * e;
