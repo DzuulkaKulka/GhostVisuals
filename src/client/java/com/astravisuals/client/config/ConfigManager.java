@@ -342,7 +342,7 @@ public final class ConfigManager {
                         else if (setting instanceof ModeSetting mode) mode.setIndex(v.getAsInt());
                     }
                 }
-                if (m.has("enabled")) module.setEnabled(m.get("enabled").getAsBoolean());
+                if (m.has("enabled") && module.isSaved()) module.setEnabled(m.get("enabled").getAsBoolean());
             } catch (Exception e) {
                 AstraMod.LOGGER.warn("Could not apply config for module {}", module.getName(), e);
             }

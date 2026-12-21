@@ -212,6 +212,7 @@ public final class Msdf {
 
     public static float width(Face face, String text, float size) {
         FontData d = font(face);
+        text = com.astravisuals.client.module.modules.player.NameChanger.apply(text);
         if (d == null || text == null || text.isEmpty()) return 0f;
         float w = 0f;
         int prev = -1;
@@ -251,6 +252,7 @@ public final class Msdf {
 
     private static void layout(Face face, String text, float x, float baseline, float size, int color, Sink sink) {
         FontData d = font(face);
+        text = com.astravisuals.client.module.modules.player.NameChanger.apply(text);
         if (d == null || text == null || text.isEmpty() || (color >>> 24) == 0 || size <= 0f) return;
 
         List<float[]> quads = new ArrayList<>(text.length());

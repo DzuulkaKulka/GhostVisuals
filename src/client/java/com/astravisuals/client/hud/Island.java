@@ -6,6 +6,7 @@ import com.astravisuals.client.gui.RenderUtils;
 import com.astravisuals.client.gui.Sdf;
 import com.astravisuals.client.module.setting.BooleanSetting;
 import com.astravisuals.client.module.setting.ModeSetting;
+import com.astravisuals.client.module.setting.NumberSetting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -19,7 +20,8 @@ import java.time.format.DateTimeFormatter;
  * A Dynamic Island: a glass capsule that morphs on springs between an idle pill, a compact
  * now-playing view, a module notification and a large player card (new track, mouse held over it in
  * chat, or the layout editor). A notification during music splits the cover off into its own bubble.
- * The time and ping sit beside it like a phone status bar.
+ * The time and ping sit beside it like a phone status bar. Combat gets its own small red tile to the
+ * right of the ping, so the island keeps showing whatever it was showing.
  */
 public final class Island extends HudElement {
 
@@ -88,6 +90,11 @@ public final class Island extends HudElement {
     private final BooleanSetting showPing = option(new BooleanSetting("Show ping", true));
     private final BooleanSetting notifications = option(new BooleanSetting("Notifications", true));
     private final BooleanSetting trackPopup = option(new BooleanSetting("Track popup", true));
+    private final BooleanSetting combatAlert = option(new BooleanSetting("Combat alert", true));
+    private final BooleanSetting durabilityAlert = option(new BooleanSetting("Durability alert", true));
+    private final NumberSetting durabilityBelow = option(new NumberSetting("Alert below", 5f, 1f, 50f, 1f, "%"))
+            .showWhen(durabilityAlert::get);
+    private final boolean[] lowArmor = new boolean[4];
     private final BooleanSetting nowPlaying = option(new BooleanSetting("Now playing", true));
 
     private final ModeSetting bossbar = option(new ModeSetting("Bossbar",
@@ -102,6 +109,11 @@ public final class Island extends HudElement {
     /** True while a server boss bar is on screen and the island is set to get out of its way by hiding. */
     public boolean hiddenByBoss() {
         return bossbar.getIndex() == BossBars.HIDE_ISLAND && BossBars.active();
+    }
+
+    /** Whether combat messages from the server are moved to the island. */
+    public boolean combatAlerts() {
+        return combatAlert.get();
     }
 
     public Island(BooleanSetting vis) {
@@ -141,11 +153,12 @@ public final class Island extends HudElement {
             if (!title.isBlank()) fitLabel(title.strip());
         }
 
+        if (!editor) checkDurability(mc);
         Notifications.Note active = notifications.get() ? Notifications.active() : null;
         if (active != null) {
             note = active;
-            notifW = Math.max(64f, 22f + HudStyle.width(Msdf.Face.MEDIUM, note.title(), 7f) + 20f
-                    + HudStyle.width(Msdf.Face.MEDIUM, note.sub(), 7f) + 8f);
+            notifW = 17f + HudStyle.width(Msdf.Face.MEDIUM, note.title(), 7f)
+                    + 6f + badgeWidth() + 3f;
         }
 
         Mode next;
@@ -154,6 +167,9 @@ public final class Island extends HudElement {
         else if (now < expandUntil) next = Mode.EXPANDED;
         else next = session ? Mode.COMPACT : Mode.IDLE;
 
+        boolean fighting = Combat.active();
+        if (fighting) updateCombatView();
+        combatShown += ((fighting ? 1f : 0f) - combatShown) * (1f - (float) Math.exp(-14f * dt));
         if (next != mode) {
             // growing bounces like iOS, shrinking settles almost without overshoot
             boolean grows = width(next) > width(mode);
@@ -168,8 +184,7 @@ public final class Island extends HudElement {
             float baseY = super.anchorY(screenH);
             float centre = dx + sw() * .5f;
             boolean overBars = Math.abs(centre - screenW * .5f) < 91f + sw() * .5f;
-            boolean editing = editor || mc.gui.screen() instanceof ChatScreen;
-            float want = bossbar.getIndex() == BossBars.BELOW && BossBars.active() && overBars && !editing
+            float want = bossbar.getIndex() == BossBars.BELOW && BossBars.active() && overBars && !editor
                     ? Math.max(0f, BossBars.bottom(screenH) - baseY) : 0f;
             bossShift += (want - bossShift) * (1f - (float) Math.exp(-10f * dt));
             if (Math.abs(want - bossShift) < .05f) bossShift = want;
@@ -201,6 +216,32 @@ public final class Island extends HudElement {
         levelS += (lvl - levelS) * (lvl > levelS ? 0.5f : 0.08f);
     }
 
+    /** One notification per armor piece when it drops under the chosen durability; it re-arms once the piece is repaired or swapped. */
+    private void checkDurability(Minecraft mc) {
+        var player = mc.player;
+        if (player == null || !durabilityAlert.get()) {
+            java.util.Arrays.fill(lowArmor, false);
+            return;
+        }
+        net.minecraft.world.entity.EquipmentSlot[] slots = {
+                net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST,
+                net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET };
+        String[] names = { "Helmet", "Chestplate", "Leggings", "Boots" };
+        float limit = durabilityBelow.get() / 100f;
+        for (int i = 0; i < 4; i++) {
+            var stack = player.getItemBySlot(slots[i]);
+            boolean damageable = !stack.isEmpty() && stack.isDamageableItem() && stack.getMaxDamage() > 0;
+            float left = damageable ? 1f - (float) stack.getDamageValue() / stack.getMaxDamage() : 1f;
+            boolean low = damageable && left < limit;
+            if (low && !lowArmor[i]) {
+                Notifications.custom(names[i] + " durability", Math.max(0, Math.round(left * 100f)) + "%", false);
+            }
+            // hysteresis so a piece hovering at the limit does not notify twice
+            if (low) lowArmor[i] = true;
+            else if (!damageable || left >= limit + 0.02f) lowArmor[i] = false;
+        }
+    }
+
     private float width(Mode m) {
         return switch (m) {
             case IDLE -> IDLE_W;
@@ -212,7 +253,7 @@ public final class Island extends HudElement {
 
     /** The touch-and-hold of a phone: keep the mouse on the island while the chat is open. */
     private boolean held(Minecraft mc, long now) {
-        if (!(mc.gui.screen() instanceof ChatScreen) || HudEditing.chat().drag != null || !placed) {
+        if (!(mc.gui.screen() instanceof ChatScreen) || !placed) {
             hoverSince = 0L;
             return false;
         }
@@ -298,6 +339,11 @@ public final class Island extends HudElement {
         statusBar(ctx, mc, left, right + out * (PILL_H + BUBBLE_GAP), cy, side);
 
         if (out > 0.02f) bubble(ctx, right, y, out, alpha);
+        if (combatShown > 0.02f) {
+            // past the ping bars; they leave while the card is open, so the tile moves in next to it
+            float bars = showPing.get() ? 18f * (1f - shown[Mode.EXPANDED.ordinal()]) : 0f;
+            combat(ctx, right + out * (PILL_H + BUBBLE_GAP) + bars + 5f, y, alpha * combatShown);
+        }
 
         float r = Math.min(h / 2f, 18f);
         RenderUtils.shadow(ctx, left, y, centerW, h, r, 6, 0x000000, 0.22f * alpha);
@@ -355,16 +401,50 @@ public final class Island extends HudElement {
         cover(ctx, bx + 2.5f, y + 2.5f, 11f, 5.5f, alpha * Math.min(1f, out));
     }
 
+    private float badgeWidth() {
+        return Math.max(20f, HudStyle.width(Msdf.Face.MEDIUM, note.sub(), 6f) + 10f);
+    }
+
+    private String combatLabel = "PvP";
+    private float combatShown, combatPulse;
+
+    private void updateCombatView() {
+        float left = Combat.secondsLeft();
+        int seconds = (int) Math.ceil(left);
+        combatLabel = left < 0 ? "PvP" : seconds >= 60 ? clock(seconds) : seconds + "s";
+        combatPulse = left > 0 && left <= 3 ? .5f + .5f * (float) Math.cos(left * Math.PI * 2) : 0f;
+    }
+
+    /** Swords and the countdown in a tile of their own. */
+    private void combat(GuiGraphicsExtractor ctx, float x, float y, float a) {
+        int red = HudStyle.RED;
+        float tw = HudStyle.width(Msdf.Face.MEDIUM, combatLabel, 7.5f);
+        float cw = 22f + Math.max(13f, tw), cy = y + PILL_H / 2f;
+        RenderUtils.shadow(ctx, x, y, cw, PILL_H, PILL_H / 2f, 6, 0x000000, 0.22f * a);
+        HudStyle.surface(ctx, x, y, cw, PILL_H, PILL_H / 2f, HudStyle.PANEL, a);
+        RenderUtils.rounded(ctx, x + 2f, y + 2f, cw - 4f, PILL_H - 4f, 6f,
+                HudStyle.a(red, a * (.14f + .12f * combatPulse)));
+        RenderUtils.lucide(ctx, Msdf.SWORDS, x + 9f, cy, 8f + combatPulse, HudStyle.a(red, a));
+        HudStyle.text(ctx, Msdf.Face.MEDIUM, combatLabel, x + 16f + (cw - 20f - tw) / 2f, cy, HudStyle.a(red, a), 7.5f);
+    }
+
     private void notification(GuiGraphicsExtractor ctx, float cw, float cy, float a) {
         if (note == null) return;
         int color = note.positive() ? HudStyle.GREEN : HudStyle.RED;
-        float remaining = 1f - note.progress();
-        ring(ctx, 10f, cy, 4.6f, 1f, HudStyle.a(color, a * 0.22f));
-        ring(ctx, 10f, cy, 4.6f, remaining, HudStyle.a(color, a));
-        RenderUtils.lucide(ctx, note.positive() ? Msdf.CHECK : Msdf.CROSS, 10f, cy, 5f, HudStyle.a(color, a));
-        HudStyle.text(ctx, Msdf.Face.MEDIUM, note.title(), 19f, cy, HudStyle.a(HudStyle.INK, a), 7f);
-        float sw = HudStyle.width(Msdf.Face.MEDIUM, note.sub(), 7f);
-        HudStyle.text(ctx, Msdf.Face.MEDIUM, note.sub(), cw - 8f - sw, cy, HudStyle.a(color, a), 7f);
+        float enter = Math.min(1f, note.elapsedMs() / 180f);
+        float size = 6f + 1.5f * (1f - (1f - enter) * (1f - enter));
+        RenderUtils.rounded(ctx, 3f, cy - 5.5f, 11f, 11f, 5.5f, HudStyle.a(color, a * .19f));
+        RenderUtils.lucide(ctx, note.positive() ? Msdf.CHECK : Msdf.CROSS, 8.5f, cy, size, HudStyle.a(color, a));
+
+        float titleW = HudStyle.width(Msdf.Face.MEDIUM, note.title(), 7f);
+        HudStyle.text(ctx, Msdf.Face.MEDIUM, note.title(), 17f, cy, HudStyle.a(HudStyle.INK, a), 7f);
+        float left = titleW * (1f - note.progress());
+        if (left >= 1f) RenderUtils.rounded(ctx, 17f, cy + 5.4f, left, .8f, .4f, HudStyle.a(color, a * .65f));
+
+        float w = badgeWidth(), x = cw - 3f - w;
+        RenderUtils.rounded(ctx, x, cy - 5.5f, w, 11f, 5.5f, HudStyle.a(color, a * .18f));
+        float sw = HudStyle.width(Msdf.Face.MEDIUM, note.sub(), 6f);
+        HudStyle.text(ctx, Msdf.Face.MEDIUM, note.sub(), x + (w - sw) / 2f, cy, HudStyle.a(color, a), 6f);
     }
 
     private void card(GuiGraphicsExtractor ctx, float cw, float ch, float a) {
@@ -422,21 +502,6 @@ public final class Island extends HudElement {
         box[1] = dy + (y - dy) * scale;
         box[2] = w * scale;
         box[3] = h * scale;
-    }
-
-    /** Draws {@code fraction} (0..1) of a circle, clockwise from the top, as round-capped segments. */
-    private static void ring(GuiGraphicsExtractor ctx, float cx, float cy, float radius, float fraction, int color) {
-        if (fraction <= 0.002f) return;
-        int segs = 36;
-        int n = Math.max(1, Math.round(segs * fraction));
-        float step = (float) (2 * Math.PI) / segs;
-        float start = (float) (-Math.PI / 2);
-        for (int i = 0; i < n; i++) {
-            float a0 = start + i * step;
-            float a1 = start + (i + 1) * step;
-            Sdf.line(ctx, cx + (float) Math.cos(a0) * radius, cy + (float) Math.sin(a0) * radius,
-                    cx + (float) Math.cos(a1) * radius, cy + (float) Math.sin(a1) * radius, 1.3f, color);
-        }
     }
 
     /** Handles a click on the transport buttons; coordinates are GUI-scaled screen pixels. */

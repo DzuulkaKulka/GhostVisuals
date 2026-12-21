@@ -14,6 +14,12 @@ A client-side **Fabric** mod for **Minecraft 26.2** that adds a liquid-glass int
 - **ViewModel and Swing**: hand/item position and custom sword swing animations.
 - **Movement**: AlwaysSprint and similar helpers (disabled by Safe Mode).
 - **Safe Mode**: blocks modules that could be considered an unfair advantage on servers.
+- **Skin Changer**: custom skin and capes (including transparent ones), visible only to you.
+- **Name Changer**: shows a different nickname for you on your screen.
+- **Kill Effects**: a wooden stump with a mallet (or your own `.bbmodel`) finishes off fallen players.
+- **Hit Sounds**: separate sounds for hits, crits and sweeps, with custom `.ogg` support.
+- **Fake Player**: a client-side dummy to practise on.
+- **Combat and Scoreboard**: combat timer next to the Dynamic Island and a glass scoreboard.
 - **Configs**: all settings are saved and can be exported and imported.
 
 ## Requirements

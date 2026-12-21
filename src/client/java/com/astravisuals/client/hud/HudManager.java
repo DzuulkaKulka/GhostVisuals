@@ -38,10 +38,13 @@ public final class HudManager {
     private final InfoHost host;
     private final Island island;
 
+    private final HudElement scoreboard;
+
     public HudManager(BooleanSetting watermark, BooleanSetting fps, BooleanSetting coords,
                       BooleanSetting speed, BooleanSetting keystrokes, BooleanSetting effects, BooleanSetting cooldowns,
                       BooleanSetting moduleList, BooleanSetting islandVis, BooleanSetting lyrics,
-                      BooleanSetting enemy, BooleanSetting armor, BooleanSetting music) {
+                      BooleanSetting enemy, BooleanSetting armor, BooleanSetting music,
+                      BooleanSetting scoreboard) {
         instance = this;
         host = new InfoHost(watermark);
         island = new Island(islandVis);
@@ -58,6 +61,8 @@ public final class HudManager {
         elements.add(new EnemyHud(enemy));
         elements.add(new ArmorHud(armor));
         elements.add(new MusicHud(music));
+        this.scoreboard = new ScoreboardHud(scoreboard);
+        elements.add(this.scoreboard);
         elements.add(island);
     }
 
@@ -69,8 +74,21 @@ public final class HudManager {
         return find("targethud");
     }
 
+    /** True while the Scoreboard element draws the sidebar instead of the game. */
+    public static boolean replacesScoreboard() {
+        return instance != null && com.astravisuals.client.module.modules.visuals.Hud.isActive() && instance.scoreboard.isShown();
+    }
+
     public Island island() {
         return island;
+    }
+
+    /** A left click on the play/skip buttons of the island or the Music element. */
+    public boolean mediaClick(float mx, float my) {
+        if (island.isShown() && !island.hiddenByBoss() && island.click(mx, my)) return true;
+        for (HudElement e : elements)
+            if (e instanceof MusicHud music && music.isShown() && music.click(mx, my)) return true;
+        return false;
     }
 
     public InfoHost host() {
@@ -151,19 +169,21 @@ public final class HudManager {
 
         // Measure the animated island once, before placing free-standing counters.
         if (!island.isShown()) BossBars.mode = BossBars.IGNORE;
-        boolean reserveIsland = only == null && island.isShown() && !island.hiddenByBoss();
+        Combat.enabled = island.isShown() && island.combatAlerts();
+        // Layout editor: every enabled element shows, with sample content if idle. An open chat looks like the game.
+        boolean editing = editor;
+        boolean reserveIsland = only == null && island.isShown() && (editing || !island.hiddenByBoss());
         if (reserveIsland) island.measure(mc, editor);
         for (HudElement e : elements) {
             if (only != null && e != only) continue;
-            // Both layout editing surfaces use the saved screen anchor, even after a world-space frame.
-            boolean preview = e instanceof EnemyHud && (editor ||
-                    mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen);
+            // The layout editor uses the saved screen anchor, even after a world-space frame.
+            boolean preview = e instanceof EnemyHud && editor;
             if (!preview && only == null && e instanceof EnemyHud && e.followsWorld()) continue;
             if (!e.isShown()) continue;
-            if (e == island && !editor && island.hiddenByBoss()) continue;
+            if (e == island && !editing && island.hiddenByBoss()) continue;
             if (e instanceof RowElement r && r.dock != null) continue;
 
-            if (e != island) e.measure(mc, editor || preview);
+            if (e != island) e.measure(mc, editing);
             if (e.w <= 0f || e.h <= 0f) continue;
 
             float tx = e.anchorX(sw);
@@ -230,7 +250,7 @@ public final class HudManager {
                 pose.scale(pop, pop);
                 pose.translate(-cx, -cy);
             }
-            e.draw(ctx, e.dx, e.dy, 1f, dt, editor || preview);
+            e.draw(ctx, e.dx, e.dy, 1f, dt, e == island ? editor : editing);
             pose.popMatrix();
         }
     }

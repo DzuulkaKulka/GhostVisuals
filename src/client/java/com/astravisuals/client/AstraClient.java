@@ -51,7 +51,7 @@ public class AstraClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING
                 .register(c -> com.astravisuals.client.config.ConfigManager.onShutdown());
 
-        registerChatEditing();
+        registerChatControls();
         com.astravisuals.client.discord.DiscordPresence.start();
 
 
@@ -65,7 +65,19 @@ public class AstraClient implements ClientModInitializer {
                 }
             }
 
-            if (client.gui.screen() == null && client.player != null && client.getWindow() != null) {
+            boolean focused = client.getWindow() != null
+                    && GLFW.glfwGetWindowAttrib(client.getWindow().handle(), GLFW.GLFW_FOCUSED) == 1;
+            if (!focused) {
+                // Alt-tab / lost focus: release hold modules and forget keys, so nothing fires on return.
+                // Keys act the moment they go down, so an Alt that turned out to be Alt+Tab is undone here.
+                for (Module module : ModuleManager.getInstance().getModules()) {
+                    int key = module.getKey();
+                    if (!pressedKeys.contains(key)) continue;
+                    if (module.getBindMode() == Module.BindMode.HOLD) module.setEnabled(false);
+                    else if (key == GLFW.GLFW_KEY_LEFT_ALT || key == GLFW.GLFW_KEY_RIGHT_ALT) module.toggle();
+                }
+                pressedKeys.clear();
+            } else if (client.gui.screen() == null && client.player != null && client.getWindow() != null) {
                 com.mojang.blaze3d.platform.Window window = client.getWindow();
                 for (Module module : ModuleManager.getInstance().getModules()) {
                     int key = module.getKey();
@@ -87,55 +99,36 @@ public class AstraClient implements ClientModInitializer {
 
             com.astravisuals.client.config.ConfigManager.tick();
             com.astravisuals.client.discord.DiscordPresence.tick(client);
-            com.astravisuals.client.hud.StatsSampler.tick(client);
             ModuleManager.getInstance().onTick();
         });
 
         AstraMod.LOGGER.info("Ghost client initialized");
     }
 
-    private static long chatNanos;
-
-    /** While the chat is open the HUD can be dragged, scaled and configured without opening the editor. */
-    private static void registerChatEditing() {
+    /** The open chat keeps the HUD as in game; only the media buttons (and the hand gizmo) take clicks. */
+    private static void registerChatControls() {
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (!(screen instanceof ChatScreen)) return;
-            var editing = com.astravisuals.client.hud.HudEditing.chat();
-            chatNanos = 0L;
 
             ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
                 if (com.astravisuals.client.hud.ViewModelGizmo.click(event.x(), event.y(), event.button(), scaledWidth, scaledHeight)) return false;
-                if (!com.astravisuals.client.module.modules.visuals.Hud.isActive()) return true;
-                return !editing.click(event.x(), event.y(), event.button(), scaledWidth, scaledHeight);
+                if (event.button() != 0 || !com.astravisuals.client.module.modules.visuals.Hud.isActive()) return true;
+                return !com.astravisuals.client.hud.HudManager.get().mediaClick((float) event.x(), (float) event.y());
             });
             ScreenMouseEvents.allowMouseRelease(screen).register((s, event) ->
-                    !(com.astravisuals.client.hud.ViewModelGizmo.release() ||com.astravisuals.client.module.modules.visuals.Hud.isActive() && editing.release(scaledWidth, scaledHeight)));
+                    !com.astravisuals.client.hud.ViewModelGizmo.release());
             ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, hAmount, vAmount) ->
-                    !(com.astravisuals.client.hud.ViewModelGizmo.scroll(mx, my, vAmount, scaledWidth, scaledHeight) ||com.astravisuals.client.module.modules.visuals.Hud.isActive()
-                            && editing.scroll(mx, my, vAmount, scaledWidth, scaledHeight)));
+                    !com.astravisuals.client.hud.ViewModelGizmo.scroll(mx, my, vAmount, scaledWidth, scaledHeight));
 
             ScreenEvents.afterExtract(screen).register((s, graphics, mx, my, tickDelta) -> {
-                if (com.astravisuals.client.hud.ViewModelGizmo.visible()) {
-                    if (com.astravisuals.client.hud.ViewModelGizmo.dragging()) {
-                        boolean down = GLFW.glfwGetMouseButton(client.getWindow().handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-                        if (down) com.astravisuals.client.hud.ViewModelGizmo.drag(mx, my);
-                        else com.astravisuals.client.hud.ViewModelGizmo.release();
-                    }
-                    com.astravisuals.client.hud.ViewModelGizmo.render(graphics, scaledWidth, scaledHeight, mx, my);
-                }
-                if (!com.astravisuals.client.module.modules.visuals.Hud.isActive()) return;
-                long now = System.nanoTime();
-                float dt = chatNanos == 0L ? 1f / 60f : Math.min(0.1f, (now - chatNanos) / 1_000_000_000f);
-                chatNanos = now;
-
-                if (editing.active()) {
+                if (!com.astravisuals.client.hud.ViewModelGizmo.visible()) return;
+                if (com.astravisuals.client.hud.ViewModelGizmo.dragging()) {
                     boolean down = GLFW.glfwGetMouseButton(client.getWindow().handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-                    if (down) editing.dragTo(mx, my, scaledWidth, scaledHeight);
-                    else editing.release(scaledWidth, scaledHeight);
+                    if (down) com.astravisuals.client.hud.ViewModelGizmo.drag(mx, my);
+                    else com.astravisuals.client.hud.ViewModelGizmo.release();
                 }
-                editing.renderOverlay(graphics, scaledWidth, scaledHeight, mx, my, dt, 1f);
+                com.astravisuals.client.hud.ViewModelGizmo.render(graphics, scaledWidth, scaledHeight, mx, my);
             });
-            ScreenEvents.remove(screen).register(s -> editing.cancel());
         });
     }
 }

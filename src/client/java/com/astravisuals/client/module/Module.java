@@ -91,6 +91,11 @@ public abstract class Module {
         return setting;
     }
 
+    /** Whether a config may switch this module back on. */
+    public boolean isSaved() {
+        return true;
+    }
+
     /** Risky modules (for example automation) cannot be enabled while safe mode is on. */
     public boolean isRisky() {
         return false;

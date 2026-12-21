@@ -19,8 +19,15 @@
     "PrecipitationMixin",
     "ItemInHandRendererMixin",
     "BossBarMixin",
+    "ActionBarMixin",
+    "FogMixin",
     "FreelookMixin",
-    "FreelookTurnMixin"
+    "FreelookTurnMixin",
+    "ScoreboardMixin",
+    "SkinProcessInvoker",
+    "PlayerSkinMixin",
+    "TabSkinMixin",
+    "FakePlayerHitMixin","KillEffectHideMixin","HitSoundMuteMixin","NameTextMixin","NameSplitMixin","CapeCutoutMixin"
   ],
   "injectors": {
     "defaultRequire": 1

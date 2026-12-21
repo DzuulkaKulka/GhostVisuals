@@ -5,6 +5,12 @@ public abstract class Setting {
     private final String name;
 
     private java.util.function.BooleanSupplier shown = () -> true;
+    private boolean conditional;
+
+    /** True when this setting is shown only under a condition (it belongs to the row above). */
+    public boolean isConditional() {
+        return conditional;
+    }
 
     protected Setting(String name) {
         this.name = name;
@@ -14,6 +20,7 @@ public abstract class Setting {
     @SuppressWarnings("unchecked")
     public final <T extends Setting> T showWhen(java.util.function.BooleanSupplier condition) {
         this.shown = condition;
+        this.conditional = true;
         return (T) this;
     }
 

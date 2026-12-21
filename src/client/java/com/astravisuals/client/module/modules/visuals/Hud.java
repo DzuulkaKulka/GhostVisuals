@@ -1,7 +1,6 @@
 package com.astravisuals.client.module.modules.visuals;
 
 import com.astravisuals.client.gui.HudEditorScreen;
-import com.astravisuals.client.hud.HudEditing;
 import com.astravisuals.client.hud.HudManager;
 import com.astravisuals.client.hud.Rows;
 import com.astravisuals.client.module.Category;
@@ -11,7 +10,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -33,25 +31,26 @@ public class Hud extends Module {
     private final BooleanSetting armor = add(new BooleanSetting("Armor HUD", true));
     private final BooleanSetting enemy = add(new BooleanSetting("Enemy HUD", true));
     private final BooleanSetting music = add(new BooleanSetting("Music", false));
+    private final BooleanSetting scoreboard = add(new BooleanSetting("Scoreboard", false));
     private final HudManager manager;
 
     public Hud() {
         super("HUD", "Movable on-screen elements and island", Category.VISUALS);
-        manager = new HudManager(watermark, fps, coords, speed, keystrokes, effects, cooldowns, moduleList, island, lyrics, enemy, armor, music);
+        manager = new HudManager(watermark, fps, coords, speed, keystrokes, effects, cooldowns, moduleList, island, lyrics, enemy, armor, music, scoreboard);
 
         HudElementRegistry.attachElementBefore(
                 net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CROSSHAIR,
                 Identifier.fromNamespaceAndPath("astravisuals", "enemy_body"), (ctx, delta) -> {
                     Minecraft mc = Minecraft.getInstance();
                     if (!isEnabled() || mc.player == null || mc.gui.hud.isHidden()
-                            || mc.gui.screen() instanceof HudEditorScreen || mc.gui.screen() instanceof ChatScreen) return;
+                            || mc.gui.screen() instanceof HudEditorScreen) return;
                     manager.renderBody(ctx, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(),
                             delta.getRealtimeDeltaTicks() / 20f);
                 });
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("astravisuals", "hud"), this::onRender);
     }
 
-    /** True while the HUD module is on (chat editing and the layout editor only make sense then). */
+    /** True while the HUD module is on (chat media buttons and the layout editor only make sense then). */
     public static boolean isActive() {
         Module m = com.astravisuals.client.module.ModuleManager.getInstance().getModules().stream()
                 .filter(x -> x instanceof Hud).findFirst().orElse(null);
@@ -72,8 +71,6 @@ public class Hud extends Module {
 
         float dt = delta.getRealtimeDeltaTicks() / 20f;
 
-        // while the chat is open the layout can be edited in place
-        var drag = mc.gui.screen() instanceof ChatScreen ? HudEditing.chat().drag : null;
-        manager.render(ctx, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(), dt, false, drag);
+        manager.render(ctx, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(), dt, false, null);
     }
 }

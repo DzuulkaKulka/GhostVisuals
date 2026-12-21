@@ -2,7 +2,8 @@ package com.astravisuals.client.module;
 
 public enum Category {
     VISUALS("Visuals"),
-    MOVEMENT("Movement");
+    MOVEMENT("Movement"),
+    PLAYER("Player");
 
     private final String displayName;
 

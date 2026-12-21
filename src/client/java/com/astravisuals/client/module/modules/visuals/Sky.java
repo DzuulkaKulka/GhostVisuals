@@ -148,12 +148,29 @@ public final class Sky extends Module {
             if (key == EnvironmentAttributes.STAR_BRIGHTNESS) return s.stars() * instance.stars.get();
             if (key == EnvironmentAttributes.SUNRISE_SUNSET_COLOR) return 0;
         }
-        if (key == EnvironmentAttributes.FOG_START_DISTANCE || key == EnvironmentAttributes.FOG_END_DISTANCE
-                || key == EnvironmentAttributes.SKY_FOG_END_DISTANCE) {
-            float f = instance.fog.get();
-            if (f == 1f || !(original instanceof Float d)) return null;
-            return f <= 0.01f ? d * 40f : d / f;
-        }
         return null;
+    }
+
+    /** Applies the Fog slider to the distances Minecraft is about to render with (above 1 = denser, below 1 = clearer). */
+    public static void scaleFog(net.minecraft.client.renderer.fog.FogData d) {
+        if (!active()) return;
+        float f = instance.fog.get();
+        if (f == 1f) return;
+        var mc = Minecraft.getInstance();
+        if (mc.player == null || mc.player.isUnderWater() || mc.player.isInLava()) return;
+        float k = f <= 0.01f ? 40f : 1f / f;
+        if (f > 1f) {
+            // Dense fog must start from what is actually visible, not from the huge default distance.
+            float end = Math.min(d.environmentalEnd, d.renderDistanceEnd);
+            d.environmentalEnd = end * k;
+            d.environmentalStart = Math.min(d.environmentalStart, d.renderDistanceStart) * k;
+        } else {
+            d.environmentalStart *= k;
+            d.environmentalEnd *= k;
+            d.renderDistanceStart *= k;
+            d.renderDistanceEnd *= k;
+        }
+        d.skyEnd *= k;
+        d.cloudEnd *= k;
     }
 }
