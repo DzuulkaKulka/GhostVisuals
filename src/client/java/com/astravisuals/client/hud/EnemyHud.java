@@ -99,7 +99,7 @@ final class EnemyHud extends HudElement {
     private String name = "";
     private float dist, hp, max, absorb;
     private float mainHeight;
-    private static final float ARMOR_SCALE = .7f;
+    private static final float ARMOR_SCALE = .8f;
     private final ItemStack[] gear = new ItemStack[6];
     private final ItemStack[] armor = new ItemStack[4];
     private ItemStack main = ItemStack.EMPTY, off = ItemStack.EMPTY;
@@ -204,7 +204,7 @@ final class EnemyHud extends HudElement {
         gear[0] = leftMain ? held : secondary;
         gear[5] = leftMain ? secondary : held;
         for (int i = 0; i < 4; i++) gear[i+1] = showArmor.get() ? armor[i] : ItemStack.EMPTY;
-        if (ArmorHud.equipped(gear)) h += 3 + ArmorHud.HEIGHT * ARMOR_SCALE;
+        if (ArmorHud.equipped(gear)) h += 3 + ArmorHud.height(gear) * ARMOR_SCALE;
     }
 
     private String dist() {
@@ -217,8 +217,8 @@ final class EnemyHud extends HudElement {
 
     @Override public void draw(GuiGraphicsExtractor ctx, float x, float y, float alpha, float dt, boolean editor) {
         HudStyle.panel(ctx, x, y, w, mainHeight, alpha);
-        if (h > mainHeight) ArmorHud.strip(ctx, gear, x + (w - ArmorHud.WIDTH * ARMOR_SCALE) / 2,
-                y + mainHeight + 3, alpha, ARMOR_SCALE, 16f);
+        if (h > mainHeight) ArmorHud.strip(ctx, gear, x + (w - ArmorHud.width(gear, true) * ARMOR_SCALE) / 2,
+                y + mainHeight + 3, alpha, ARMOR_SCALE, 16f, true);
         float t = motion.hit == 0 || !Theme.guiAnimations() ? 1 : Math.min(1,(System.nanoTime()-motion.hit)/420000000f);
         float kick = (float)Math.sin(t*Math.PI)*(1-t);
         var face = target instanceof net.minecraft.client.player.AbstractClientPlayer p ? p : Minecraft.getInstance().player;

@@ -158,7 +158,7 @@ public class ClickGuiScreen extends Screen {
     private static final float DROP = 150f;          // droplet diameter the window grows out of / collapses into
     // current window shape (design units, centred in the window frame) and glass optics
     private float shapeW = WIN_W, shapeH = WIN_H, shapeR = WIN_R + 8f;
-    private float glassBlur = 24f, glassThick = 18f, glassTint = 0.61f, glassLens = 0f;
+    private float glassBlur = Glass.BLUR, glassThick = 18f, glassTint = Glass.TINT, glassLens = 0f;
     private long openStart;
     private long closeStart;
     /** Seconds since the menu started opening (large when animations are off). */
@@ -520,9 +520,9 @@ public class ClickGuiScreen extends Screen {
             shapeW = WIN_W - (WIN_W - DROP) * tx * tx * tx;
             shapeR = shapeRadius(shapeW, shapeH);
             winA = 1f - smooth(0.72f, 1f, t);
-            glassBlur = 2f + 22f * (1f - smooth(0.55f, 1f, t));
+            glassBlur = 2f + (Glass.BLUR - 2f) * (1f - smooth(0.55f, 1f, t));
             glassThick = Math.min(18f, Math.min(shapeW, shapeH) * 0.3f);
-            glassTint = 0.61f * (1f - smooth(0.4f, 0.95f, t));
+            glassTint = Glass.TINT * (1f - smooth(0.4f, 0.95f, t));
             glassLens = smooth(0.35f, 0.9f, t);
             dim = 1f - easeOutN(t, 2f);
             contentFade = 1f - smooth(0f, 0.32f, t);
@@ -536,9 +536,9 @@ public class ClickGuiScreen extends Screen {
             shapeH = DROP + (WIN_H - DROP) * sy;
             shapeR = shapeRadius(shapeW, shapeH);
             winA = smooth(0f, 0.08f, openSec);
-            glassBlur = 2f + 22f * easeOutN(openSec / 0.5f, 4f);
+            glassBlur = 2f + (Glass.BLUR - 2f) * easeOutN(openSec / 0.5f, 4f);
             glassThick = Math.min(10f + 8f * easeOutN(openSec / 0.45f, 3f), Math.min(shapeW, shapeH) * 0.45f);
-            glassTint = 0.61f * smooth(0.05f, 0.45f, openSec);
+            glassTint = Glass.TINT * smooth(0.05f, 0.45f, openSec);
             glassLens = 1f - smooth(0f, 0.42f, openSec);
             dim = easeOut(clamp01(openSec / 0.3f));
         } else {
@@ -546,9 +546,9 @@ public class ClickGuiScreen extends Screen {
             shapeH = WIN_H;
             shapeR = WIN_R + 8f;
             winA = open;
-            glassBlur = 24f;
+            glassBlur = Glass.BLUR;
             glassThick = 18f;
-            glassTint = 0.61f;
+            glassTint = Glass.TINT;
             glassLens = 0f;
             dim = open;
         }
@@ -1283,8 +1283,7 @@ public class ClickGuiScreen extends Screen {
         float sheetH = shapeH;
         RenderUtils.shadow(ctx, x, y, shapeW, sheetH, shapeR, 32, 0, al * 0.42f);
         if (glassOn()) {
-            int tintA = Math.round(255f * glassTint);
-            Glass.sheet(ctx, x, y, shapeW, sheetH, shapeR, (tintA << 24) | windowTint(0x090909), al, glassBlur, glassThick,
+            Glass.sheet(ctx, x, y, shapeW, sheetH, shapeR, Glass.tint(glassTint), al, glassBlur, glassThick,
                     glassLens, pointerX.get(), pointerY.get());
         } else {
             float r = full ? WIN_R : Math.max(WIN_R, shapeR);
@@ -1339,7 +1338,7 @@ public class ClickGuiScreen extends Screen {
         float w = dockWidth(), x = (WIN_W - w) / 2f, y = DOCK_Y + 14f * (1f - show);
         float cy = y + DOCK_H / 2f;
         RenderUtils.shadow(ctx, x, y, w, DOCK_H, 32f, 18, 0, al * 0.46f);
-        if (glassOn()) Glass.menu(ctx, x, y, w, DOCK_H, 32f, 0xAD101010, al, 19f, 9f, 0f);
+        if (glassOn()) Glass.menu(ctx, x, y, w, DOCK_H, 32f, Glass.tint(Glass.TINT), al, Glass.BLUR, 9f, 0f);
         else RenderUtils.rounded(ctx, x, y, w, DOCK_H, 32f, m(WINDOW));
         int over = paletteOpen || popup.isOpen() || ctxOpen ? -1 : dockHit(mx, my);
         float want = dockCenter(nav);

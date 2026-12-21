@@ -28,9 +28,22 @@ void main() {
     float px = screenPxRange(texCoord);
     float a = clamp(px * sd + 0.5, 0.0, 1.0);
 
+    vec3 ink = textColor.rgb;
+#ifdef LYRIC_CONTRAST
+    // Glassy lettering: bright rim inside the edge and a soft tinted glow outside (no black outline).
+    float d = px * sd;
+    float fill = smoothstep(-0.55, 0.45, d);
+    float rim = (1.0 - smoothstep(0.0, min(2.2, px * 0.28), d)) * fill;
+    float reach = min(3.2, px * 0.5);
+    float glow = smoothstep(-reach, 0.0, d) * (1.0 - fill);
+    vec3 body = mix(ink, vec3(1.0), 0.42 * rim);
+    vec3 halo = ink * 0.55 + vec3(0.06);
+    ink = mix(halo, body, fill);
+    a = max(fill, glow * 0.42);
+#endif
     float alpha = textColor.a * a;
     if (alpha < 0.002) {
         discard;
     }
-    fragColor = vec4(textColor.rgb, alpha) * ColorModulator;
+    fragColor = vec4(ink, alpha) * ColorModulator;
 }

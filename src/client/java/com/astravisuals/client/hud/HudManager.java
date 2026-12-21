@@ -41,7 +41,7 @@ public final class HudManager {
     public HudManager(BooleanSetting watermark, BooleanSetting fps, BooleanSetting coords,
                       BooleanSetting speed, BooleanSetting keystrokes, BooleanSetting effects, BooleanSetting cooldowns,
                       BooleanSetting moduleList, BooleanSetting islandVis, BooleanSetting lyrics,
-                      BooleanSetting enemy, BooleanSetting armor) {
+                      BooleanSetting enemy, BooleanSetting armor, BooleanSetting music) {
         instance = this;
         host = new InfoHost(watermark);
         island = new Island(islandVis);
@@ -57,6 +57,7 @@ public final class HudManager {
         elements.add(new SpotifyLyrics(lyrics));
         elements.add(new EnemyHud(enemy));
         elements.add(new ArmorHud(armor));
+        elements.add(new MusicHud(music));
         elements.add(island);
     }
 

@@ -20,6 +20,8 @@ public class ModuleManager {
     private ModuleManager() {
         register(new Hud());
         register(new AlwaysSprint());
+        register(new Fullbright());
+        register(new Freelook());
         register(new com.astravisuals.client.module.modules.visuals.Lyrics3D());
         register(new com.astravisuals.client.module.modules.visuals.Sky());
         register(new com.astravisuals.client.module.modules.visuals.ViewModel());

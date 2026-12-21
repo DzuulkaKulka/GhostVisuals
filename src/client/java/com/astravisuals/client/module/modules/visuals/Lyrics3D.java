@@ -32,6 +32,9 @@ public final class Lyrics3D extends Module {
 
     private static final float[] SLOT_AZ = {-13f, 11f, -3f};
     private static final float[] SLOT_EL = {13f, 4f, -4f};
+    private final BooleanSetting shine = add(new BooleanSetting("Word shine", true));
+    private final NumberSetting offset = add(new NumberSetting("Sync offset", 400, -1500, 1500, 25, " ms"));
+    private long lastElapsed;
     private String lastText = "";
     private final boolean[] placed = new boolean[3];
     private final float[] phYaw = new float[3], phPitch = new float[3];
@@ -90,19 +93,19 @@ public final class Lyrics3D extends Module {
         if (!media.hasSession() || !media.isPlaying()) return;
         var lyrics = Lyrics.get();
         lyrics.enabled = true;
-        var verse = lyrics.verse(media.title(), media.artist(), media.position() + .4f, media.duration());
+        var verse = lyrics.verse(media.title(), media.artist(), media.position() + offset.get() / 1000f, media.duration());
         if (verse == null) return;
         Minecraft mc = Minecraft.getInstance();
-        var cam = mc.getCameraEntity();
-        if (cam == null) return;
-        float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        float yaw = cam.getViewYRot(pt), pitch = cam.getViewXRot(pt);
+        var cam = mc.gameRenderer.mainCamera();
+        float yaw = cam.yRot(), pitch = cam.xRot();
 
         // Phrases hang in the world: each one is placed where the player looks when it appears and stays there.
-        if (!verse.text().equals(lastText)) {
+        if (!verse.text().equals(lastText) || verse.elapsed() + 120 < lastElapsed) {
             java.util.Arrays.fill(placed, false);
             lastText = verse.text();
         }
+
+        lastElapsed = verse.elapsed();
 
         // Live camera basis (no roll) so every phrase stays a straight horizontal line on screen.
         double yr = Math.toRadians(yaw), pr = Math.toRadians(pitch);
@@ -112,18 +115,13 @@ public final class Lyrics3D extends Module {
 
         List<String> chunks = phrases(verse.text());
         long total = verse.elapsed() + verse.remaining();
-        float stagger = Math.min(300f, total * .2f / Math.max(1, chunks.size()));
+        total = Math.max(1L, total);
         float fadeMs = Math.max(1f, fade.get());
-        float outMs = Math.min(Math.max(fadeMs, 400f), total * .35f);
-        float outT = verse.remaining() >= outMs ? 1f : Math.max(0f, verse.remaining() / outMs);
-        boolean fall = exit.getIndex() == 1;
-        float outA = fall ? 1f : outT; // in fall mode every letter fades on its own
         float spreadK = spread.get() / 100f;
         float baseEm = .1f * size.get() / 100f;
 
         Random rnd = new Random(verse.text().hashCode() * 31L + 7);
-        List<Integer> slots = new ArrayList<>(List.of(0, 1, 2));
-        java.util.Collections.shuffle(slots, rnd);
+        // Read from top to bottom, with small deterministic offsets.
         float hue0 = (media.position() * .035f) % 1f;
 
         long[] starts = lyrics.wordStarts();
@@ -134,22 +132,29 @@ public final class Lyrics3D extends Module {
             // Real word times when the song has them; otherwise spread the phrases over the line by word count.
             long startMs = starts.length >= totalWords && wordIdx < starts.length ? starts[wordIdx]
                     : Math.round(total * .85f * wordIdx / totalWords);
+            float outMs = Math.min(Math.max(fadeMs, 400f), Math.max(1f, (total - startMs) * .35f));
+            float outT = verse.remaining() >= outMs ? 1f : Math.max(0f, verse.remaining() / outMs);
+            boolean fall = exit.getIndex() == 1;
+            float outA = fall ? 1f : outT; // in fall mode every letter fades on its own
+            int firstWord = wordIdx;
             wordIdx += chunks.get(i).trim().split("\\s+").length;
-            float inT = Math.min(1f, Math.max(0f, (verse.elapsed() - startMs) / Math.max(350f, fadeMs)));
+            float enterMs = Math.max(1f, Math.min(fadeMs * .55f, (total - startMs) * .22f));
+            float inT = Math.min(1f, Math.max(0f, (verse.elapsed() - startMs) / enterMs));
             inT = inT * inT * (3 - 2 * inT);
             float alpha = inT * outA;
             if (alpha < .02f || outT < .01f) continue;
             // Place it where the player looks; if they turn away while it is still on, bring it back into view.
-            boolean away = placed[i] && (Math.abs(wrap(phYaw[i] - yaw)) > 60f || Math.abs(phPitch[i] - pitch) > 45f);
+            boolean away = placed[i] && (Math.abs(wrap(phYaw[i] - yaw)) > 45f || Math.abs(phPitch[i] - pitch) > 28f);
             if (!placed[i] || away) { placed[i] = true; phYaw[i] = yaw; phPitch[i] = pitch; placedAt[i] = System.currentTimeMillis(); }
-            float local = Math.min(1f, (System.currentTimeMillis() - placedAt[i]) / Math.max(350f, fadeMs));
+            float local = Math.min(1f, (System.currentTimeMillis() - placedAt[i]) / enterMs);
             local = local * local * (3 - 2 * local);
             if (local < inT) { inT = local; alpha = inT * outA; }
             float anchorYaw = phYaw[i], anchorPitch = phPitch[i];
             String text = chunks.get(i);
-            int slot = slots.get(i);
+            int slot = i;
+            rnd.setSeed(verse.text().hashCode() * 31L + i * 997L);
             float azDeg = SLOT_AZ[slot] * spreadK + (rnd.nextFloat() - .5f) * 4f;
-            float elDeg = SLOT_EL[slot] * spreadK + height.get() + (rnd.nextFloat() - .5f) * 2f - anchorPitch * .5f - (1f - inT) * 2f;
+            float elDeg = SLOT_EL[slot] * spreadK + height.get() + (rnd.nextFloat() - .5f) * 2f - (1f - inT) * 2f;
             float dist = 3.5f + rnd.nextFloat() * 2.5f;
             float tilt = (float)Math.toRadians((rnd.nextFloat() - .5f) * 24f);
             float em = baseEm * (.9f + rnd.nextFloat() * .3f);
@@ -159,9 +164,15 @@ public final class Lyrics3D extends Module {
             if (angW > .46f) em *= .46f / angW;
             float unit = em * dist;
 
-            float az = (float)Math.toRadians(anchorYaw + 180f + azDeg), el = (float)Math.toRadians(elDeg);
-            float ce = (float)Math.cos(el);
-            float cx = dist * ce * (float)Math.sin(az), cy = dist * (float)Math.sin(el), cz = -dist * ce * (float)Math.cos(az);
+            // Rotate the local phrase direction into the world once, including at the poles.
+            double az = Math.toRadians(azDeg), el = Math.toRadians(elDeg);
+            double yawRad = Math.toRadians(anchorYaw), b = Math.toRadians(anchorPitch);
+            double right = Math.sin(az) * Math.cos(el), up = Math.sin(el);
+            double forward = Math.cos(az) * Math.cos(el);
+            double horizontal = forward * Math.cos(b) + up * Math.sin(b);
+            float cx = (float)(dist * (-horizontal * Math.sin(yawRad) - right * Math.cos(yawRad)));
+            float cy = (float)(dist * (up * Math.cos(b) - forward * Math.sin(b)));
+            float cz = (float)(dist * (horizontal * Math.cos(yawRad) - right * Math.sin(yawRad)));
             // Animation: pop-in with a little overshoot, slow floating, rise on the way in and out.
             int mode = anim.getIndex();
             float k = motion.get() / 100f, scale = 1f;
@@ -188,7 +199,30 @@ public final class Lyrics3D extends Module {
             int rgb;
             if (dynamic.get()) rgb = hsv(hue0 + i * .13f + slot * .05f, .5f, 1f);
             else rgb = accent.get() ? Theme.accent() & 0xffffff : 0xffffff;
-            if (fall && outT < 1f) {
+            // Lift dark accents while preserving the chosen hue.
+            float luminance = (.2126f * (rgb >> 16 & 255) + .7152f * (rgb >> 8 & 255) + .0722f * (rgb & 255)) / 255f;
+            if (luminance < .80f) rgb = Theme.mix(rgb | 0xff000000, 0xffffffff,
+                    (.80f - luminance) / (1f - luminance)) & 0xffffff;
+            if (shine.get() && (!fall || outT >= 1f)) {
+                int pos = 0;
+                for (String word : text.split(" ")) {
+                    long start = starts.length >= totalWords ? starts[firstWord]
+                            : Math.round(total * .85f * firstWord / totalWords);
+                    long end = firstWord + 1 >= totalWords ? total : starts.length >= totalWords
+                            ? starts[firstWord + 1] : Math.round(total * .85f * (firstWord + 1) / totalWords);
+                    float progress = Math.clamp((verse.elapsed() - start) / (float)Math.max(1, end - start), 0f, 1f);
+                    float pulse = (float)Math.sin(Math.PI * progress);
+                    float off = Msdf.textWidth(text.substring(0, pos)) + (Msdf.textWidth(word) - wUnits) * .5f;
+                    float lift = mode == 0 ? 0f : pulse * .075f * k * us;
+                    int tint = Theme.mix(rgb | 0xff000000, 0xffffffff, .68f * pulse) & 0xffffff;
+                    float opacity = alpha * (.97f + .03f * pulse);
+                    Msdf.billboardText(ctx, word, cx + prx * off + ux * lift, cy + pry * off + uy * lift,
+                            cz + prz * off + uz * lift, prx, pry, prz, ux * us, uy * us, uz * us,
+                            (Math.round(255 * opacity) << 24) | tint, shadow.get());
+                    firstWord++;
+                    pos += word.length() + 1;
+                }
+            } else if (fall && outT < 1f) {
                 // Letters drop one by one: random order, accelerating fall, small sideways drift, fading out.
                 float p = 1f - outT, whole = Msdf.textWidth(text);
                 Random lr = new Random(text.hashCode() * 17L + i);
@@ -196,11 +230,11 @@ public final class Lyrics3D extends Module {
                     char ch = text.charAt(c);
                     float d = lr.nextFloat() * .55f, drift = (lr.nextFloat() - .5f) * 1.2f * k;
                     if (ch == ' ') continue;
-                    float q = Math.min(1f, Math.max(0f, (p - d * .6f) / .4f));
+                    float q = Math.min(1f, Math.max(0f, (p - d * .6f) / .67f));
                     float pre = Msdf.textWidth(text.substring(0, c)), wc = Msdf.textWidth(String.valueOf(ch));
                     float off = pre + wc * .5f - whole * .5f + drift * q;
                     float drop = q * q * 7f * k;
-                    float a = alpha * (1f - q * q);
+                    float a = alpha * (shine.get() ? .97f : 1f) * (1f - q * q);
                     if (a < .02f) continue;
                     Msdf.billboardText(ctx, String.valueOf(ch), cx + prx * off - ux * us * drop,
                             cy + pry * off - uy * us * drop, cz + prz * off - uz * us * drop,

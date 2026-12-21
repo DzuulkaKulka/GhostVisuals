@@ -18,7 +18,9 @@
     "AmbienceLightMixin",
     "PrecipitationMixin",
     "ItemInHandRendererMixin",
-    "BossBarMixin"
+    "BossBarMixin",
+    "FreelookMixin",
+    "FreelookTurnMixin"
   ],
   "injectors": {
     "defaultRequire": 1
