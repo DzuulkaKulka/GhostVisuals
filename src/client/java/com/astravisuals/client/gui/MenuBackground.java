@@ -48,10 +48,24 @@ final class MenuBackground {
     private static Identifier blurredFrom;
     private static boolean blurReady;
     private static float pulse;
+    /** The planet's current displacement, only while the main menu draws. */
+    private static PlanetPoke pushed;
 
     /** @param choice index into {@code MainMenu.BACKGROUNDS} */
     static void draw(GuiGraphicsExtractor ctx, int width, int height, int choice) {
         draw(ctx, width, height, choice, true);
+    }
+
+    /** True when this choice draws the ringed planet. */
+    static boolean hasPlanet(int choice) {
+        int id = choice - 2;
+        return id == 3 || id == 6 || id == 9 || id == 11;
+    }
+
+    static void draw(GuiGraphicsExtractor ctx, int width, int height, int choice, PlanetPoke poke) {
+        pushed = hasPlanet(choice) ? poke : null;
+        draw(ctx, width, height, choice, true);
+        pushed = null;
     }
 
     static void draw(GuiGraphicsExtractor ctx, int width, int height, int choice, boolean planet) {
@@ -178,12 +192,22 @@ final class MenuBackground {
         ScreenRectangle bounds = Sdf.clip(ctx, pose, 0, 0, width, height);
         if (bounds == null) return;
         int time = (int) (System.currentTimeMillis() / 20L % 32000L);
+        PlanetPoke p = pushed;
+        int shiftX = p == null ? 0 : fixed(p.shiftX(height));
+        int shiftY = p == null ? 0 : fixed(p.shiftY(height));
+        float squash = p == null ? 0f : p.squash();
+        float spin = p == null ? 0f : (float) (Math.IEEEremainder(p.spin(), Math.PI * 2) / Math.PI);
         ctx.guiRenderState.addGuiElement(new State(pose, width, height, id << 24 | zenith, horizon, time, stars,
-                ctx.scissorStack.peek(), bounds));
+                shiftX, shiftY, squash, spin, ctx.scissorStack.peek(), bounds));
+    }
+
+    /** A small signed length as a short. */
+    private static int fixed(float value) {
+        return Math.clamp(Math.round(value * 16384f), -32000, 32000);
     }
 
     private record State(Matrix3x2fc pose, float w, float h, int color, int horizon, int time, float stars,
-                         ScreenRectangle scissorArea, ScreenRectangle bounds) implements GuiElementRenderState {
+                         int shiftX, int shiftY, float squash, float spin, ScreenRectangle scissorArea, ScreenRectangle bounds) implements GuiElementRenderState {
 
         @Override
         public void buildVertices(VertexConsumer vc) {
@@ -198,9 +222,9 @@ final class MenuBackground {
             vc.addVertexWith2DPose(pose, px, py)
                     .setColor(color)
                     .setUv(u, v)
-                    .setUv1(horizon >> 16 & 255, horizon >> 8 & 255)
-                    .setUv2(horizon & 255, time)
-                    .setNormal(stars, 0f, 0f);
+                    .setUv1((short) ((horizon >> 8 & 0xF800) | (horizon >> 5 & 0x07E0) | (horizon >> 3 & 0x1F)), shiftX)
+                    .setUv2(shiftY, time)
+                    .setNormal(stars, squash, spin);
         }
 
         @Override

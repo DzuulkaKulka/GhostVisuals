@@ -1,6 +1,7 @@
 package com.astravisuals.client.gui;
 
 import com.astravisuals.client.Version;
+import com.astravisuals.client.hud.Lyrics;
 import com.astravisuals.client.hud.MediaBridge;
 import com.astravisuals.client.module.Module;
 import com.astravisuals.client.module.ModuleManager;
@@ -51,6 +52,10 @@ public class GhostMenuScreen extends Screen {
     private long last = System.nanoTime();
     private final long opened = System.nanoTime();
     private float scale = 1f, vw, vh;
+    private final PlanetPoke planet = new PlanetPoke();
+    private String lyricLine = "", lyricBefore = "";
+    private long lyricSince;
+    private float lyricShown;
 
     public GhostMenuScreen() {
         super(Component.literal("GhostVisuals"));
@@ -63,7 +68,7 @@ public class GhostMenuScreen extends Screen {
         return null;
     }
 
-    private static boolean wanted() {
+    static boolean wanted() {
         MainMenu menu = module();
         return !classic && menu != null && menu.isEnabled() && !Minecraft.getInstance().isDemo();
     }
@@ -108,6 +113,13 @@ public class GhostMenuScreen extends Screen {
     /** A button in the corner of the classic title screen that brings this menu back. */
     public static void registerReturnButton() {
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            if (screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen) {
+                // long disconnect reasons scroll on the Ghost version of that screen
+                ScreenMouseEvents.afterMouseScroll(screen).register((s, x, y, sx, sy, used) -> {
+                    GhostSkin.scroll(s, sy);
+                    return used;
+                });
+            }
             if (screen.getClass() != TitleScreen.class) return;
             ScreenEvents.afterExtract(screen).register((s, ctx, mx, my, delta) -> {
                 if (!offersReturn(s)) return;
@@ -202,7 +214,7 @@ public class GhostMenuScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         MainMenu menu = module();
-        MenuBackground.draw(ctx, width, height, menu == null ? 0 : menu.background().getIndex());
+        MenuBackground.draw(ctx, width, height, menu == null ? 0 : menu.background().getIndex(), planet);
         // soft shade behind the words
         for (int i = 0; i < 40; i++) {
             int x0 = Math.round(width * .55f * i / 40f), x1 = Math.round(width * .55f * (i + 1) / 40f);
@@ -245,6 +257,10 @@ public class GhostMenuScreen extends Screen {
             lastMouseY = mouseY;
         }
 
+        if (planetShown()) {
+            planet.update(mouseX, mouseY, width, height, animate ? dt : 0f);
+        }
+
         ctx.pose().pushMatrix();
         ctx.pose().scale(scale, scale);
 
@@ -280,6 +296,7 @@ public class GhostMenuScreen extends Screen {
         clock(ctx, intro);
         switcher(ctx, mx, my, intro);
         player(ctx, mx, my, intro);
+        lyrics(ctx, intro, ease);
 
         RenderUtils.textRight(ctx, Msdf.Face.REGULAR, "GhostVisuals " + Version.get() + "  ·  Minecraft "
                 + SharedConstants.getCurrentVersion().name(), vw - 20, vh - 21, white(.45f * intro), .72f);
@@ -365,6 +382,110 @@ public class GhostMenuScreen extends Screen {
         }
     }
 
+    /** The line being sung, in a glass pill at the top, with the current word lit. */
+    private void lyrics(GuiGraphicsExtractor ctx, float intro, float ease) {
+        MediaBridge media = MediaBridge.get();
+        Lyrics lyrics = Lyrics.get();
+        Lyrics.Highlight cue = null;
+        Lyrics.Verse verse = null;
+        if (media.hasSession()) {
+            lyrics.enabled = true;
+            verse = lyrics.verse(media.title(), media.artist(), media.position(), media.duration());
+            if (verse != null) {
+                cue = lyrics.highlight(media.title(), media.artist(), media.position(), media.duration());
+            }
+        }
+        lyricShown += ((cue != null ? 1f : 0f) - lyricShown) * ease;
+        if (cue == null) {
+            if (lyricShown < .02f) lyricLine = "";
+            return;
+        }
+        if (!cue.text().equals(lyricLine)) {
+            lyricBefore = lyricLine;
+            lyricLine = cue.text();
+            lyricSince = System.nanoTime();
+        }
+        float change = Theme.guiAnimations() ? Math.min(1f, (System.nanoTime() - lyricSince) / 2.8e8f) : 1f;
+        change = 1f - (1f - change) * (1f - change);
+
+        // between the logo and the clock
+        float room = Math.min(300f, vw - 280f);
+        float full = RenderUtils.stringWidth(Msdf.Face.MEDIUM, lyricLine);
+        float size = Math.clamp(room / Math.max(1f, full), .72f, 1.1f);
+        List<String> rows = new ArrayList<>();
+        if (full * size <= room) {
+            rows.add(lyricLine);
+        } else {
+            StringBuilder row = new StringBuilder();
+            for (String word : lyricLine.split(" ")) {
+                String longer = row.isEmpty() ? word : row + " " + word;
+                if (!row.isEmpty() && RenderUtils.stringWidth(Msdf.Face.MEDIUM, longer) * size > room) {
+                    rows.add(row.toString());
+                    row = new StringBuilder(word);
+                } else {
+                    row = new StringBuilder(longer);
+                }
+            }
+            rows.add(row.toString());
+        }
+        String next = verse.next().isBlank() ? "" : fit(verse.next(), room, .76f);
+        float wide = 0;
+        for (String row : rows) wide = Math.max(wide, RenderUtils.stringWidth(Msdf.Face.MEDIUM, row) * size);
+        wide = Math.max(wide, RenderUtils.stringWidth(Msdf.Face.MEDIUM, next) * .76f) + 28f;
+        float alpha = lyricShown * intro;
+        float height = 12f + rows.size() * 13f + (next.isEmpty() ? 0 : 11f);
+        float x = vw / 2f - wide / 2f, y = 18f;
+        glass(ctx, x, y, wide, height, Math.min(14f, height / 2f), alpha);
+
+        int offset = 0;
+        float cy = y + 12.5f + (1f - change) * 4f;
+        for (String row : rows) {
+            int at = lyricLine.indexOf(row, offset);
+            if (at < 0) at = offset;
+            int end = at + row.length();
+            offset = end;
+            int from = Math.clamp(cue.start() - at, 0, row.length()), to = Math.clamp(cue.end() - at, 0, row.length());
+            // no word lit: the whole line is either still coming or already sung
+            boolean unlit = cue.end() <= cue.start();
+            String sung = unlit ? row : row.substring(0, from), now = unlit ? "" : row.substring(from, to);
+            String coming = unlit ? "" : row.substring(to);
+            if (!unlit && cue.end() <= at) {
+                sung = "";
+                now = "";
+                coming = row;
+            } else if (!unlit && cue.start() >= end) {
+                sung = row;
+                now = "";
+                coming = "";
+            }
+            float tx = vw / 2f - RenderUtils.stringWidth(Msdf.Face.MEDIUM, row) * size / 2f;
+            tx = word(ctx, sung, tx, cy, white(.95f * alpha * change), size);
+            tx = word(ctx, now, tx, cy, Theme.withAlpha(Theme.isMono() ? 0xFFFFFF : Theme.accent(), alpha * change), size);
+            word(ctx, coming, tx, cy, white((unlit ? .95f : .5f) * alpha * change), size);
+            cy += 13f;
+        }
+        if (!next.isEmpty()) {
+            RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, next, vw / 2f, cy - 1f, white(.38f * alpha), .76f);
+        }
+    }
+
+    private static float word(GuiGraphicsExtractor ctx, String text, float x, float y, int color, float size) {
+        if (text.isEmpty()) return x;
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, text, x, y, color, size);
+        return x + RenderUtils.stringWidth(Msdf.Face.MEDIUM, text) * size;
+    }
+
+    private boolean planetShown() {
+        MainMenu menu = module();
+        return menu != null && MenuBackground.hasPlanet(menu.background().getIndex());
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        planet.release();
+        return super.mouseReleased(event);
+    }
+
     private static String fit(String text, float room, float size) {
         if (text == null) return "";
         if (RenderUtils.stringWidth(Msdf.Face.MEDIUM, text) * size <= room) return text;
@@ -417,6 +538,11 @@ public class GhostMenuScreen extends Screen {
                 click();
                 return true;
             }
+        }
+        if (planetShown() && planet.over(event.x(), event.y(), width, height)) {
+            planet.press(event.x(), event.y(), width, height);
+            click();
+            return true;
         }
         return super.mouseClicked(event, consumed);
     }

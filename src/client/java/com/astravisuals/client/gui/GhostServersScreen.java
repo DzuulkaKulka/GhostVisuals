@@ -255,9 +255,17 @@ public class GhostServersScreen extends GhostGridScreen {
         ServerData data = new ServerData(Component.translatable("selectServer.defaultName").getString(), "",
                 ServerData.Type.OTHER);
         mc.setScreenAndShow(new DirectJoinServerScreen(this, yes -> {
-            if (yes) join(this, data);
+            if (yes) {
+                ModScreens.markDirect(data);
+                join(this, data);
+            }
             else mc.setScreenAndShow(this);
         }, data));
+    }
+
+    @Override
+    protected List<Chip> chips() {
+        return ModScreens.chips(this);
     }
 
     @Override
