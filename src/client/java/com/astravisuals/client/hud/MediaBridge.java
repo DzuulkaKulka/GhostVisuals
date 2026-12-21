@@ -37,6 +37,10 @@ public final class MediaBridge {
 
     private volatile String title = "";
     private volatile String artist = "";
+    /** TikTok keeps one title for every video, so Windows never sends a fresh picture for it. */
+    private volatile boolean tiktok;
+    private static final Identifier TIKTOK_COVER =
+            Identifier.fromNamespaceAndPath("astravisuals", "textures/media/tiktok.png");
     private volatile boolean playing;
     private volatile boolean hasSession;
     private volatile float level;
@@ -132,8 +136,13 @@ public final class MediaBridge {
             } else if (line.startsWith("M|")) {
                 String[] p = line.split("\\|", -1);
                 if (p.length >= 4) {
-                    title = decode(p[1]);
-                    artist = decode(p[2]);
+                    String name = decode(p[1]);
+                    String by = decode(p[2]);
+                    // drop the unread counter browsers put in front, e.g. "(9) "
+                    name = name.replaceFirst("^\\(\\d+\\+?\\)\\s*", "");
+                    tiktok = isTikTok(name, by);
+                    title = tiktok ? "TikTok" : name;
+                    artist = tiktok ? "" : by;
                     playback("Playing".equalsIgnoreCase(p[3].trim()));
                     hasSession = true;
                 }
@@ -152,12 +161,19 @@ public final class MediaBridge {
                 pendingUntil = 0;
                 title = "";
                 artist = "";
+                tiktok = false;
                 playing = false;
                 duration = 0f;
                 thumbCleared = true;
             }
         } catch (Exception ignored) {
         }
+    }
+
+    private static boolean isTikTok(String title, String artist) {
+        if (!artist.isBlank() && !artist.equalsIgnoreCase("tiktok")) return false; // a song called TikTok
+        String t = title.strip().toLowerCase(java.util.Locale.ROOT);
+        return t.equals("tiktok") || t.startsWith("tiktok - ") || t.endsWith("| tiktok") || t.endsWith("on tiktok");
     }
 
     private static String decode(String b64) {
@@ -232,7 +248,7 @@ public final class MediaBridge {
 
     /** A bright colour taken from the cover art (near white without one). */
     public int tint() {
-        return tint;
+        return tiktok ? 0xFFF6F6F6 : tint;
     }
 
     private static int tintOf(NativeImage image) {
@@ -278,7 +294,7 @@ public final class MediaBridge {
             thumbCleared = false;
             release();
         }
-        return thumbId;
+        return tiktok ? TIKTOK_COVER : thumbId;
     }
 
     private void release() {
