@@ -33,6 +33,9 @@ import java.util.Locale;
 
 /** The Ghost title screen: large type on the left, one glass pill that glides between entries. */
 public class GhostMenuScreen extends Screen {
+    private static final DateTimeFormatter MENU_CLOCK = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter DATE_PL = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("pl-PL"));
+    private static final DateTimeFormatter DATE_EN = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH);
 
     /** Set by "classic menu": the vanilla title screen stays until a world is entered or the game restarts. */
     private static boolean classic;
@@ -227,7 +230,11 @@ public class GhostMenuScreen extends Screen {
     }
 
     private void glass(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius, float alpha) {
-        if (GlassBackdrop.ready()) {
+        if (Theme.background() == 0) {
+            Glass.solid(ctx, x, y, w, h, radius, alpha);
+        } else if (Theme.isBlur()) {
+            Glass.frost(ctx, x, y, w, h, radius, alpha, .42f);
+        } else if (GlassBackdrop.ready()) {
             float bevel = Math.clamp(Math.min(w, h) * .34f, .5f, 16f);
             Glass.menu(ctx, x, y, w, h, radius, Glass.tint(.20f), alpha, 14f, bevel, 0f);
             RenderUtils.border(ctx, x, y, w, h, radius, Theme.withAlpha(0xFFFFFF, .10f * alpha));
@@ -309,11 +316,11 @@ public class GhostMenuScreen extends Screen {
 
     private void clock(GuiGraphicsExtractor ctx, float intro) {
         LocalDateTime time = LocalDateTime.now();
-        Locale locale = polish ? Locale.forLanguageTag("pl-PL") : Locale.ENGLISH;
+
         float right = vw - 30;
-        RenderUtils.textRight(ctx, Msdf.Face.MEDIUM, time.format(DateTimeFormatter.ofPattern("HH:mm")), right, 36,
+        RenderUtils.textRight(ctx, Msdf.Face.MEDIUM, time.format(MENU_CLOCK), right, 36,
                 white(.96f * intro), 3f);
-        RenderUtils.textRight(ctx, Msdf.Face.REGULAR, time.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", locale)),
+        RenderUtils.textRight(ctx, Msdf.Face.REGULAR, time.format(polish ? DATE_PL : DATE_EN),
                 right, 59, white(.66f * intro), .9f);
         RenderUtils.textRight(ctx, Msdf.Face.REGULAR, Minecraft.getInstance().getUser().getName(), right, 72,
                 white(.45f * intro), .82f);

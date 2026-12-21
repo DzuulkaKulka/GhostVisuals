@@ -72,6 +72,26 @@ void main() {
     vec2 texel = 1.0 / texSize;
     vec2 uv = gl_FragCoord.xy / texSize;
 
+#ifdef FROST
+    // frosted glass: a wide, even blur (no bending of light), a tint and a little grain
+    vec3 frost = vec3(0.0);
+    float weight = 0.0;
+    for (int i = 0; i < 96; i++) {
+        float f = (float(i) + 0.5) / 96.0;
+        float a = float(i) * 2.39996323;
+        float w = exp(-2.2 * f);
+        frost += texture(Sampler0, uv + vec2(cos(a), sin(a)) * sqrt(f) * blurAmount * 30.0 * texel).rgb * w;
+        weight += w;
+    }
+    frost /= weight;
+    frost = mix(vec3(dot(frost, vec3(0.2126, 0.7152, 0.0722))), frost, 1.15);
+    frost = mix(frost, vertexColor.rgb, tintAmount);
+    frost += 0.025 * (0.5 - 0.5 * clamp(localPos.y / max(halfSize.y, 1.0), -1.0, 1.0));
+    frost += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.02;
+    fragColor = vec4(frost, coverage * vertexColor.a) * ColorModulator;
+    return;
+#endif
+
     // refraction near the rim (snell, as in ReGlass)
     float inside = max(-dist, 0.0);
     vec2 n = vec2(g.y, -g.z);

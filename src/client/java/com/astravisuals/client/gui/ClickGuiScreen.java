@@ -41,9 +41,7 @@ import java.util.Map;
 public class ClickGuiScreen extends Screen {
 
     // ── Palette ───────────────────────────────────────────────────────
-    private static final int WINDOW     = 0xFF101010;
-    private static final int WINDOW_GLASS = 0xC20E0E10;
-    private static final int FIELD      = 0xFF0F0F11;
+    private static final int FIELD      = 0xFF222226;
     private static final int LINE       = 0x14FFFFFF;
     private static final int LINE_HI    = 0x26FFFFFF;
     private static final int INK        = 0xFFFAFAFA;
@@ -204,7 +202,7 @@ public class ClickGuiScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         if (Theme.isBlur()) extractBlurredBackground(ctx);
-        if (Theme.isGlass()) GlassBackdrop.request();
+        if (Theme.isGlass() || Theme.isBlur()) GlassBackdrop.request();
     }
 
     @Override
@@ -1300,7 +1298,8 @@ public class ClickGuiScreen extends Screen {
                     glassLens, pointerX.get(), pointerY.get());
         } else {
             float r = full ? WIN_R : Math.max(WIN_R, shapeR);
-            RenderUtils.rounded(ctx, x, y, shapeW, sheetH, r, m(Theme.isBlur() ? WINDOW_GLASS & 0xFF000000 | windowTint(0x0E0E10) : 0xFF000000 | windowTint(0x101010)));
+            if (Theme.isBlur()) Glass.frost(ctx, x, y, shapeW, sheetH, r, al, .58f);
+            else Glass.solid(ctx, x, y, shapeW, sheetH, r, al);
         }
     }
 
@@ -1352,7 +1351,8 @@ public class ClickGuiScreen extends Screen {
         float cy = y + DOCK_H / 2f;
         RenderUtils.shadow(ctx, x, y, w, DOCK_H, 32f, 18, 0, al * 0.46f);
         if (glassOn()) Glass.menu(ctx, x, y, w, DOCK_H, 32f, Glass.tint(Glass.TINT), al, Glass.BLUR, 9f, 0f);
-        else RenderUtils.rounded(ctx, x, y, w, DOCK_H, 32f, m(WINDOW));
+        else if (Theme.isBlur()) Glass.frost(ctx, x, y, w, DOCK_H, 32f, al, .58f);
+        else Glass.solid(ctx, x, y, w, DOCK_H, 32f, al);
         int over = paletteOpen || popup.isOpen() || ctxOpen ? -1 : dockHit(mx, my);
         float want = dockCenter(nav);
         if (dockSelection == null) dockSelection = new Spring(want, 430f, 35f);
@@ -1422,7 +1422,7 @@ public class ClickGuiScreen extends Screen {
         float sx = searchX(), sy = searchY();
         boolean hovered = hit(mx, my, sx, sy, SEARCH_W, SEARCH_H);
         float sv = searchAnim.update((hovered || searchFocused) ? 1f : 0f, dt, 22f);
-        RenderUtils.rounded(ctx, sx, sy, SEARCH_W, SEARCH_H, SEARCH_H / 2f, m(glassOn() ? 0x33000000 : FIELD));
+        RenderUtils.rounded(ctx, sx, sy, SEARCH_W, SEARCH_H, SEARCH_H / 2f, m(glassOn() || Theme.isBlur() ? 0x33000000 : FIELD));
         float scy = sy + SEARCH_H / 2f;
         searchGlyph(ctx, sx + 16f, scy, 1.05f, m(Theme.mix(MUTED, INK, sv)));
         if (searchQuery.isEmpty()) {
@@ -1495,8 +1495,8 @@ public class ClickGuiScreen extends Screen {
             }
         }
 
-        if (maxScroll > 0.5f && !glassOn()) {
-            int solid = Theme.isBlur() ? 0xFF0E0E10 : WINDOW;
+        if (maxScroll > 0.5f && !glassOn() && !Theme.isBlur()) {
+            int solid = Glass.solidFill();
             if (scrollAnim.get() > 2f) {
                 RenderUtils.roundedGradient(ctx, gridX - 4f, LIST_TOP - 4f, gridW + 8f, 26f, 0f,
                         m(Theme.withAlpha(solid, 0.96f)), m(Theme.withAlpha(solid, 0f)));
@@ -1739,9 +1739,10 @@ public class ClickGuiScreen extends Screen {
             // the same liquid glass as the main window: blurred, refracting, with a bright rim
             Glass.sheet(ctx, x, y, w, h, WIN_R + 8f, Glass.tint(Glass.TINT), al, Glass.BLUR, 18f,
                     0f, pointerX.get(), pointerY.get());
+        } else if (Theme.isBlur()) {
+            Glass.frost(ctx, x, y, w, h, 18f, al, .62f);
         } else {
-            RenderUtils.rounded(ctx, x - 1f, y - 1f, w + 2f, h + 2f, 19f, m(0x30FFFFFF));
-            RenderUtils.rounded(ctx, x, y, w, h, 18f, m(0xFF18181B));
+            Glass.solid(ctx, x, y, w, h, 18f, al);
         }
 
         RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, displayName(module), x + 22f, y + 28f, m(INK), s(18f));

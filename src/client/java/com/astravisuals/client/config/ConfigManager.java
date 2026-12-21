@@ -358,14 +358,32 @@ public final class ConfigManager {
 
     private static void write(String name, JsonObject json) throws IOException {
         Files.createDirectories(dir());
-        Files.writeString(file(name), PRETTY.toJson(json), StandardCharsets.UTF_8);
+        writeJson(file(name), json);
+    }
+
+    private static void writeJson(Path target, JsonObject data) throws IOException {
+        Path tmp = Files.createTempFile(target.getParent(), "ghost-", ".tmp");
+        try {
+            Files.writeString(tmp, PRETTY.toJson(data), StandardCharsets.UTF_8);
+            try {
+                Files.move(tmp, target, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
+                Files.move(tmp, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
     }
 
     private static void readState() {
         try {
             if (!Files.exists(stateFile())) return;
             JsonObject s = JsonParser.parseString(Files.readString(stateFile(), StandardCharsets.UTF_8)).getAsJsonObject();
-            if (s.has("current")) current = s.get("current").getAsString();
+            if (s.has("current")) {
+                String candidate = s.get("current").getAsString();
+                if (!candidate.isBlank() && candidate.equals(sanitize(candidate))) current = candidate;
+            }
             if (s.has("autoSave")) autoSave = s.get("autoSave").getAsBoolean();
         } catch (Exception ignored) {
         }
@@ -377,7 +395,7 @@ public final class ConfigManager {
             JsonObject s = new JsonObject();
             s.addProperty("current", current);
             s.addProperty("autoSave", autoSave);
-            Files.writeString(stateFile(), PRETTY.toJson(s), StandardCharsets.UTF_8);
+            writeJson(stateFile(), s);
         } catch (IOException ignored) {
         }
     }

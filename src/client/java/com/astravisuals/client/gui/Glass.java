@@ -27,6 +27,7 @@ public final class Glass {
 
     public static final RenderPipeline PIPELINE = pipeline("glass").build();
     private static final RenderPipeline MENU = pipeline("menu_glass").withShaderDefine("ZOOM_MENU", 1).build();
+    private static final RenderPipeline FROST = pipeline("frost_glass").withShaderDefine("FROST", 1).build();
     static final float BLUR = 24f, TINT = 0.61f;
 
     static int tint(float strength) {
@@ -72,6 +73,37 @@ public final class Glass {
                            float alpha) {
         float bevel = Math.clamp(Math.min(w, h) * 0.30f, 0.5f, 18f);
         menu(ctx, x, y, w, h, radius, tint(TINT), alpha, BLUR, bevel, 0f);
+    }
+
+    /**
+     * The "Blur" background: flat frosted glass, a wide even blur under a dark tint. No refraction,
+     * which is what sets it apart from liquid glass.
+     */
+    public static void frost(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius,
+                             float alpha, float strength) {
+        if (!GlassBackdrop.ready()) {
+            RenderUtils.rounded(ctx, x, y, w, h, radius, Theme.withAlpha(0xFF101014, .80f * alpha));
+            return;
+        }
+        draw(ctx, x, y, w, h, radius, tint(strength), alpha, 32f, 1f, 0f, FROST);
+        RenderUtils.border(ctx, x, y, w, h, radius, Theme.withAlpha(0xFFFFFFFF, .11f * alpha));
+    }
+
+    /** The "Solid" background: fully opaque, with a crisp hairline so panels keep their edge. */
+    public static void solid(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius,
+                             float alpha) {
+        RenderUtils.rounded(ctx, x, y, w, h, radius, Theme.mulAlpha(solidEdge(), alpha));
+        float inset = .7f;
+        RenderUtils.rounded(ctx, x + inset, y + inset, w - inset * 2f, h - inset * 2f,
+                Math.max(0f, radius - inset), Theme.mulAlpha(solidFill(), alpha));
+    }
+
+    public static int solidFill() {
+        return Theme.isMono() ? 0xFF141416 : Theme.mix(0xFF141416, Theme.accent(), 0.08f) | 0xFF000000;
+    }
+
+    private static int solidEdge() {
+        return Theme.isMono() ? 0xFF37373C : Theme.mix(0xFF37373C, Theme.accent(), 0.22f) | 0xFF000000;
     }
 
     // The monochrome sheet only needs one tint channel. RG carry the smoothed light position.
