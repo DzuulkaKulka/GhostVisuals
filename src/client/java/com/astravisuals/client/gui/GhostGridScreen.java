@@ -35,6 +35,14 @@ public abstract class GhostGridScreen extends Screen {
 
     protected record Button(String label, Runnable run) {}
 
+    /** Draws a small picture inside a chip. */
+    protected interface Picture {
+        void draw(GuiGraphicsExtractor ctx, float x, float y, float size, float alpha);
+    }
+
+    /** A small pill in the top right corner, next to the heading. */
+    protected record Chip(String label, Picture picture, Runnable run) {}
+
     protected final Screen parent;
     protected boolean polish;
 
@@ -63,6 +71,20 @@ public abstract class GhostGridScreen extends Screen {
     protected abstract List<Tile> tiles();
 
     protected abstract List<Button> buttons();
+
+    protected List<Chip> chips() {
+        return List.of();
+    }
+
+    private float chipWidth(Chip chip) {
+        return RenderUtils.stringWidth(Msdf.Face.MEDIUM, chip.label()) * .72f + 29f;
+    }
+
+    private float chipsLeft(List<Chip> chips) {
+        float total = -5f;
+        for (Chip chip : chips) total += chipWidth(chip) + 5f;
+        return vw - 18f - total;
+    }
 
     protected String tr(String pl, String en) {
         return polish ? pl : en;
@@ -170,7 +192,22 @@ public abstract class GhostGridScreen extends Screen {
         RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, "‹", 29.5f, 29.5f, white(intro), 1.35f);
         RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, heading(), 51, 25, white(intro), 1.45f);
         RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, summary(), 51, 39, white(.55f * intro), .72f);
-        AstraMark.draw(ctx, vw - 30, 30, 1, Theme.accent(), intro, animate);
+        List<Chip> chips = chips();
+        if (chips.isEmpty()) {
+            AstraMark.draw(ctx, vw - 30, 30, 1, Theme.accent(), intro, animate);
+        } else {
+            float cx = chipsLeft(chips);
+            for (Chip chip : chips) {
+                float w = chipWidth(chip);
+                boolean over = popup == null && inside(mx, my, cx, 13, w, 21);
+                glass(ctx, cx, 13, w, 21, 10.5f, intro);
+                if (over) RenderUtils.border(ctx, cx, 13, w, 21, 10.5f, white(.4f));
+                chip.picture().draw(ctx, cx + 5, 17, 13, intro);
+                RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, chip.label(), cx + 22, 23.5f,
+                        white((over ? 1f : .84f) * intro), .72f);
+                cx += w + 5f;
+            }
+        }
 
         int hover = popup != null ? -1 : keyboard >= 0 ? keyboard : tileAt(mx, my);
         ctx.enableScissor(0, (int) TOP - 2, (int) Math.ceil(vw), (int) (vh - BOTTOM));
@@ -328,6 +365,17 @@ public abstract class GhostGridScreen extends Screen {
                 click();
                 onClose();
                 return true;
+            }
+            List<Chip> chips = chips();
+            float cx = chipsLeft(chips);
+            for (Chip chip : chips) {
+                float w = chipWidth(chip);
+                if (inside(mx, my, cx, 13, w, 21)) {
+                    click();
+                    chip.run().run();
+                    return true;
+                }
+                cx += w + 5f;
             }
             float total = -8f;
             for (Button b : buttons) total += buttonWidth(b) + 8f;

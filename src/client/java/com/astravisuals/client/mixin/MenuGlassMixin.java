@@ -18,7 +18,8 @@ public class MenuGlassMixin {
             target = "Lnet/minecraft/client/renderer/GameRenderer;processBlurEffect()V"))
     private void astravisuals$menuGlass(GameRenderer renderer, Operation<Void> original) {
         if (Minecraft.getInstance().gui.screen() instanceof GhostMenuScreen
-                || Minecraft.getInstance().gui.screen() instanceof com.astravisuals.client.gui.GhostGridScreen) GlassBackdrop.copyNow();
+                || Minecraft.getInstance().gui.screen() instanceof com.astravisuals.client.gui.GhostGridScreen
+                || com.astravisuals.client.gui.GhostSkin.skins(Minecraft.getInstance().gui.screen())) GlassBackdrop.copyNow();
         else original.call(renderer);
     }
 }

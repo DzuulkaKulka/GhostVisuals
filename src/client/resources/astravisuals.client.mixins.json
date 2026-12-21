@@ -30,7 +30,9 @@
     "SkinProcessInvoker",
     "PlayerSkinMixin",
     "TabSkinMixin",
-    "FakePlayerHitMixin","KillEffectHideMixin","HitSoundMuteMixin","NameTextMixin","NameSplitMixin","CapeCutoutMixin"
+    "FakePlayerHitMixin","KillEffectHideMixin","HitSoundMuteMixin","NameTextMixin","NameSplitMixin","CapeCutoutMixin",
+    "ScreenSkinMixin",
+    "ConnectAddressMixin"
   ],
   "injectors": {
     "defaultRequire": 1

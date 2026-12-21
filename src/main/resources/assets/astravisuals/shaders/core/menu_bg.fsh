@@ -9,6 +9,9 @@ flat in vec3 horizonColor;
 flat in int styleId;
 flat in float phase;
 flat in float starLight;
+flat in vec2 planetShift;
+flat in float planetSquash;
+flat in float planetSpin;
 
 out vec4 fragColor;
 
@@ -53,7 +56,11 @@ bool planetary(int id) {
 }
 
 vec3 planet(vec3 col, int id, vec3 tint) {
-    vec2 q = screenPos - vec2(aspect*0.40, 0.20);
+    vec2 q = screenPos - vec2(aspect*0.40, 0.20) - planetShift;
+    // jelly: stretched along the push, thinner across it
+    vec2 axis = length(planetShift) > 0.004 ? normalize(planetShift) : vec2(1.0, 0.0);
+    vec2 along = axis*dot(q, axis);
+    q = along/(1.0+planetSquash) + (q-along)*(1.0+planetSquash*0.7);
     const float R = 0.31;
     float dist = length(q);
     float px = max(fwidth(q.y), 0.001);
@@ -61,14 +68,16 @@ vec3 planet(vec3 col, int id, vec3 tint) {
     col += rim*exp(-max(dist-R,0.)*13.)*.34;
 
     // tilted ring: the same frame turns the cloud bands on the surface
-    vec2 r = mat2(0.940, 0.342, -0.342, 0.940) * q;
+    float tilt = 0.349 + planetShift.x*0.9;
+    vec2 r = mat2(cos(tilt), sin(tilt), -sin(tilt), cos(tilt)) * q;
     float disc = 1.-smoothstep(R-px, R+px, dist);
     if (disc > 0.) {
         vec2 n = q/R;
         vec3 normal = vec3(n, sqrt(max(0., 1.-dot(n,n))));
         float lit = smoothstep(-.18, .92, dot(normal, normalize(vec3(-.55,.55,.62))));
         float lat = r.y/R;
-        float swirl = mist(vec2(r.x/R*1.6/(.55+.45*normal.z), lat*5.5) + phase*3.);
+        vec2 turned = vec2(cos(planetSpin), sin(planetSpin))*2.4;
+        float swirl = mist(vec2(r.x/R*1.6/(.55+.45*normal.z), lat*5.5) + phase*3. + turned - vec2(2.4, 0.));
         float stripes = mist(vec2(lat*7.0 + swirl*1.4, 3.0));
         vec3 surface = mix(horizonColor*.55 + rim*.12, rim*.78, smoothstep(.34,.70,stripes));
         surface *= .82 + .36*swirl;
