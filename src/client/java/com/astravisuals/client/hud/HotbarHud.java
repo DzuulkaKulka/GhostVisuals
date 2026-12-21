@@ -1,5 +1,6 @@
 package com.astravisuals.client.hud;
 
+import com.astravisuals.client.gui.Msdf;
 import com.astravisuals.client.gui.RenderUtils;
 import com.astravisuals.client.module.setting.BooleanSetting;
 import net.minecraft.client.AttackIndicatorStatus;
@@ -60,7 +61,7 @@ final class HotbarHud extends HudElement {
         pose.popMatrix();
     }
 
-    /** Same pop when an item is picked up, count and durability bar as the game. */
+    /** Same pop when an item is picked up, durability bar as the game, with a compact count. */
     static void item(GuiGraphicsExtractor ctx, Minecraft mc, Player player, ItemStack stack, int x, int y, int seed) {
         if (stack.isEmpty()) return;
         float pop = stack.getPopTime() - mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
@@ -74,7 +75,15 @@ final class HotbarHud extends HudElement {
         }
         ctx.item(player, stack, x, y, seed);
         if (pop > 0f) pose.popMatrix();
-        ctx.itemDecorations(mc.font, stack, x, y);
+        // durability and cooldown stay the game's; the count is ours, small enough to stay inside the slot
+        ctx.itemDecorations(mc.font, stack, x, y, "");
+        if (stack.getCount() > 1) count(ctx, Integer.toString(stack.getCount()), x + 16.5f, y + 13.5f);
+    }
+
+    private static void count(GuiGraphicsExtractor ctx, String text, float right, float cy) {
+        float em = 6.5f, left = right - HudStyle.width(Msdf.Face.MEDIUM, text, em);
+        HudStyle.text(ctx, Msdf.Face.MEDIUM, text, left + .5f, cy + .5f, 0xC0000000, em);
+        HudStyle.text(ctx, Msdf.Face.MEDIUM, text, left, cy, HudStyle.INK, em);
     }
 
     /** Only for players who put the game's attack indicator on the hotbar. */
