@@ -39,12 +39,13 @@ public final class HudManager {
     private final Island island;
 
     private final HudElement scoreboard;
+    private final HudElement hotbar;
 
     public HudManager(BooleanSetting watermark, BooleanSetting fps, BooleanSetting coords,
                       BooleanSetting speed, BooleanSetting keystrokes, BooleanSetting effects, BooleanSetting cooldowns,
                       BooleanSetting moduleList, BooleanSetting islandVis, BooleanSetting lyrics,
                       BooleanSetting enemy, BooleanSetting armor, BooleanSetting music,
-                      BooleanSetting scoreboard) {
+                      BooleanSetting scoreboard, BooleanSetting hotbar) {
         instance = this;
         host = new InfoHost(watermark);
         island = new Island(islandVis);
@@ -63,6 +64,8 @@ public final class HudManager {
         elements.add(new MusicHud(music));
         this.scoreboard = new ScoreboardHud(scoreboard);
         elements.add(this.scoreboard);
+        this.hotbar = new HotbarHud(hotbar);
+        elements.add(this.hotbar);
         elements.add(island);
     }
 
@@ -77,6 +80,11 @@ public final class HudManager {
     /** True while the Scoreboard element draws the sidebar instead of the game. */
     public static boolean replacesScoreboard() {
         return instance != null && com.astravisuals.client.module.modules.visuals.Hud.isActive() && instance.scoreboard.isShown();
+    }
+
+    /** True while the Hotbar element draws the item slots instead of the game. */
+    public static boolean replacesHotbar() {
+        return instance != null && com.astravisuals.client.module.modules.visuals.Hud.isActive() && instance.hotbar.isShown();
     }
 
     public Island island() {

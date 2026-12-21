@@ -24,6 +24,7 @@
     "FreelookMixin",
     "FreelookTurnMixin",
     "ScoreboardMixin",
+    "HotbarMixin",
     "SkinProcessInvoker",
     "PlayerSkinMixin",
     "TabSkinMixin",
