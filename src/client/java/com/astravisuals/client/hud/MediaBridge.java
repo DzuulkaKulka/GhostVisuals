@@ -1,0 +1,291 @@
+package com.astravisuals.client.hud;
+
+import com.mojang.blaze3d.platform.NativeImage;
+import com.astravisuals.AstraMod;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+
+/**
+ * Reads what Windows is playing (System Media Transport Controls) and the master output level.
+ * <p>
+ * A single PowerShell process runs the bundled script {@code assets/astravisuals/media.ps1}. No user input is
+ * ever passed to it. It prints one line per update: {@code L|peak}, {@code M|title|artist|status},
+ * {@code T|png-base64} and {@code N|}. The game only sends {@code prev}, {@code toggle}, {@code next}
+ * and {@code quit}. Does nothing on non-Windows systems.
+ */
+public final class MediaBridge {
+
+    private static final MediaBridge INSTANCE = new MediaBridge();
+
+    public static MediaBridge get() {
+        return INSTANCE;
+    }
+
+    private volatile boolean started;
+    private volatile boolean available;
+    private Process process;
+    private OutputStream stdin;
+
+    private volatile String title = "";
+    private volatile String artist = "";
+    private volatile boolean playing;
+    private volatile boolean hasSession;
+    private volatile float level;
+    private volatile float position;
+    private volatile float duration;
+    private volatile long positionNanos;
+    private int tint = 0xFFF6F6F6;
+    private volatile byte[] pendingThumb;
+    private volatile boolean thumbCleared;
+
+    private Identifier thumbId;
+    private int thumbCounter;
+
+    private MediaBridge() {}
+
+    // ── Lifecycle ─────────────────────────────────────────────────────
+
+    public synchronized void start() {
+        if (started) return;
+        started = true;
+        if (!System.getProperty("os.name", "").toLowerCase().contains("win")) return;
+
+        try (InputStream in = MediaBridge.class.getResourceAsStream("/assets/astravisuals/media.ps1")) {
+            if (in == null) return;
+            String script = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            String encoded = Base64.getEncoder().encodeToString(script.getBytes(StandardCharsets.UTF_16LE));
+
+            ProcessBuilder pb = new ProcessBuilder("powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive",
+                    "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-EncodedCommand", encoded);
+            process = pb.start();
+            stdin = process.getOutputStream();
+            available = true;
+
+            Process p = process;
+            Thread reader = new Thread(this::readLoop, "astravisuals-media");
+            reader.setDaemon(true);
+            reader.start();
+            Thread drain = new Thread(() -> {
+                try (InputStream err = p.getErrorStream()) {
+                    err.transferTo(OutputStream.nullOutputStream());
+                } catch (IOException ignored) {
+                }
+            }, "astravisuals-media-err");
+            drain.setDaemon(true);
+            drain.start();
+
+            Runtime.getRuntime().addShutdownHook(new Thread(this::stop));
+        } catch (Exception e) {
+            AstraMod.LOGGER.warn("Media bridge unavailable: {}", e.toString());
+            available = false;
+        }
+    }
+
+    public synchronized void stop() {
+        if (process == null) return;
+        try {
+            send("quit");
+        } catch (Exception ignored) {
+        }
+        process.destroy();
+        process = null;
+        available = false;
+    }
+
+    private void readLoop() {
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = r.readLine()) != null) {
+                handle(line);
+            }
+        } catch (IOException ignored) {
+        }
+        available = false;
+    }
+
+    private long pendingUntil;
+    private void playback(boolean next) {
+        long now = System.nanoTime();
+        if (next != playing && pendingUntil != 0 && now < pendingUntil) return;
+        pendingUntil = 0;
+        if (next == playing) return;
+        position = position();
+        positionNanos = now;
+        playing = next;
+    }
+
+    private synchronized void handle(String line) {
+        try {
+            if (line.startsWith("L|")) {
+                level = Float.parseFloat(line.substring(2));
+            } else if (line.startsWith("S|")) {
+                playback("Playing".equalsIgnoreCase(line.substring(2).trim()));
+            } else if (line.startsWith("M|")) {
+                String[] p = line.split("\\|", -1);
+                if (p.length >= 4) {
+                    title = decode(p[1]);
+                    artist = decode(p[2]);
+                    playback("Playing".equalsIgnoreCase(p[3].trim()));
+                    hasSession = true;
+                }
+            } else if (line.startsWith("P|")) {
+                String[] p = line.split("\\|", -1);
+                if (pendingUntil != 0 && System.nanoTime() < pendingUntil) return;
+                position = Float.parseFloat(p[1]);
+                duration = Float.parseFloat(p[2]);
+                positionNanos = System.nanoTime();
+            } else if (line.startsWith("T|")) {
+                String data = line.substring(2).trim();
+                if (data.isEmpty()) thumbCleared = true;
+                else pendingThumb = Base64.getDecoder().decode(data);
+            } else if (line.startsWith("N|")) {
+                hasSession = false;
+                pendingUntil = 0;
+                title = "";
+                artist = "";
+                playing = false;
+                duration = 0f;
+                thumbCleared = true;
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static String decode(String b64) {
+        if (b64.isEmpty()) return "";
+        return new String(Base64.getDecoder().decode(b64), StandardCharsets.UTF_8);
+    }
+
+    // ── Commands ──────────────────────────────────────────────────────
+
+    public void previous() {
+        send("prev");
+    }
+
+    public synchronized void toggle() {
+        if (hasSession && stdin != null) {
+            pendingUntil = 0;
+            playback(!playing);
+            pendingUntil = System.nanoTime() + 350_000_000L;
+        }
+        send("toggle");
+    }
+
+    public void next() {
+        send("next");
+    }
+
+    private synchronized void send(String cmd) {
+        if (stdin == null) return;
+        try {
+            stdin.write((cmd + "\n").getBytes(StandardCharsets.UTF_8));
+            stdin.flush();
+        } catch (IOException ignored) {
+        }
+    }
+
+    // ── State ─────────────────────────────────────────────────────────
+
+    public boolean isAvailable() {
+        return available;
+    }
+
+    public boolean hasSession() {
+        return available && hasSession && !title.isEmpty();
+    }
+
+    public boolean isPlaying() {
+        return playing;
+    }
+
+    public String title() {
+        return title;
+    }
+
+    public String artist() {
+        return artist;
+    }
+
+    /** Master output peak, 0..1. */
+    public float level() {
+        return level;
+    }
+
+    /** Track length in seconds, 0 when the player does not report it. */
+    public float duration() {
+        return duration;
+    }
+
+    public float position() {
+        float p = position + (playing ? (System.nanoTime() - positionNanos) / 1e9f : 0f);
+        return Math.max(0f, Math.min(duration, p));
+    }
+
+    /** A bright colour taken from the cover art (near white without one). */
+    public int tint() {
+        return tint;
+    }
+
+    private static int tintOf(NativeImage image) {
+        float r = 0f, g = 0f, b = 0f, total = 0f;
+        for (int y = 0; y < 12; y++) {
+            for (int x = 0; x < 12; x++) {
+                int c = image.getPixel(x * image.getWidth() / 12, y * image.getHeight() / 12);
+                int cr = c >> 16 & 255, cg = c >> 8 & 255, cb = c & 255;
+                // saturated pixels decide the colour, grey ones barely count
+                float weight = 1f + Math.max(cr, Math.max(cg, cb)) - Math.min(cr, Math.min(cg, cb));
+                r += cr * weight;
+                g += cg * weight;
+                b += cb * weight;
+                total += weight;
+            }
+        }
+        r /= total;
+        g /= total;
+        b /= total;
+        float lift = 235f / Math.max(1f, Math.max(r, Math.max(g, b)));
+        return 0xFF000000 | Math.min(255, (int) (r * lift)) << 16 | Math.min(255, (int) (g * lift)) << 8
+                | Math.min(255, (int) (b * lift));
+    }
+
+    /** Uploads a freshly received cover image; call from the render thread. Returns the texture id or null. */
+    public Identifier thumbnail() {
+        byte[] bytes = pendingThumb;
+        if (bytes != null) {
+            pendingThumb = null;
+            try {
+                NativeImage image = NativeImage.read(bytes);
+                tint = tintOf(image);
+                Minecraft mc = Minecraft.getInstance();
+                Identifier id = Identifier.fromNamespaceAndPath("astravisuals", "media/cover_" + (thumbCounter++));
+                DynamicTexture texture = new DynamicTexture(() -> "astravisuals cover", image);
+                mc.getTextureManager().register(id, texture);
+                release();
+                thumbId = id;
+            } catch (Throwable t) {
+                AstraMod.LOGGER.debug("Could not decode cover: {}", t.toString());
+            }
+        } else if (thumbCleared) {
+            thumbCleared = false;
+            release();
+        }
+        return thumbId;
+    }
+
+    private void release() {
+        if (thumbId != null) {
+            Minecraft.getInstance().getTextureManager().release(thumbId);
+            thumbId = null;
+        }
+        if (thumbCleared) tint = 0xFFF6F6F6;
+    }
+}

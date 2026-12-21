@@ -1,0 +1,26 @@
+{
+  "required": true,
+  "package": "com.astravisuals.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "AlwaysSprintMixin",
+    "ClickRateMixin",
+    "CooldownEnd",
+    "CooldownView",
+    "UseSnapshot",
+    "GuiPassMixin",
+    "GuiRendererMixin",
+    "SkyRendererMixin",
+    "SkyTextType",
+    "AttributeProbeMixin",
+    "WeatherMixin",
+    "AmbienceTimeMixin",
+    "AmbienceLightMixin",
+    "PrecipitationMixin",
+    "ItemInHandRendererMixin",
+    "BossBarMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

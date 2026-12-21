@@ -1,0 +1,66 @@
+package com.astravisuals.client.gui;
+
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.textures.GpuTextureView;
+import net.minecraft.client.Minecraft;
+
+/**
+ * Copy of the frame as it is right before the GUI pass (the world without any menus). Glass panels sample it
+ * to blur and refract what is behind them.
+ */
+public final class GlassBackdrop {
+
+    private static GpuTexture texture;
+    private static GpuTextureView view;
+    private static int width;
+    private static int height;
+    private static boolean wanted;
+    private static boolean failed;
+
+    private GlassBackdrop() {}
+
+    /** Ask for a copy in the current frame (call while extracting the GUI). */
+    public static void request() {
+        wanted = true;
+    }
+
+    public static GpuTextureView view() {
+        return failed ? null : view;
+    }
+
+    /** Called by the mixin at the very start of the GUI pass. */
+    public static void beforeGui() {
+        if (!wanted || failed) return;
+        wanted = false;
+        try {
+            RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+            GpuTexture src = main.getColorTexture();
+            if (src == null) return;
+            int w = src.getWidth(0), h = src.getHeight(0);
+            if (texture == null || w != width || h != height) {
+                release();
+                texture = RenderSystem.getDevice().createTexture("astravisuals glass backdrop",
+                        GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, src.getFormat(), w, h, 1, 1);
+                view = RenderSystem.getDevice().createTextureView(texture);
+                width = w;
+                height = h;
+            }
+            RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(src, texture, 0, 0, 0, 0, 0, w, h);
+        } catch (Throwable t) {
+            failed = true;
+            com.astravisuals.AstraMod.LOGGER.warn("Glass backdrop copy failed, falling back to solid", t);
+        }
+    }
+
+    private static void release() {
+        try {
+            if (view != null) view.close();
+            if (texture != null) texture.close();
+        } catch (Throwable ignored) {
+        }
+        view = null;
+        texture = null;
+    }
+}

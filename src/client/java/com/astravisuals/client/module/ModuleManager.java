@@ -1,0 +1,50 @@
+package com.astravisuals.client.module;
+
+import com.astravisuals.client.module.modules.visuals.Hud;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
+
+public class ModuleManager {
+    private static ModuleManager instance;
+    private final List<Module> modules = new ArrayList<>();
+
+    public static ModuleManager getInstance() {
+        if (instance == null) {
+            instance = new ModuleManager();
+        }
+        return instance;
+    }
+
+    private ModuleManager() {
+        register(new Hud());
+        register(new AlwaysSprint());
+        register(new com.astravisuals.client.module.modules.visuals.Lyrics3D());
+        register(new com.astravisuals.client.module.modules.visuals.Sky());
+        register(new com.astravisuals.client.module.modules.visuals.ViewModel());
+        register(new com.astravisuals.client.module.modules.visuals.Swing());
+        register(new com.astravisuals.client.module.modules.visuals.Particles());
+    }
+
+    private void register(Module module) {
+        modules.add(module);
+    }
+
+    public List<Module> getModules() {
+        return modules;
+    }
+
+    public List<Module> getByCategory(Category category) {
+        return modules.stream().filter(m -> m.getCategory() == category)
+                .collect(Collectors.toList());
+    }
+
+    public void onTick() {
+        for (Module module : modules) {
+            if (module.isEnabled()) {
+                module.onTick();
+            }
+        }
+    }
+}

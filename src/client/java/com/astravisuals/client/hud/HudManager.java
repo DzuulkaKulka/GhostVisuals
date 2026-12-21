@@ -1,0 +1,306 @@
+package com.astravisuals.client.hud;
+
+import com.google.gson.JsonObject;
+import com.astravisuals.client.module.setting.BooleanSetting;
+import com.astravisuals.client.module.setting.ModeSetting;
+import com.astravisuals.client.module.setting.NumberSetting;
+import com.astravisuals.client.module.setting.Setting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Owns every HUD element: layout, merging rows into the info panel, rendering and persistence. */
+public final class HudManager {
+
+    /** State of an in-progress drag in the editor. */
+    public static final class Drag {
+        public HudElement element;
+        public float x;
+        public float y;
+        public float grabX;
+        public float grabY;
+        public HudElement dockTarget;
+        public boolean guideX;
+        public boolean guideY;
+        public float guideXPos;
+        public float guideYPos;
+    }
+
+    private static HudManager instance;
+
+    public static HudManager get() {
+        return instance;
+    }
+
+    private final List<HudElement> elements = new ArrayList<>();
+    private final InfoHost host;
+    private final Island island;
+
+    public HudManager(BooleanSetting watermark, BooleanSetting fps, BooleanSetting coords,
+                      BooleanSetting speed, BooleanSetting keystrokes, BooleanSetting effects, BooleanSetting cooldowns,
+                      BooleanSetting moduleList, BooleanSetting islandVis, BooleanSetting lyrics,
+                      BooleanSetting enemy, BooleanSetting armor) {
+        instance = this;
+        host = new InfoHost(watermark);
+        island = new Island(islandVis);
+        elements.add(host);
+        elements.add(new Rows.Fps(fps));
+        elements.add(new Rows.Xyz(coords));
+        elements.add(new Rows.Bps(speed));
+        elements.add(new Timers(effects, true));
+        elements.add(new Timers(cooldowns, false));
+        elements.add(new ListElements.Keystrokes(keystrokes));
+        elements.add(new ListElements.ModuleList(moduleList));
+
+        elements.add(new SpotifyLyrics(lyrics));
+        elements.add(new EnemyHud(enemy));
+        elements.add(new ArmorHud(armor));
+        elements.add(island);
+    }
+
+    public List<HudElement> elements() {
+        return elements;
+    }
+
+    public HudElement targetHud() {
+        return find("targethud");
+    }
+
+    public Island island() {
+        return island;
+    }
+
+    public InfoHost host() {
+        return host;
+    }
+
+    public HudElement find(String id) {
+        for (HudElement e : elements) if (e.id.equals(id)) return e;
+        return null;
+    }
+
+    public List<RowElement> dockedRows(String hostId) {
+        List<RowElement> rows = new ArrayList<>();
+        for (HudElement e : elements) {
+            if (e instanceof RowElement r && hostId.equals(r.dock) && r.isShown()) rows.add(r);
+        }
+        return rows;
+    }
+
+    // ── Merge / detach ────────────────────────────────────────────────
+
+    /** Pulls a row out of its panel; it keeps its current on-screen position and fades in as its own panel. */
+    public void detach(RowElement row, float screenX, float screenY, int sw, int sh) {
+        Minecraft mc = Minecraft.getInstance();
+        row.dock = null;
+        row.measure(mc, true);
+        row.dx = screenX;
+        row.dy = screenY;
+        row.placed = true;
+        row.scale = host.scale;
+        row.appear = 0f;
+        row.dockAlpha = 1f;
+        row.setFromPosition(row.dx, row.dy, sw, sh);
+    }
+
+    public void dock(RowElement row, String hostId) {
+        row.dock = hostId;
+        row.dockAlpha = 0f;
+    }
+
+    public void resetAll() {
+        for (HudElement e : elements) e.reset();
+    }
+
+    // ── Rendering ─────────────────────────────────────────────────────
+
+    public void render(GuiGraphicsExtractor ctx, int sw, int sh, float dt, boolean editor, Drag drag) {
+        render(ctx, sw, sh, dt, editor, drag, null);
+    }
+
+    /** @param only when not null, only this element is drawn (used while the HUD module itself is off) */
+    public void render(GuiGraphicsExtractor ctx, int sw, int sh, float dt, boolean editor, Drag drag, HudElement only) {
+        renderLayer(ctx, sw, sh, dt, editor, drag, only, false);
+    }
+
+    public void renderBody(GuiGraphicsExtractor ctx, int sw, int sh, float dt) {
+        for (HudElement e : elements) {
+            if (e instanceof EnemyHud enemy && e.followsWorld() && e.isShown()) {
+                enemy.forEachBody(sw, sh, () -> renderLayer(ctx, sw, sh, dt, false, null, enemy, true));
+                return;
+            }
+        }
+    }
+
+    private void renderLayer(GuiGraphicsExtractor ctx, int sw, int sh, float dt, boolean editor,
+                             Drag drag, HudElement only, boolean bodyPass) {
+        Minecraft mc = Minecraft.getInstance();
+        if (com.astravisuals.client.gui.Theme.isGlass()) com.astravisuals.client.gui.GlassBackdrop.request();
+        float k = 1f - (float) Math.exp(-14f * dt);
+        float follow = 1f - (float) Math.exp(-20f * dt);
+
+        if (!bodyPass) for (HudElement e : elements) {
+            if (e instanceof RowElement r) {
+                r.dockAlpha += ((r.dock != null ? 1f : 0f) - r.dockAlpha) * k;
+                r.appear += (1f - r.appear) * k;
+            }
+        }
+
+        // Measure the animated island once, before placing free-standing counters.
+        if (!island.isShown()) BossBars.mode = BossBars.IGNORE;
+        boolean reserveIsland = only == null && island.isShown() && !island.hiddenByBoss();
+        if (reserveIsland) island.measure(mc, editor);
+        for (HudElement e : elements) {
+            if (only != null && e != only) continue;
+            // Both layout editing surfaces use the saved screen anchor, even after a world-space frame.
+            boolean preview = e instanceof EnemyHud && (editor ||
+                    mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen);
+            if (!preview && only == null && e instanceof EnemyHud && e.followsWorld()) continue;
+            if (!e.isShown()) continue;
+            if (e == island && !editor && island.hiddenByBoss()) continue;
+            if (e instanceof RowElement r && r.dock != null) continue;
+
+            if (e != island) e.measure(mc, editor || preview);
+            if (e.w <= 0f || e.h <= 0f) continue;
+
+            float tx = e.anchorX(sw);
+            float ty = e.anchorY(sh);
+            // The centre anchor must never follow changes to FPS, speed or coordinates.
+            if (reserveIsland && e instanceof RowElement && drag == null && !editor) {
+                float ix = Math.clamp(island.anchorX(sw), 0f, Math.max(0f, sw - island.sw()));
+                float iy = Math.clamp(island.anchorY(sh), 0f, Math.max(0f, sh - island.sh()));
+                if (ty < iy + island.sh() + 3f && ty + e.sh() + 3f > iy
+                        && tx < ix + island.sw() + 4f && tx + e.sw() + 4f > ix) {
+                    float beside = tx + e.sw() * 0.5f < ix + island.sw() * 0.5f
+                            ? ix - e.sw() - 4f : ix + island.sw() + 4f;
+                    boolean nearHost = host.isShown() && ty < host.dy + host.sh() + 4f
+                            && ty + e.sh() + 4f > host.dy;
+                    if (nearHost && beside < host.dx + host.sw() + 4f && beside + e.sw() + 4f > host.dx) {
+                        tx = host.dx;
+                        ty = host.dy + host.sh() + 4f;
+                    } else if (beside >= 0f && beside + e.sw() <= sw) {
+                        tx = beside;
+                    } else {
+                        ty = iy + island.sh() + 4f;
+                    }
+                }
+            }
+            boolean glued = false;
+            if (!editor && !preview && e.followsWorld()) {
+                float[] wp = e.worldPosition(sw, sh);
+                if (wp == null) continue;
+                e.dx = wp[0];
+                e.dy = wp[1];
+                e.placed = true;
+                glued = true;
+            }
+            if (glued) {
+                // position comes straight from the world projection
+            } else if (drag != null && drag.element == e) {
+                e.dx = drag.x;
+                e.dy = drag.y;
+            } else if (preview || !e.placed || e == island) {
+                e.dx = tx;
+                e.dy = ty;
+                e.placed = true;
+            } else {
+                e.dx += (tx - e.dx) * follow;
+                e.dy += (ty - e.dy) * follow;
+                if (Math.abs(tx - e.dx) < 0.05f) e.dx = tx;
+                if (Math.abs(ty - e.dy) < 0.05f) e.dy = ty;
+            }
+            e.dx = Math.max(0f, Math.min(Math.max(0f, sw - e.sw()), e.dx));
+            e.dy = Math.max(0f, Math.min(Math.max(0f, sh - e.sh()), e.dy));
+
+            var pose = ctx.pose();
+            pose.pushMatrix();
+            // user scale around the top-left corner
+            if (Math.abs(e.drawScale() - 1f) > 0.001f) {
+                pose.translate(e.dx, e.dy);
+                pose.scale(e.drawScale(), e.drawScale());
+                pose.translate(-e.dx, -e.dy);
+            }
+            float pop = e instanceof RowElement r2 ? 0.94f + 0.06f * r2.appear : 1f;
+            if (pop < 0.999f) {
+                float cx = e.dx + e.w / 2f, cy = e.dy + e.h / 2f;
+                pose.translate(cx, cy);
+                pose.scale(pop, pop);
+                pose.translate(-cx, -cy);
+            }
+            e.draw(ctx, e.dx, e.dy, 1f, dt, editor || preview);
+            pose.popMatrix();
+        }
+    }
+
+    /** Top-most element under the cursor (standalone elements and the info panel). */
+    public HudElement elementAt(float mx, float my) {
+        for (int i = elements.size() - 1; i >= 0; i--) {
+            HudElement e = elements.get(i);
+            if (!e.isShown()) continue;
+            if (e instanceof RowElement r && r.dock != null) continue;
+            if (e.w <= 0f) continue;
+            if (mx >= e.dx && mx <= e.dx + e.sw() && my >= e.dy && my <= e.dy + e.sh()) return e;
+        }
+        return null;
+    }
+
+    /** The merged row under the cursor, or null. */
+    public InfoHost.RowRect rowAt(float mx, float my) {
+        for (InfoHost.RowRect rr : host.rects) {
+            if (mx >= rr.x() && mx <= rr.x() + rr.w() && my >= rr.y() && my <= rr.y() + rr.h()) return rr;
+        }
+        return null;
+    }
+
+    // ── Persistence ───────────────────────────────────────────────────
+
+    public JsonObject saveLayout() {
+        JsonObject root = new JsonObject();
+        for (HudElement e : elements) {
+            JsonObject o = new JsonObject();
+            o.addProperty("h", e.ha.name());
+            o.addProperty("v", e.va.name());
+            o.addProperty("ox", Math.round(e.ox * 10f) / 10f);
+            o.addProperty("oy", Math.round(e.oy * 10f) / 10f);
+            o.addProperty("scale", e.scale);
+            if (e.dock != null) o.addProperty("dock", e.dock);
+            JsonObject opts = new JsonObject();
+            for (Setting s : e.options) {
+                if (s instanceof BooleanSetting b) opts.addProperty(s.getName(), b.get());
+                else if (s instanceof NumberSetting n) opts.addProperty(s.getName(), n.get());
+                else if (s instanceof ModeSetting m) opts.addProperty(s.getName(), m.getIndex());
+            }
+            if (!opts.isEmpty()) o.add("options", opts);
+            root.add(e.id, o);
+        }
+        return root;
+    }
+
+    public void loadLayout(JsonObject root) {
+        for (HudElement e : elements) {
+            if (!root.has(e.id)) continue;
+            try {
+                JsonObject o = root.getAsJsonObject(e.id);
+                e.ha = HudElement.H.valueOf(o.get("h").getAsString());
+                e.va = HudElement.V.valueOf(o.get("v").getAsString());
+                e.ox = o.get("ox").getAsFloat();
+                e.oy = o.get("oy").getAsFloat();
+                e.dock = o.has("dock") ? o.get("dock").getAsString() : null;
+                e.scale = o.has("scale") ? Math.max(0.1f, Math.min(2.0f, o.get("scale").getAsFloat())) : 1f;
+                if (e instanceof RowElement r) r.dockAlpha = r.dock != null ? 1f : 0f;
+                if (o.has("options")) {
+                    JsonObject opts = o.getAsJsonObject("options");
+                    for (Setting s : e.options) {
+                        if (!opts.has(s.getName())) continue;
+                        if (s instanceof BooleanSetting b) b.set(opts.get(s.getName()).getAsBoolean());
+                        else if (s instanceof NumberSetting n) n.set(opts.get(s.getName()).getAsFloat());
+                        else if (s instanceof ModeSetting m) m.setIndex(opts.get(s.getName()).getAsInt());
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+    }
+}

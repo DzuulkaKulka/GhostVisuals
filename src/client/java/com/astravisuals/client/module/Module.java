@@ -1,0 +1,125 @@
+package com.astravisuals.client.module;
+
+import com.astravisuals.client.module.setting.Setting;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+public abstract class Module {
+    private final String name;
+    private final String description;
+    private final Category category;
+    private final List<Setting> settings = new ArrayList<>();
+    private boolean enabled;
+    private int key = GLFW.GLFW_KEY_UNKNOWN;
+
+    protected Module(String name, String description, Category category) {
+        this.name = name;
+        this.description = description;
+        this.category = category;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public Category getCategory() {
+        return category;
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public int getKey() {
+        return key;
+    }
+
+    public void setKey(int key) {
+        this.key = key;
+    }
+
+    public String getKeyName() {
+        if (key == GLFW.GLFW_KEY_UNKNOWN || key == 0) return "NONE";
+        String name = GLFW.glfwGetKeyName(key, 0);
+        if (name != null && !name.isEmpty()) return name.toUpperCase(Locale.ROOT);
+        return switch (key) {
+            case GLFW.GLFW_KEY_SPACE -> "SPACE";
+            case GLFW.GLFW_KEY_LEFT_SHIFT -> "LSHIFT";
+            case GLFW.GLFW_KEY_RIGHT_SHIFT -> "RSHIFT";
+            case GLFW.GLFW_KEY_LEFT_CONTROL -> "LCTRL";
+            case GLFW.GLFW_KEY_RIGHT_CONTROL -> "RCTRL";
+            case GLFW.GLFW_KEY_LEFT_ALT -> "LALT";
+            case GLFW.GLFW_KEY_RIGHT_ALT -> "RALT";
+            case GLFW.GLFW_KEY_TAB -> "TAB";
+            case GLFW.GLFW_KEY_CAPS_LOCK -> "CAPS";
+            default -> "K" + key;
+        };
+    }
+
+    public List<Setting> getSettings() {
+        return Collections.unmodifiableList(settings);
+    }
+
+    /** How the module key works: press to flip, or active only while held. */
+    public enum BindMode { TOGGLE, HOLD }
+
+    private BindMode bindMode = BindMode.TOGGLE;
+
+    public BindMode getBindMode() {
+        return bindMode;
+    }
+
+    public void setBindMode(BindMode mode) {
+        this.bindMode = mode;
+    }
+
+    public boolean hasSettings() {
+        return !settings.isEmpty();
+    }
+
+    /** Registers a setting and returns it, so modules can read values from a field. */
+    protected <S extends Setting> S add(S setting) {
+        settings.add(setting);
+        return setting;
+    }
+
+    /** Risky modules (for example automation) cannot be enabled while safe mode is on. */
+    public boolean isRisky() {
+        return false;
+    }
+
+    public void toggle() {
+        if (!enabled && isRisky() && SafeMode.isOn()) {
+            com.astravisuals.client.hud.Notifications.module(name + " (blocked by Safe mode)", false);
+            return;
+        }
+        enabled = !enabled;
+        com.astravisuals.client.hud.Notifications.module(name, enabled);
+        com.astravisuals.client.hud.ToggleSound.play(enabled);
+        if (enabled) {
+            onEnable();
+        } else {
+            onDisable();
+        }
+    }
+
+    public void setEnabled(boolean enabled) {
+        if (this.enabled != enabled) {
+            toggle();
+        }
+    }
+
+    protected void onEnable() {}
+
+    protected void onDisable() {}
+
+    public void onTick() {}
+}
