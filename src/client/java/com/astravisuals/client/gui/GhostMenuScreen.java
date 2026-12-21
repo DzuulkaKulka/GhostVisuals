@@ -408,10 +408,10 @@ public class GhostMenuScreen extends Screen {
         float change = Theme.guiAnimations() ? Math.min(1f, (System.nanoTime() - lyricSince) / 2.8e8f) : 1f;
         change = 1f - (1f - change) * (1f - change);
 
-        // between the logo and the clock
-        float room = Math.min(300f, vw - 280f);
+        // bare lettering across the top, between the logo and the clock
+        float room = Math.min(360f, vw - 300f);
         float full = RenderUtils.stringWidth(Msdf.Face.MEDIUM, lyricLine);
-        float size = Math.clamp(room / Math.max(1f, full), .72f, 1.1f);
+        float size = Math.clamp(room / Math.max(1f, full), 1f, 1.5f);
         List<String> rows = new ArrayList<>();
         if (full * size <= room) {
             rows.add(lyricLine);
@@ -428,17 +428,12 @@ public class GhostMenuScreen extends Screen {
             }
             rows.add(row.toString());
         }
-        String next = verse.next().isBlank() ? "" : fit(verse.next(), room, .76f);
-        float wide = 0;
-        for (String row : rows) wide = Math.max(wide, RenderUtils.stringWidth(Msdf.Face.MEDIUM, row) * size);
-        wide = Math.max(wide, RenderUtils.stringWidth(Msdf.Face.MEDIUM, next) * .76f) + 28f;
+        String next = verse.next().isBlank() ? "" : fit(verse.next(), room, .85f);
         float alpha = lyricShown * intro;
-        float height = 12f + rows.size() * 13f + (next.isEmpty() ? 0 : 11f);
-        float x = vw / 2f - wide / 2f, y = 18f;
-        glass(ctx, x, y, wide, height, Math.min(14f, height / 2f), alpha);
+        float line = 12f * size + 2f;
 
         int offset = 0;
-        float cy = y + 12.5f + (1f - change) * 4f;
+        float cy = 30f + (1f - change) * 4f;
         for (String row : rows) {
             int at = lyricLine.indexOf(row, offset);
             if (at < 0) at = offset;
@@ -462,15 +457,21 @@ public class GhostMenuScreen extends Screen {
             tx = word(ctx, sung, tx, cy, white(.95f * alpha * change), size);
             tx = word(ctx, now, tx, cy, Theme.withAlpha(Theme.isMono() ? 0xFFFFFF : Theme.accent(), alpha * change), size);
             word(ctx, coming, tx, cy, white((unlit ? .95f : .5f) * alpha * change), size);
-            cy += 13f;
+            cy += line;
         }
         if (!next.isEmpty()) {
-            RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, next, vw / 2f, cy - 1f, white(.38f * alpha), .76f);
+            float ny = cy - line + 6f * size + 8f;
+            RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, next, vw / 2f + .6f, ny + .8f,
+                    Theme.withAlpha(0x000000, .45f * alpha), .85f);
+            RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, next, vw / 2f, ny, white(.55f * alpha), .85f);
         }
     }
 
     private static float word(GuiGraphicsExtractor ctx, String text, float x, float y, int color, float size) {
         if (text.isEmpty()) return x;
+        // a soft shadow instead of a card, so bare lyrics stay readable over any background
+        int shade = (color >>> 24) / 2 << 24;
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, text, x + .6f, y + .8f, shade, size);
         RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, text, x, y, color, size);
         return x + RenderUtils.stringWidth(Msdf.Face.MEDIUM, text) * size;
     }
