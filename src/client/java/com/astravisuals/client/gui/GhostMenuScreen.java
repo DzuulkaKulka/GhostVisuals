@@ -16,7 +16,6 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.multiplayer.SafetyScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
-import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -71,7 +70,11 @@ public class GhostMenuScreen extends Screen {
 
     /** Called for every screen change. */
     public static Screen swap(Screen screen) {
-        return screen != null && screen.getClass() == TitleScreen.class && wanted() ? new GhostMenuScreen() : screen;
+        if (screen == null || !wanted()) return screen;
+        if (screen.getClass() == TitleScreen.class) return new GhostMenuScreen();
+        // the game's own server list: after leaving a server, or past the safety warning
+        if (screen.getClass() == JoinMultiplayerScreen.class) return new GhostServersScreen(new GhostMenuScreen());
+        return screen;
     }
 
     /** Catches the title screen that the game opens by itself. */
@@ -146,9 +149,9 @@ public class GhostMenuScreen extends Screen {
         boolean multi = mc.allowsMultiplayer();
         entries.clear();
         entries.add(new Entry(tr("Jeden gracz", "Singleplayer"), true,
-                () -> mc.setScreenAndShow(new SelectWorldScreen(this))));
+                () -> mc.setScreenAndShow(new GhostWorldsScreen(this))));
         entries.add(new Entry(tr("Wielu graczy", "Multiplayer"), multi, () -> mc.setScreenAndShow(
-                mc.options.skipMultiplayerWarning ? new JoinMultiplayerScreen(this) : new SafetyScreen(this))));
+                mc.options.skipMultiplayerWarning ? new GhostServersScreen(this) : new SafetyScreen(this))));
         entries.add(new Entry("Realms", multi, () -> mc.setScreenAndShow(new RealmsMainScreen(this))));
         Screen mods = modsScreen();
         if (mods != null) entries.add(new Entry(tr("Mody", "Mods"), true, () -> mc.setScreenAndShow(modsScreen())));

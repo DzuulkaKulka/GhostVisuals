@@ -51,12 +51,16 @@ final class MenuBackground {
 
     /** @param choice index into {@code MainMenu.BACKGROUNDS} */
     static void draw(GuiGraphicsExtractor ctx, int width, int height, int choice) {
+        draw(ctx, width, height, choice, true);
+    }
+
+    static void draw(GuiGraphicsExtractor ctx, int width, int height, int choice, boolean planet) {
         Identifier cover = choice == 0 ? coverBlur() : null;
         if (cover != null) {
             drawCover(ctx, width, height, cover);
         } else if (choice >= 2) {
             int[] s = SKIES[Math.min(SKIES.length - 1, choice - 2)];
-            sky(ctx, width, height, s[0], s[1], choice - 2, s[2] / 100f);
+            sky(ctx, width, height, s[0], s[1], choice - 2 | (planet ? 0 : 32), s[2] / 100f);
             // bright skies get a veil so the white letters stay readable
             int h = s[1];
             float lum = ((h >> 16 & 255) * .3f + (h >> 8 & 255) * .6f + (h & 255) * .1f) / 255f;

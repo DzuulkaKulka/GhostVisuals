@@ -11,6 +11,7 @@ in ivec2 UV2;
 in vec3 Normal;
 
 out vec2 screenPos;
+flat out float aspect;
 flat out vec3 zenith;
 flat out vec3 horizonColor;
 flat out int styleId;
@@ -20,6 +21,7 @@ flat out float starLight;
 void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
     screenPos = UV0;
+    aspect = abs(UV0.x);
     zenith = Color.rgb;
     styleId = int(round(Color.a * 255.0));
     horizonColor = vec3(float(UV1.x), float(UV1.y), float(UV2.x)) / 255.0;

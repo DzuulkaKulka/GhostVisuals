@@ -3,6 +3,7 @@
 #moj_import <minecraft:dynamictransforms.glsl>
 
 in vec2 screenPos;
+flat in float aspect;
 flat in vec3 zenith;
 flat in vec3 horizonColor;
 flat in int styleId;
@@ -47,10 +48,51 @@ vec3 flow() {
     return col;
 }
 
+bool planetary(int id) {
+    return id==3 || id==6 || id==9 || id==11;
+}
+
+vec3 planet(vec3 col, int id, vec3 tint) {
+    vec2 q = screenPos - vec2(aspect*0.40, 0.20);
+    const float R = 0.31;
+    float dist = length(q);
+    float px = max(fwidth(q.y), 0.001);
+    vec3 rim = id==6 ? vec3(1.,.41,.12) : tint+vec3(.16,.18,.35);
+    col += rim*exp(-max(dist-R,0.)*13.)*.34;
+
+    // tilted ring: the same frame turns the cloud bands on the surface
+    vec2 r = mat2(0.940, 0.342, -0.342, 0.940) * q;
+    float disc = 1.-smoothstep(R-px, R+px, dist);
+    if (disc > 0.) {
+        vec2 n = q/R;
+        vec3 normal = vec3(n, sqrt(max(0., 1.-dot(n,n))));
+        float lit = smoothstep(-.18, .92, dot(normal, normalize(vec3(-.55,.55,.62))));
+        float lat = r.y/R;
+        float swirl = mist(vec2(r.x/R*1.6/(.55+.45*normal.z), lat*5.5) + phase*3.);
+        float stripes = mist(vec2(lat*7.0 + swirl*1.4, 3.0));
+        vec3 surface = mix(horizonColor*.55 + rim*.12, rim*.78, smoothstep(.34,.70,stripes));
+        surface *= .82 + .36*swirl;
+        vec3 body = mix(zenith*.34, surface, lit);
+        body += rim*pow(1.-normal.z, 3.)*(.20+.55*lit);
+        col = mix(col, body, disc);
+    }
+
+    // the ring's own shadow and the ring: the far half hides behind the ball
+    float e = length(vec2(r.x, r.y/0.24))/R;
+    float pe = max(fwidth(e), 0.002);
+    float belt = smoothstep(1.34-pe, 1.34+pe, e)*(1.-smoothstep(2.08-pe, 2.08+pe, e));
+    float gap = 1.-.8*(1.-smoothstep(.02, .02+pe, abs(e-1.78)));
+    float bands = .55+.25*sin(e*31.)+.2*sin(e*73.);
+    float front = smoothstep(px, -px, r.y);
+    float show = belt*gap*max(front, 1.-disc);
+    vec3 ringColor = mix(rim, vec3(1.), .28) * (.62+.38*bands);
+    return mix(col, ringColor, show*(.30+.55*bands));
+}
+
 vec3 ambience() {
     vec3 d = normalize(vec3(screenPos.x*0.9, screenPos.y*0.5+0.55, -1.0));
     float h = clamp(d.y,0.0,1.0);
-    int id = styleId;
+    int id = styleId & 31;
     vec2 drift = vec2(cos(phase*9.0),sin(phase*9.0));
     vec2 p = d.xz / (0.32 + h);
     vec3 sky = mix(horizonColor,zenith,smoothstep(0.0,1.0,pow(h,0.62)));
@@ -73,18 +115,8 @@ vec3 ambience() {
         sky += rays*sheet*mix(light,vec3(.49,.31,.95),smoothstep(.0,.13,fold));
         sky += light*.24*exp(-abs(fold-.022)*95.);
     } else if(id==3 || id==6 || id==9 || id==11) {
-        vec3 axis = normalize(vec3(.48,.44,-.76));
-        float radius = length(d-axis);
-        vec2 q = vec2(dot(d,normalize(cross(axis,vec3(0,1,0)))),dot(d,normalize(cross(axis,cross(axis,vec3(0,1,0))))));
-        float ring = length(vec2(q.x,q.y*3.8));
-        float belts = smoothstep(.19,.20,ring)*(1.-smoothstep(.32,.35,ring));
-        float bands = .5+.25*sin(210.*ring)+.2*sin(470.*ring);
-        vec3 rim = id==6 ? vec3(1.,.41,.12) : tint+vec3(.16,.18,.35);
-        sky += rim*grain*grain*.35;
-        sky += rim*exp(-abs(radius-.145)*39.)*.55;
-        float edge = smoothstep(.142,.146,radius);
-        sky = mix(zenith*.53+rim*.22*pow(clamp(radius/.145,0.,1.),8.),sky,edge);
-        sky += rim*belts*bands*step(.0,dot(axis,d))*max(edge,step(0.,q.y));
+        // only the haze lives in sky space; the planet is drawn flat on the screen so it stays round
+        sky += (tint+vec3(.16,.18,.35))*grain*grain*.3;
     } else {
         vec2 wind = p*vec2(1.2,5.6)+drift*.5;
         float vapor = mist(wind+grain*1.7);
@@ -94,6 +126,8 @@ vec3 ambience() {
         sky += (id==0 || id==8 ? vec3(1.,.48,.21) : vec3(.83,.82,1.))*(silver*.13+bank*.11);
     }
     vec3 col = mix(horizonColor,sky,smoothstep(.02,.23,h));
+    // tile pages set bit 32: a planet behind the tiles only gets in the way
+    if (planetary(id) && (styleId & 32) == 0) col = planet(col, id, tint);
     // Dark hills of mist under the horizon keep the lower half calm.
     float ridge = -0.62 + 0.22*mist(vec2(screenPos.x*1.7+4.0, 1.0));
     col = mix(col, zenith*0.42 + horizonColor*0.07, smoothstep(ridge+0.01, ridge-0.01, screenPos.y)*0.88);

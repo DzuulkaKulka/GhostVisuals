@@ -6,7 +6,7 @@ A client-side **Fabric** mod for **Minecraft 26.2** that adds a liquid-glass int
 
 ## Features
 
-- **Main Menu**: a Liquid Glass title screen with living backgrounds (blurred album art, accent color or an Ambience sky), a mini music player and a button on the classic title screen to switch back.
+- **Main Menu**: a Liquid Glass title screen with living backgrounds (blurred album art, accent color or an Ambience sky), a mini music player, its own Singleplayer and Multiplayer pages with square icon tiles, and a button on the classic title screen to switch back.
 - **Liquid Glass GUI**: translucent, blurred, animated menus and widgets.
 - **HUD editor**: drag, hide and reset every element. Includes a Dynamic Island (media, notifications, boss bar handling), Armor HUD, Enemy HUD, a glass hotbar and scoreboard, keystrokes with CPS and more.
 - **Ambience**: custom sky, fog, darkness, weather and time of day (visual only).
