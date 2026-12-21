@@ -153,7 +153,11 @@ public abstract class GhostGridScreen extends Screen {
     }
 
     private void glass(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius, float alpha) {
-        if (GlassBackdrop.ready()) {
+        if (Theme.background() == 0) {
+            Glass.solid(ctx, x, y, w, h, radius, alpha);
+        } else if (Theme.isBlur()) {
+            Glass.frost(ctx, x, y, w, h, radius, alpha, .42f);
+        } else if (GlassBackdrop.ready()) {
             float bevel = Math.clamp(Math.min(w, h) * .34f, .5f, 16f);
             Glass.menu(ctx, x, y, w, h, radius, Glass.tint(.20f), alpha, 14f, bevel, 0f);
             RenderUtils.border(ctx, x, y, w, h, radius, white(.10f * alpha));

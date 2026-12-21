@@ -37,6 +37,7 @@ public final class NumberSetting extends Setting {
     }
 
     public void set(float raw) {
+        if (!Float.isFinite(raw)) return;
         float clamped = Math.max(min, Math.min(max, raw));
         if (step > 0f) {
             clamped = min + Math.round((clamped - min) / step) * step;

@@ -179,7 +179,7 @@ public final class HudManager {
     private void renderLayer(GuiGraphicsExtractor ctx, int sw, int sh, float dt, boolean editor,
                              Drag drag, HudElement only, boolean bodyPass) {
         Minecraft mc = Minecraft.getInstance();
-        if (com.astravisuals.client.gui.Theme.isGlass()) com.astravisuals.client.gui.GlassBackdrop.request();
+        if (com.astravisuals.client.gui.Theme.background() != 0) com.astravisuals.client.gui.GlassBackdrop.request();
         float k = 1f - (float) Math.exp(-14f * dt);
         float follow = 1f - (float) Math.exp(-20f * dt);
 

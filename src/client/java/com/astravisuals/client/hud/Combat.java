@@ -25,19 +25,29 @@ public final class Combat {
     private static long holdUntil, endNanos, startNanos;
     private static boolean wasActive;
 
+    private static final Pattern MARKS = Pattern.compile("\\p{M}");
+    private static String lastText;
+    private static boolean lastMatch;
+    private static float lastSeconds;
+
     private Combat() {}
 
     /** True when the text looks like a combat message. */
     public static boolean matches(String text) {
         if (text == null || text.isBlank()) return false;
-        return WORDS.matcher(fold(text)).find();
+        if (!text.equals(lastText)) {
+            lastText = text;
+            lastMatch = WORDS.matcher(fold(text)).find();
+            lastSeconds = lastMatch ? seconds(text) : -1f;
+        }
+        return lastMatch;
     }
 
     /** Registers a matching message; it keeps the combat state alive for {@code graceMs} (and for any timer in the text). */
     public static void seen(String text, long graceMs) {
         long now = System.nanoTime();
         holdUntil = now + graceMs * 1_000_000L;
-        float seconds = seconds(text);
+        float seconds = text.equals(lastText) ? lastSeconds : seconds(text);
         if (seconds >= 0f) {
             endNanos = now + (long) (seconds * 1.0e9f);
             holdUntil = Math.max(holdUntil, endNanos);
@@ -70,14 +80,20 @@ public final class Combat {
         Matcher m = CLOCK.matcher(t);
         if (m.find()) return Integer.parseInt(m.group(1)) * 60f + Integer.parseInt(m.group(2));
         m = SECS.matcher(t);
-        if (m.find()) return Float.parseFloat(m.group(1).replace(',', '.'));
+        if (m.find()) return boundedSeconds(m.group(1));
         m = ANY.matcher(t);
-        if (m.find()) return Integer.parseInt(m.group(1));
+        if (m.find()) return boundedSeconds(m.group(1));
         return -1f;
     }
 
+    private static float boundedSeconds(String raw) {
+        if (raw.length() > 12) return -1f;
+        float value = Float.parseFloat(raw.replace(',', '.'));
+        return value <= 86400f ? value : -1f;
+    }
+
     private static String fold(String s) {
-        String n = Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        String n = MARKS.matcher(Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)).replaceAll("");
         return n.replace('\u0142', 'l'); // ł has no decomposition
     }
 }

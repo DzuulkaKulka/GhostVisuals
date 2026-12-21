@@ -26,19 +26,25 @@ public class BossBarMixin {
     @Unique
     private final Map<UUID, LerpingBossEvent> astravisuals$stash = new HashMap<>();
 
+    @Unique
+    private final Map<UUID, String> astravisuals$previous = new HashMap<>();
+
     @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
     private void astravisuals$bossBars(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         astravisuals$stash.clear();
-        if (Combat.enabled) {
+        if (!Combat.enabled) astravisuals$previous.clear();
+        else {
+            if (!astravisuals$previous.isEmpty()) astravisuals$previous.keySet().retainAll(events.keySet());
             Iterator<Map.Entry<UUID, LerpingBossEvent>> it = events.entrySet().iterator();
             while (it.hasNext()) {
                 Map.Entry<UUID, LerpingBossEvent> e = it.next();
                 String name = e.getValue().getName().getString();
                 if (Combat.matches(name)) {
-                    Combat.seen(name, 400L);
+                    if (!name.equals(astravisuals$previous.put(e.getKey(), name)) || Combat.secondsLeft() < 0)
+                        Combat.seen(name, 400L);
                     astravisuals$stash.put(e.getKey(), e.getValue());
                     it.remove();
-                }
+                } else astravisuals$previous.remove(e.getKey());
             }
         }
         BossBars.count = events.size();

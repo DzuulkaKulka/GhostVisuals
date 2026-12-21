@@ -5,7 +5,7 @@ import com.astravisuals.client.gui.RenderUtils;
 import com.astravisuals.client.gui.Theme;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
-/** Shared look of every HUD element: neutral glass with a solid fallback. */
+/** Shared look of every HUD element: liquid glass, frosted blur or opaque. */
 public final class HudStyle {
 
     public static final int PANEL = 0xCE101011;
@@ -53,13 +53,15 @@ public final class HudStyle {
     }
 
     /**
-     * A HUD background: liquid glass when the GUI uses glass, otherwise the flat {@code solid} fill.
+     * A HUD background: liquid glass when the GUI uses glass, frosted blur in Blur mode, and an opaque panel in Solid mode.
      */
     public static void surface(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float r, int solid, float alpha) {
         if (glass()) {
             com.astravisuals.client.gui.Glass.hud(ctx, x, y, w, h, r, alpha);
+        } else if (Theme.isBlur()) {
+            com.astravisuals.client.gui.Glass.frost(ctx, x, y, w, h, r, alpha, .50f);
         } else {
-            RenderUtils.rounded(ctx, x, y, w, h, r, Theme.mulAlpha(solid, alpha));
+            com.astravisuals.client.gui.Glass.solid(ctx, x, y, w, h, r, alpha);
         }
     }
 

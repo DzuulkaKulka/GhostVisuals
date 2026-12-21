@@ -42,7 +42,8 @@ public final class Island extends HudElement {
     private final Spring sh = new Spring(PILL_H);
     private final Spring split = new Spring(0f);
     /** Content opacity per {@link Mode}: old content leaves fast, new content waits for the shape. */
-    private final float[] shown = new float[Mode.values().length];
+    private static final Mode[] MODES = Mode.values();
+    private final float[] shown = new float[MODES.length];
 
     private float levelS;
     private long lastNanos;
@@ -201,7 +202,7 @@ public final class Island extends HudElement {
         float centerH = Math.max(12f, sh.update(targetH, dt));
         split.update(mode == Mode.NOTIFICATION && session ? 1f : 0f, dt);
 
-        for (Mode m : Mode.values()) {
+        for (Mode m : MODES) {
             int i = m.ordinal();
             boolean on = m == mode && now - modeSince >= CONTENT_DELAY;
             shown[i] += ((on ? 1f : 0f) - shown[i]) * (1f - (float) Math.exp((on ? -14f : -34f) * dt));
@@ -349,7 +350,7 @@ public final class Island extends HudElement {
         RenderUtils.shadow(ctx, left, y, centerW, h, r, 6, 0x000000, 0.22f * alpha);
         HudStyle.surface(ctx, left, y, centerW, h, r, HudStyle.PANEL, alpha);
 
-        for (Mode m : Mode.values()) {
+        for (Mode m : MODES) {
             float v = shown[m.ordinal()];
             if (v <= 0.02f) continue;
             float cw = width(m);
@@ -394,7 +395,8 @@ public final class Island extends HudElement {
             for (float sx = from; sx < from + span; sx += 0.5f) {
                 float waist = (float) Math.sin(Math.PI * (sx - from) / span);
                 float half = d / 2f * (1f - waist * (0.25f + 0.7f * thin));
-                RenderUtils.rounded(ctx, sx, y + d / 2f - half, 0.8f, half * 2f, 0f, HudStyle.a(HudStyle.PANEL, alpha * (HudStyle.glass() ? .35f : 1f)));
+                RenderUtils.rounded(ctx, sx, y + d / 2f - half, 0.8f, half * 2f, 0f, HudStyle.a(HudStyle.glass() || com.astravisuals.client.gui.Theme.isBlur() ? HudStyle.PANEL
+                        : com.astravisuals.client.gui.Glass.solidFill(), alpha * (HudStyle.glass() ? .35f : 1f)));
             }
         }
         HudStyle.surface(ctx, bx, y, d, d, d / 2f, HudStyle.PANEL, alpha * Math.min(1f, out));
@@ -405,13 +407,17 @@ public final class Island extends HudElement {
         return Math.max(20f, HudStyle.width(Msdf.Face.MEDIUM, note.sub(), 6f) + 10f);
     }
 
+    private int lastCombatSecond = Integer.MIN_VALUE;
     private String combatLabel = "PvP";
     private float combatShown, combatPulse;
 
     private void updateCombatView() {
         float left = Combat.secondsLeft();
         int seconds = (int) Math.ceil(left);
-        combatLabel = left < 0 ? "PvP" : seconds >= 60 ? clock(seconds) : seconds + "s";
+        if (seconds != lastCombatSecond) {
+            combatLabel = left < 0 ? "PvP" : seconds >= 60 ? clock(seconds) : seconds + "s";
+            lastCombatSecond = seconds;
+        }
         combatPulse = left > 0 && left <= 3 ? .5f + .5f * (float) Math.cos(left * Math.PI * 2) : 0f;
     }
 
