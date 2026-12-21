@@ -97,6 +97,7 @@ public class AstraClient implements ClientModInitializer {
                 }
             }
 
+            com.astravisuals.client.gui.GhostMenuScreen.tick(client);
             com.astravisuals.client.config.ConfigManager.tick();
             com.astravisuals.client.discord.DiscordPresence.tick(client);
             ModuleManager.getInstance().onTick();

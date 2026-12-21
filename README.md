@@ -6,6 +6,7 @@ A client-side **Fabric** mod for **Minecraft 26.2** that adds a liquid-glass int
 
 ## Features
 
+- **Main Menu**: a Liquid Glass title screen with living backgrounds (blurred album art, accent color or an Ambience sky) and a mini music player.
 - **Liquid Glass GUI**: translucent, blurred, animated menus and widgets.
 - **HUD editor**: drag, hide and reset every element. Includes a Dynamic Island (media, notifications, boss bar handling), Armor HUD, Enemy HUD, a glass hotbar and scoreboard, keystrokes with CPS and more.
 - **Ambience**: custom sky, fog, darkness, weather and time of day (visual only).
@@ -16,7 +17,7 @@ A client-side **Fabric** mod for **Minecraft 26.2** that adds a liquid-glass int
 - **Safe Mode**: blocks modules that could be considered an unfair advantage on servers.
 - **Skin Changer**: custom skin and capes (including transparent ones), visible only to you.
 - **Name Changer**: shows a different nickname for you on your screen.
-- **Kill Effects**: a wooden stump with a mallet (or your own `.bbmodel`) finishes off fallen players.
+- **Kill Effects**: players you see die turn into glowing angels that rise on wings and fade away.
 - **Hit Sounds**: separate sounds for hits, crits and sweeps, with custom `.ogg` support.
 - **Fake Player**: a client-side dummy to practise on.
 - **Combat and Scoreboard**: combat timer next to the Dynamic Island and a glass scoreboard.
