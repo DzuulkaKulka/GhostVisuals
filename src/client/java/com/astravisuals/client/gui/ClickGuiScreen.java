@@ -1,0 +1,2605 @@
+package com.astravisuals.client.gui;
+
+import com.astravisuals.client.config.ConfigManager;
+import com.astravisuals.client.hud.Lyrics;
+import com.astravisuals.client.hud.MediaBridge;
+import com.astravisuals.client.hud.Spring;
+import com.astravisuals.client.module.Category;
+import com.astravisuals.client.module.Module;
+import com.astravisuals.client.module.ModuleManager;
+import com.astravisuals.client.module.setting.ActionSetting;
+import com.astravisuals.client.module.setting.BindSetting;
+import com.astravisuals.client.module.setting.BooleanSetting;
+import com.astravisuals.client.module.setting.ModeSetting;
+import com.astravisuals.client.module.modules.visuals.Sky;
+import com.astravisuals.client.module.setting.NumberSetting;
+import com.astravisuals.client.module.setting.Setting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import org.joml.Matrix3x2fStack;
+import org.lwjgl.glfw.GLFW;
+
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Astra ClickGUI.
+ */
+public class ClickGuiScreen extends Screen {
+
+    // ── Palette ───────────────────────────────────────────────────────
+    private static final int WINDOW     = 0xFF101010;
+    private static final int WINDOW_GLASS = 0xC20E0E10;
+    private static final int FIELD      = 0xFF0F0F11;
+    private static final int LINE       = 0x14FFFFFF;
+    private static final int LINE_HI    = 0x26FFFFFF;
+    private static final int INK        = 0xFFFAFAFA;
+    private static final int TEXT_2     = 0xFFD4D4D4;
+    private static final int MUTED      = 0xFFB4B4B4;
+    private static final int TRACK_OFF  = 0x3DFFFFFF;
+
+    // ── Layout (design units) ─────────────────────────────────────────
+    private static final float WIN_W = 1040f;
+    private static final float WIN_H = 552f;
+    private static final float WIN_R = 24f;
+    private static final float PAD = 32f;
+    private static final float TOP_H = 146f;
+    private static final float LIST_TOP = 164f;
+    private static final float LIST_BOTTOM = WIN_H - 28f;
+    private static final int COLS = 3;
+    private static final float GAP = 14f;
+    private static final float CARD_H = 78f;
+    private static final float ROW_STEP = 90f;
+    private static final float CTRL_R = 8f;
+    private static final float TOGGLE_W = 32f;
+    private static final float TOGGLE_H = 18f;
+    private static final float SEARCH_W = 218f;
+    private static final float SEARCH_H = 36f;
+    private static final float gridX = PAD;
+    private static final float gridW = WIN_W - PAD * 2f;
+    private static final float cardW = (gridW - GAP * (COLS - 1)) / COLS;
+
+    private static final float DOCK_Y = WIN_H + 16f;
+    private static final float DOCK_H = 64f;
+    private static final float DOCK_STEP = 52f;
+    private static final float TOTAL_H = DOCK_Y + DOCK_H;
+    private final Animation[] columnScroll = {new Animation(0f), new Animation(0f), new Animation(0f)};
+    private final Map<Module, Animation> expansion = new IdentityHashMap<>();
+    private float columnTarget;
+    private float columnLimit;
+    private int openColumn = -1;
+    private boolean revealSelection;
+    private final Animation pointerX = new Animation(0.5f);
+    private final Animation pointerY = new Animation(0.5f);
+
+    // ── State ─────────────────────────────────────────────────────────
+    private final SettingsPopup popup = new SettingsPopup();
+
+    /** 0 = Home, 1 = All, 2.. = categories, then Configs. */
+    private int nav = 0;
+    private boolean bindingGui;
+    private Module expandedModule;
+    private Module bindingModule;
+
+    private String searchQuery = "";
+    private boolean searchFocused;
+    private float cursorBlink;
+
+    private final Animation openA = new Animation(0f);
+    private final Animation scrollAnim = new Animation(0f);
+    private final Animation searchAnim = new Animation(0f);
+    private final Animation ctxA = new Animation(0f);
+    private final Animation autoAnim = new Animation(ConfigManager.isAutoSave() ? 1f : 0f);
+    private float scrollTarget;
+    private float maxScroll;
+
+    private final Map<Module, Animation> hoverAnims = new IdentityHashMap<>();
+    private final Map<Module, Animation> toggleAnims = new IdentityHashMap<>();
+    private final Map<String, Animation> anims = new HashMap<>();
+
+    private final List<CardLayout> cards = new ArrayList<>();
+
+    private NumberSetting draggedSlider;
+    private float sliderX;
+    private float sliderW;
+
+    private boolean draggingWindow;
+    private double grabX, grabY;
+    private float dragX, dragY;
+
+    private boolean ctxOpen;
+
+    // Module filters
+    private int filter;
+    private final Animation filterAnim = new Animation(0f);
+
+    // command palette (Ctrl+K)
+    private record PaletteItem(String label, String hint, int glyph, Runnable action, Module module, int[] match, float score) {}
+    private boolean paletteOpen;
+    private String paletteQuery = "";
+    private int paletteSel;
+    private final Animation paletteA = new Animation(0f);
+    private final Spring paletteSelY = new Spring(0f, 380f, 28f);
+    private List<PaletteItem> paletteItems = new ArrayList<>();
+
+    // dropdown for choice settings
+    private ModeSetting dropdown;
+    private ModeSetting lastDropdown;
+    private float ddX;
+    private float ddY;
+    private float ddW;
+    private float ddH;
+    private final Animation ddA = new Animation(0f);
+
+    private long lastFrameNanos;
+    private float frameDt = 1f / 60f;
+    private long contentNanos;
+
+    // open (shards gather) / close (shards scatter): the real menu, textured from a frame snapshot
+    private static final int P_LIVE = 0, P_CAP_OPEN = 1, P_GATHER = 2, P_CAP_CLOSE = 3, P_SHATTER = 4;
+    private static final float GATHER_MS = 640f;
+    private static final float SHATTER_MS = 820f;
+    private int phase = P_LIVE;
+    // open: the window springs up out of a soft glass condensation; close: it sinks back and dissolves
+    private static final float CLOSE_MS = 300f;
+    private static final float DROP = 150f;          // droplet diameter the window grows out of / collapses into
+    // current window shape (design units, centred in the window frame) and glass optics
+    private float shapeW = WIN_W, shapeH = WIN_H, shapeR = WIN_R + 8f;
+    private float glassBlur = 24f, glassThick = 18f, glassTint = 0.61f, glassLens = 0f;
+    private long openStart;
+    private long closeStart;
+    /** Seconds since the menu started opening (large when animations are off). */
+    private float openSec = 10f;
+    private long phaseNanos;
+    private boolean closing;
+    private int shardN;
+    private float[][] shPoly = new float[0][];
+    private float[] shCx = new float[0];
+    private float[] shCy = new float[0];
+    private float[] shDirX = new float[0];
+    private float[] shDirY = new float[0];
+    private float[] shFade = new float[0];
+    private float[] shRadial = new float[0];
+    private float[] shSpin = new float[0];
+    private float[] shDrop = new float[0];
+
+    /** Opacity multiplier applied by {@link #m(int)}. */
+    private float al = 1f;
+
+    // configs view
+    private record ConfigInfo(String name, long modified) {}
+
+    private List<ConfigInfo> configInfos = new ArrayList<>();
+    private long configsRefreshed;
+    private long dirtyChecked;
+    private boolean configDirty;
+    private String configInput = "";
+    private boolean configInputFocused;
+    private String configMsg = "";
+    private boolean configMsgError;
+    private long configMsgNanos;
+
+    public ClickGuiScreen() {
+        super(Component.literal("Ghost"));
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+        if (Theme.isBlur()) extractBlurredBackground(ctx);
+        if (Theme.isGlass()) GlassBackdrop.request();
+    }
+
+    @Override
+    protected void init() {
+        bindingGui = false;
+        refreshConfigs();
+        openA.set(0f);
+        scrollTarget = 0f;
+        scrollAnim.set(0f);
+        lastFrameNanos = 0L;
+        bindingModule = null;
+        searchFocused = false;
+        ctxOpen = false;
+        closing = false;
+        phase = P_LIVE;
+        openStart = System.nanoTime();
+        // the module list starts cascading in once the window has mostly arrived
+        contentNanos = System.nanoTime() + (Theme.guiAnimations() ? 180_000_000L : 0L);
+    }
+
+    /** Splits the window rectangle into relaxed Voronoi cells; every cell becomes one shard. */
+    private void buildShards(float rx, float ry, float rw, float rh) {
+        java.util.Random rnd = new java.util.Random(System.nanoTime());
+        int cols = 6 + rnd.nextInt(2);
+        int rows = 4 + rnd.nextInt(2);
+        int n = cols * rows;
+        float cw = rw / cols, ch = rh / rows;
+        float[] px = new float[n], py = new float[n];
+        for (int r = 0; r < rows; r++) {
+            for (int c = 0; c < cols; c++) {
+                int i = r * cols + c;
+                px[i] = rx + (c + 0.5f + (rnd.nextFloat() - 0.5f) * 0.8f) * cw;
+                py[i] = ry + (r + 0.5f + (rnd.nextFloat() - 0.5f) * 0.8f) * ch;
+            }
+        }
+        float[][] cells = new float[n][];
+        for (int pass = 0; pass < 3; pass++) {
+            for (int i = 0; i < n; i++) cells[i] = voronoiCell(i, px, py, n, rx, ry, rw, rh);
+            if (pass == 2) break;
+            for (int i = 0; i < n; i++) {
+                float[] c = polyCentroid(cells[i]);
+                px[i] += (c[0] - px[i]) * 0.45f;
+                py[i] += (c[1] - py[i]) * 0.45f;
+            }
+        }
+
+        shardN = n;
+        shPoly = cells;
+        shCx = new float[n];
+        shCy = new float[n];
+        shDirX = new float[n];
+        shDirY = new float[n];
+        shFade = new float[n];
+        shRadial = new float[n];
+        shSpin = new float[n];
+        shDrop = new float[n];
+        float wx = rx + rw / 2f, wy = ry + rh / 2f;
+        for (int i = 0; i < n; i++) {
+            float[] c = polyCentroid(cells[i]);
+            shCx[i] = c[0];
+            shCy[i] = c[1];
+            float ang = (float) Math.atan2(c[1] - wy, c[0] - wx) + (rnd.nextFloat() - 0.5f) * 0.35f;
+            shDirX[i] = (float) Math.cos(ang);
+            shDirY[i] = (float) Math.sin(ang);
+            shFade[i] = 0.55f + 0.45f * rnd.nextFloat();
+            shRadial[i] = 0.65f + 0.7f * rnd.nextFloat();
+            shSpin[i] = (rnd.nextFloat() - 0.5f) * 0.9f;
+            shDrop[i] = 10f + rnd.nextFloat() * 50f;
+        }
+    }
+
+    private static float[] voronoiCell(int i, float[] px, float[] py, int n, float rx, float ry, float rw, float rh) {
+        float[] poly = {rx, ry, rx + rw, ry, rx + rw, ry + rh, rx, ry + rh};
+        for (int j = 0; j < n && poly.length >= 6; j++) {
+            if (j == i) continue;
+            float nx = px[j] - px[i], ny = py[j] - py[i];
+            float mx = (px[i] + px[j]) / 2f, my = (py[i] + py[j]) / 2f;
+            poly = clipHalfPlane(poly, nx, ny, mx, my);
+        }
+        return poly;
+    }
+
+    /** Keeps the part of the polygon where (p - m) . n <= 0. */
+    private static float[] clipHalfPlane(float[] poly, float nx, float ny, float mx, float my) {
+        int cnt = poly.length / 2;
+        float[] out = new float[poly.length + 4];
+        int k = 0;
+        for (int a = 0; a < cnt; a++) {
+            int b = (a + 1) % cnt;
+            float ax = poly[a * 2], ay = poly[a * 2 + 1], bx = poly[b * 2], by = poly[b * 2 + 1];
+            float da = (ax - mx) * nx + (ay - my) * ny;
+            float db = (bx - mx) * nx + (by - my) * ny;
+            if (da <= 0f) {
+                out[k++] = ax;
+                out[k++] = ay;
+            }
+            if ((da < 0f && db > 0f) || (da > 0f && db < 0f)) {
+                float t = da / (da - db);
+                out[k++] = ax + (bx - ax) * t;
+                out[k++] = ay + (by - ay) * t;
+            }
+        }
+        return java.util.Arrays.copyOf(out, k);
+    }
+
+    private static float[] polyCentroid(float[] poly) {
+        int cnt = poly.length / 2;
+        if (cnt == 0) return new float[]{0f, 0f};
+        float a = 0f, cx = 0f, cy = 0f;
+        for (int i = 0; i < cnt; i++) {
+            int j = (i + 1) % cnt;
+            float cross = poly[i * 2] * poly[j * 2 + 1] - poly[j * 2] * poly[i * 2 + 1];
+            a += cross;
+            cx += (poly[i * 2] + poly[j * 2]) * cross;
+            cy += (poly[i * 2 + 1] + poly[j * 2 + 1]) * cross;
+        }
+        if (Math.abs(a) < 1e-4f) return new float[]{poly[0], poly[1]};
+        return new float[]{cx / (3f * a), cy / (3f * a)};
+    }
+
+    private boolean busy() {
+        return closing;
+    }
+
+    /** The old shard animation is retired; kept only so its code still compiles. */
+    private boolean animatedMenu() {
+        return false;
+    }
+
+    /**
+     * Damped spring from 0 to 1 (slightly under-damped: a few percent of overshoot, then it settles).
+     * @param t seconds
+     */
+    private static float spring(float t) {
+        if (t <= 0f) return 0f;
+        double w = 2.0 * Math.PI * 2.1;     // natural frequency
+        double z = 0.68;                     // damping ratio
+        double wd = w * Math.sqrt(1.0 - z * z);
+        double v = 1.0 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));
+        return (float) v;
+    }
+
+    /** 0..1 entrance of an element that starts {@code delay} seconds into the opening. */
+    private float enter(float delay, float dur) {
+        return easeOutN(clamp01((openSec - delay) / dur), 3f);
+    }
+
+    @Override
+    public void onClose() {
+        if (closing) return;
+        if (ConfigManager.isAutoSave() && ConfigManager.isDirty()) ConfigManager.save();
+        if (Theme.guiAnimations()) {
+            closing = true;
+            closeStart = System.nanoTime();
+            popup.close();
+            ctxOpen = false;
+            dropdown = null;
+            paletteOpen = false;
+            return;
+        }
+        super.onClose();
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // Helpers
+    // ═════════════════════════════════════════════════════════════════
+
+    private static float s(float em) {
+        return em / 11f;
+    }
+
+    private static boolean glassOn() {
+        return Theme.isGlass() && Glass.available();
+    }
+
+    private int m(int color) {
+        return Theme.mulAlpha(color, al);
+    }
+
+    private static float since(long start) {
+        return (System.nanoTime() - start) / 1_000_000f;
+    }
+
+    private void resetContent() {
+        inspect(null);
+        expansion.clear();
+        for (Animation column : columnScroll) column.set(0f);
+        scrollAnim.set(0f);
+        contentNanos = System.nanoTime();
+    }
+
+    private float anim(String id, boolean on, float dt) {
+        return anims.computeIfAbsent(id, k -> new Animation(0f)).update(on ? 1f : 0f, dt, 22f);
+    }
+
+    private static boolean hit(float mx, float my, float x, float y, float w, float h) {
+        return mx >= x && mx <= x + w && my >= y && my <= y + h;
+    }
+
+    private static boolean in(float mx, float my, float[] r) {
+        return hit(mx, my, r[0], r[1], r[2], r[3]);
+    }
+
+    private static float clamp(float v, float lo, float hi) {
+        return Math.max(lo, Math.min(hi, v));
+    }
+
+    private static float clamp01(float v) {
+        return clamp(v, 0f, 1f);
+    }
+
+    private float originX(float scale) {
+        return (width - WIN_W * scale) / 2f + dragX;
+    }
+
+    private float originY(float scale) {
+        return (height - TOTAL_H * scale) / 2f + dragY;
+    }
+
+    private float uiScale() {
+        float fit = Math.min(width / WIN_W, height / TOTAL_H);
+        return Math.max(0.01f, Math.min(2.5f, fit * Math.min(0.97f, 0.86f * Theme.guiScale())));
+    }
+
+    private float deltaSeconds() {
+        long now = System.nanoTime();
+        float dt = lastFrameNanos == 0L ? 1f / 60f : (now - lastFrameNanos) / 1_000_000_000f;
+        lastFrameNanos = now;
+        return clamp(dt, 0f, 0.1f);
+    }
+
+    private float searchX() { return WIN_W - PAD - SEARCH_W - 84f; }
+    private float searchY() { return 22f; }
+
+    // ═════════════════════════════════════════════════════════════════
+    // Render
+    // ═════════════════════════════════════════════════════════════════
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+        if (width <= 0 || height <= 0) return;
+
+        float dt = deltaSeconds();
+        frameDt = dt;
+        cursorBlink = (cursorBlink + dt * 1.6f) % 1f;
+        float open = openA.update(1f, dt, 20f);
+
+        float scale = uiScale();
+        float px = originX(scale);
+        float py = originY(scale);
+
+        // snapshot hand-over
+        if (phase == P_CAP_OPEN) {
+            if (ShardSnapshot.ready()) {
+                buildShards(px, py, WIN_W * scale, WIN_H * scale);
+                phase = P_GATHER;
+                phaseNanos = System.nanoTime();
+            } else if (ShardSnapshot.failed() || since(phaseNanos) > 400f) {
+                phase = P_LIVE;
+            }
+        } else if (phase == P_CAP_CLOSE) {
+            if (ShardSnapshot.ready()) {
+                buildShards(px, py, WIN_W * scale, WIN_H * scale);
+                phase = P_SHATTER;
+                phaseNanos = System.nanoTime();
+            } else if (ShardSnapshot.failed() || since(phaseNanos) > 400f) {
+                phase = P_LIVE;
+                closing = false;
+                super.onClose();
+                return;
+            }
+        }
+
+        if (phase == P_GATHER) {
+            float t = clamp01(since(phaseNanos) / GATHER_MS);
+            float e = 0.8f * (1f - easeOutN(t, 3f));
+            if (t >= 1f || e < 0.004f) {
+                phase = P_LIVE;
+            } else {
+                ctx.fill(0, 0, width, height, Theme.mulAlpha(Theme.isBlur() || Theme.isGlass() ? 0x50000000 : 0x8C000000, easeOut(t)));
+                drawShards(ctx, e, true);
+                return;
+            }
+        } else if (phase == P_SHATTER) {
+            float t = clamp01(since(phaseNanos) / SHATTER_MS);
+            if (t >= 1f) {
+                closing = false;
+                phase = P_LIVE;
+                super.onClose();
+                return;
+            }
+            ctx.fill(0, 0, width, height, Theme.mulAlpha(Theme.isBlur() || Theme.isGlass() ? 0x50000000 : 0x8C000000, 1f - easeOut(t)));
+            drawShards(ctx, t, false);
+            return;
+        }
+
+        boolean anim = Theme.guiAnimations();
+        float lx = (mouseX - px) / scale;
+        float ly = (mouseY - py) / scale;
+
+        openSec = anim ? since(openStart) / 1000f : 10f;
+        float winA, dim, contentFade = 1f;
+        if (closing) {
+            float t = clamp01(since(closeStart) / CLOSE_MS);
+            if (t >= 1f) {
+                closing = false;
+                super.onClose();
+                return;
+            }
+            // the window draws itself back into a capsule (height first), then a droplet, and pops
+            float ty = clamp01(t / 0.72f), tx = clamp01((t - 0.14f) / 0.86f);
+            shapeH = WIN_H - (WIN_H - DROP) * ty * ty * ty;
+            shapeW = WIN_W - (WIN_W - DROP) * tx * tx * tx;
+            shapeR = shapeRadius(shapeW, shapeH);
+            winA = 1f - smooth(0.72f, 1f, t);
+            glassBlur = 2f + 22f * (1f - smooth(0.55f, 1f, t));
+            glassThick = Math.min(18f, Math.min(shapeW, shapeH) * 0.3f);
+            glassTint = 0.61f * (1f - smooth(0.4f, 0.95f, t));
+            glassLens = smooth(0.35f, 0.9f, t);
+            dim = 1f - easeOutN(t, 2f);
+            contentFade = 1f - smooth(0f, 0.32f, t);
+        } else if (anim) {
+            // a liquid droplet of glass swells into the window: width and height spring at different rates
+            // (squash and stretch), the corners relax from fully round, and a lens magnifies the world
+            // while the droplet is small
+            float sx = springF(openSec, 2.4f, 0.70f);
+            float sy = springF(openSec - 0.04f, 2.15f, 0.66f);
+            shapeW = DROP + (WIN_W - DROP) * sx;
+            shapeH = DROP + (WIN_H - DROP) * sy;
+            shapeR = shapeRadius(shapeW, shapeH);
+            winA = smooth(0f, 0.08f, openSec);
+            glassBlur = 2f + 22f * easeOutN(openSec / 0.5f, 4f);
+            glassThick = Math.min(10f + 8f * easeOutN(openSec / 0.45f, 3f), Math.min(shapeW, shapeH) * 0.45f);
+            glassTint = 0.61f * smooth(0.05f, 0.45f, openSec);
+            glassLens = 1f - smooth(0f, 0.42f, openSec);
+            dim = easeOut(clamp01(openSec / 0.3f));
+        } else {
+            shapeW = WIN_W;
+            shapeH = WIN_H;
+            shapeR = WIN_R + 8f;
+            winA = open;
+            glassBlur = 24f;
+            glassThick = 18f;
+            glassTint = 0.61f;
+            glassLens = 0f;
+            dim = open;
+        }
+
+        ctx.fill(0, 0, width, height, Theme.mulAlpha(Theme.isBlur() || Theme.isGlass() ? 0x50000000 : 0x8C000000, dim));
+
+        Matrix3x2fStack pose = ctx.pose();
+        pose.pushMatrix();
+        pose.translate(px, py);
+        pose.scale(scale, scale);
+
+        scrollAnim.update(scrollTarget, dt, 22f);
+        layout(scrollAnim.get(), dt);
+        scrollTarget = clamp(scrollTarget, 0f, maxScroll);
+
+        float contentA = winA * contentFade;
+
+        al = winA;
+        pointerX.update(anim ? clamp01(lx / WIN_W) : 0.5f, dt, 7f);
+        pointerY.update(anim ? clamp01(ly / WIN_H) : 0.5f, dt, 7f);
+        drawWindow(ctx);
+
+        // the content sits at its final place and is revealed by the growing shape
+        boolean morphing = shapeW < WIN_W - 0.5f || shapeH < WIN_H - 0.5f;
+        float sx0 = (WIN_W - shapeW) / 2f, sy0 = (WIN_H - shapeH) / 2f;
+        if (morphing) {
+            ctx.enableScissor(Math.round(sx0), Math.round(sy0), Math.round(sx0 + shapeW), Math.round(sy0 + shapeH));
+        }
+
+        al = contentA;
+        {
+            pose.pushMatrix();
+            float hoverX = paletteOpen || popup.isOpen() || ctxOpen ? -1000f : lx;
+            float te = anim ? enter(0.15f, 0.30f) : 1f;
+            pose.pushMatrix();
+            pose.translate(0f, -6f * (1f - te));
+            al = contentA * te;
+            drawTopBar(ctx, hoverX, ly, dt);
+            pose.popMatrix();
+            al = contentA;
+            ctx.enableScissor(0, 0, (int) WIN_W, Math.round(WIN_H - 12f));
+            drawContent(ctx, hoverX, ly, dt);
+            ctx.disableScissor();
+            pose.popMatrix();
+        }
+
+        if (morphing) ctx.disableScissor();
+
+        al = contentA;
+        drawDock(ctx, lx, ly, dt);
+        drawToast(ctx);
+        drawDropdown(ctx, lx, ly, dt);
+
+        al = 1f;
+        if (!closing) {
+            drawPalette(ctx, lx, ly, dt);
+            popup.render(ctx, WIN_W, WIN_H, glassOn() ? WIN_R + 8f : WIN_R, dt, lx, ly);
+            drawContextMenu(ctx, lx, ly, dt);
+        }
+
+        pose.popMatrix();
+    }
+
+    /** Corners go from fully round (a droplet / capsule) to the window radius as the shape grows. */
+    private static float shapeRadius(float w, float h) {
+        float grow = clamp01(Math.min((w - DROP) / (WIN_W - DROP), (h - DROP) / (WIN_H - DROP)));
+        float k = smooth(0.05f, 0.9f, grow);
+        return Math.min(w, h) / 2f * (1f - k) + (WIN_R + 8f) * k;
+    }
+
+    /** Damped spring 0 -> 1. @param hz natural frequency, @param zeta damping ratio (< 1 overshoots) */
+    private static float springF(float t, float hz, float zeta) {
+        if (t <= 0f) return 0f;
+        double w = 2.0 * Math.PI * hz;
+        double wd = w * Math.sqrt(1.0 - zeta * zeta);
+        return (float) (1.0 - Math.exp(-zeta * w * t) * (Math.cos(wd * t) + (zeta * w / wd) * Math.sin(wd * t)));
+    }
+
+    private float[] dropdownRect() {
+        ModeSetting m = dropdown != null ? dropdown : lastDropdown;
+        if (m == null) return new float[]{0f, 0f, 0f, 0f};
+        float itemH = 24f;
+        float h = m.count() * itemH + 8f;
+        float w = Math.max(ddW, 120f);
+        float x = ddX + ddW - w;
+        float y = ddY + ddH + 4f;
+        if (y + h > WIN_H - 8f) y = Math.max(8f, ddY - h - 4f);
+        return new float[]{x, y, w, h};
+    }
+
+    private void drawDropdown(GuiGraphicsExtractor ctx, float mx, float my, float dt) {
+        float p = ddA.update(dropdown != null ? 1f : 0f, dt, 26f);
+        ModeSetting m = dropdown != null ? dropdown : lastDropdown;
+        if (p < 0.03f || m == null) return;
+
+        float[] r = dropdownRect();
+        float itemH = 24f;
+        float slide = (1f - p) * 4f;
+        float x = r[0], y = r[1] + slide, w = r[2], h = r[3];
+        float saved = al;
+        al = p;
+        RenderUtils.rounded(ctx, x, y, w, h, 8f, m(0xFF151517));
+        for (int i = 0; i < m.count(); i++) {
+            float iy = y + 4f + i * itemH;
+            boolean selected = i == m.getIndex();
+            boolean hv = hit(mx, my, x + 4f, iy, w - 8f, itemH);
+            float v = anim("dd" + System.identityHashCode(m) + i, hv, dt);
+            int ink = Theme.mix(TEXT_2, INK, selected ? 1f : v);
+            boolean sky = Sky.isStyle(m);
+            if (sky) RenderUtils.roundedGradient(ctx, x + 11f, iy + 6f, 12f, 12f, 6f,
+                    m(Sky.previewColor(i, false)), m(Sky.previewColor(i, true)));
+            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, m.optionAt(i), x + (sky ? 31f : 14f),
+                    iy + itemH / 2f, m(ink), s(12f));
+            if (selected) {
+                RenderUtils.lucide(ctx, Msdf.CHECK, x + w - 16f, iy + itemH / 2f, 11f, m(INK));
+            }
+        }
+        al = saved;
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // Home page: what is playing (with lyrics) and live stats
+    // ═════════════════════════════════════════════════════════════════
+
+    private static final java.time.format.DateTimeFormatter CLOCK_FORMAT =
+            java.time.format.DateTimeFormatter.ofPattern("HH:mm");
+    private static final java.time.format.DateTimeFormatter DATE_FORMAT =
+            java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH);
+    private static final float MUSIC_H = 216f;
+    private static final float STATS_Y = LIST_TOP + MUSIC_H + 12f;
+    private static final float STATS_H = 82f;
+    private static final float COVER = 168f;
+    private static final float MEDIA_X = gridX + 24f + COVER + 28f;
+    private static final float CONTROLS_Y = LIST_TOP + 189f;
+
+    private final Animation playPulse = new Animation(1f);
+    private final Animation lyricA = new Animation(1f);
+    private int ghostWord = -1;
+    private long ghostBeat;
+    private String lyricSong = "";
+    private String lyricNow = "";
+    private String lyricPrev = "";
+    private long lyricNanos;
+
+    private boolean isHomeView() {
+        return nav == 0 && searchQuery.isEmpty();
+    }
+
+    /** 0..1 eased entrance of the n-th block of the page (staggered). */
+    private float homeIn(int n) {
+        if (!Theme.guiAnimations()) return 1f;
+        return easeOutN(clamp01((since(contentNanos) - n * 55f) / 340f), 3f);
+    }
+
+    private static float controlX(int i) {
+        return MEDIA_X + 16f + i * 46f;
+    }
+
+    private boolean homeClick(float mx, float my, int button) {
+        if (button != 0) return true;
+        MediaBridge media = MediaBridge.get();
+        if (media.hasSession()) {
+            for (int i = 0; i < 3; i++) {
+                if (hit(mx, my, controlX(i) - 18f, CONTROLS_Y - 17f, 36f, 34f)) {
+                    if (i == 0) media.previous();
+                    else if (i == 1) media.toggle();
+                    else media.next();
+                    playPulse.set(i == 1 ? 0f : playPulse.get());
+                    return true;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private final Map<String, Animation> counters = new HashMap<>();
+
+    private float counter(String id, float target, float dt) {
+        return counters.computeIfAbsent(id, k -> new Animation(target)).update(target, dt, 9f);
+    }
+
+    /** One thin line with a dot on the newest value. */
+    private void spark(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float[] data, int n, int color) {
+        if (n < 2) return;
+        int from = data.length - n;
+        float max = 1f;
+        for (int i = from; i < data.length; i++) max = Math.max(max, data[i]);
+        max *= 1.12f;
+        float step = w / (n - 1);
+        float prevX = 0f, prevY = 0f;
+        for (int i = 0; i < n; i++) {
+            float px = x + i * step;
+            float py = y + h - (data[from + i] / max) * h;
+            if (i > 0) Sdf.line(ctx, prevX, prevY, px, py, 1.1f, m(color));
+            prevX = px;
+            prevY = py;
+        }
+        RenderUtils.dot(ctx, prevX, prevY, 3f, m(color));
+    }
+
+    private void stat(GuiGraphicsExtractor ctx, float x, String label, String value, String unit, float[] data, int n) {
+        float y = STATS_Y - scrollAnim.get();
+        RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, label, x + 18f, y + 24f, m(MUTED), s(11f));
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, value, x + 18f, y + 52f, m(INK), s(21f));
+        float vw = RenderUtils.stringWidth(Msdf.Face.MEDIUM, value) * s(21f);
+        RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, unit, x + 23f + vw, y + 56f, m(MUTED), s(10.5f));
+        float colW = gridW / 3f;
+        spark(ctx, x + colW * 0.46f, y + 22f, colW * 0.46f, STATS_H - 42f, data, n,
+                Theme.isMono() ? TEXT_2 : Theme.accent());
+    }
+
+    private void drawHome(GuiGraphicsExtractor ctx, float mx, float my, float dt) {
+        float base = al;
+        al = base * homeIn(1);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(0f, 16f * (1f - homeIn(1)));
+        drawNowPlaying(ctx, mx, my, dt);
+        ctx.pose().popMatrix();
+
+        // live stats
+        Minecraft mc = Minecraft.getInstance();
+        al = base * homeIn(2);
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(0f, 16f * (1f - homeIn(2)));
+        moduleShadow(ctx, gridX, STATS_Y - scrollAnim.get(), gridW, STATS_H);
+        float colW = gridW / 3f;
+        int n = com.astravisuals.client.hud.StatsSampler.size();
+        float fpsNow = counter("fps", mc.getFps(), dt);
+        stat(ctx, gridX, "Frames per second", String.valueOf(Math.round(fpsNow)), "fps",
+                com.astravisuals.client.hud.StatsSampler.fps(), n);
+        float[] ping = com.astravisuals.client.hud.StatsSampler.ping();
+        float pingNow = counter("ping", ping[ping.length - 1], dt);
+        boolean hasPing = mc.getConnection() != null && !mc.isLocalServer() && ping[ping.length - 1] > 0f;
+        stat(ctx, gridX + colW, "Ping", hasPing ? String.valueOf(Math.round(pingNow)) : "-", "ms", ping, n);
+        float[] mem = com.astravisuals.client.hud.StatsSampler.speed();
+        float memNow = counter("mem", mem[mem.length - 1], dt);
+        stat(ctx, gridX + colW * 2f, "Memory", String.valueOf(Math.round(memNow)), "MB", mem, n);
+        ctx.pose().popMatrix();
+
+        al = base;
+    }
+
+    private void drawNowPlaying(GuiGraphicsExtractor ctx, float mx, float my, float dt) {
+        MediaBridge media = MediaBridge.get();
+        media.start();
+        float y = LIST_TOP;
+        moduleShadow(ctx, gridX, y, gridW, MUSIC_H);
+        boolean session = media.hasSession();
+        float coverX = gridX + 24f, coverY = y + 24f;
+        Identifier art = session ? media.thumbnail() : null;
+        int accent = Theme.isMono() ? (session ? media.tint() : INK) : Theme.accent();
+
+        // the cover breathes with the music and sinks a little while paused
+        float playing = anim("playing", session && media.isPlaying(), dt);
+        float beat = Theme.guiAnimations() && session ? clamp01(media.level()) : 0f;
+        float grow = -5f * (1f - playing) + 2.5f * anim("beat", beat > 0.35f, dt);
+        float cx = coverX - grow, cy = coverY - grow, size = COVER + grow * 2f;
+        RenderUtils.shadow(ctx, cx, cy, size, size, 22f, 26, session ? accent & 0xFFFFFF : 0, al * (session ? 0.22f : 0.3f));
+        if (art != null) {
+            ImgSdf.draw(ctx, art, cx, cy, size, size, 22f, m(0xFFFFFFFF));
+        } else {
+            RenderUtils.rounded(ctx, cx, cy, size, size, 22f, m(0x1CFFFFFF));
+            float bob = Theme.guiAnimations() ? (float) Math.sin(System.nanoTime() / 4.5e8) * 3f : 0f;
+            RenderUtils.lucide(ctx, Msdf.MUSIC, cx + size / 2f, cy + size / 2f + bob, 52f, m(MUTED));
+        }
+
+        float textW = gridX + gridW - 28f - MEDIA_X;
+        if (!session) {
+            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, "Nothing playing", MEDIA_X, y + 92f, m(INK), s(24f));
+            RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, "Start a song in Spotify or any player and it shows up here.",
+                    MEDIA_X, y + 122f, m(MUTED), s(13f));
+            return;
+        }
+
+        // equalizer and title
+        for (int i = 0; i < 4; i++) {
+            float wave = 0.5f + 0.5f * (float) Math.sin(System.nanoTime() / (1.1e8 + i * 2.3e7) + i * 1.7);
+            float h = 3f + (media.isPlaying() && Theme.guiAnimations() ? 10f * wave * (0.35f + 0.65f * beat) : 0f);
+            RenderUtils.rounded(ctx, MEDIA_X + i * 5f, y + 36f - h, 3f, h, 1.5f, m(accent));
+        }
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, media.isPlaying() ? "NOW PLAYING" : "PAUSED", MEDIA_X + 27f,
+                y + 30f, m(MUTED), s(10.5f));
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, RenderUtils.clip(font, media.title(), textW, s(26f)), MEDIA_X,
+                y + 57f, m(INK), s(26f));
+        RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, RenderUtils.clip(font, media.artist(), textW, s(14f)), MEDIA_X,
+                y + 83f, m(MUTED), s(14f));
+
+        drawLyrics(ctx, media, y, textW, dt);
+
+        // progress
+        float duration = media.duration();
+        float position = media.position();
+        float barY = y + 162f;
+        RenderUtils.rounded(ctx, MEDIA_X, barY - 2.5f, textW, 5f, 2.5f, m(0x26FFFFFF));
+        if (duration > 0f) {
+            float p = clamp01(position / duration);
+            RenderUtils.rounded(ctx, MEDIA_X, barY - 2.5f, Math.max(5f, textW * p), 5f, 2.5f, m(accent));
+            RenderUtils.dot(ctx, MEDIA_X + textW * p, barY, 5f, m(INK));
+            RenderUtils.textRight(ctx, Msdf.Face.REGULAR, time(position) + " / " + time(duration), MEDIA_X + textW,
+                    CONTROLS_Y, m(MUTED), s(11.5f));
+        }
+
+        float pulse = playPulse.update(1f, dt, 10f);
+        for (int i = 0; i < 3; i++) {
+            float bx = controlX(i);
+            float hv = anim("media" + i, hit(mx, my, bx - 18f, CONTROLS_Y - 17f, 36f, 34f), dt);
+            boolean main = i == 1;
+            float r = main ? 16f * (0.8f + 0.2f * pulse) + 1.5f * hv : 14f + 2f * hv;
+            RenderUtils.dot(ctx, bx, CONTROLS_Y, r, m(main ? Theme.highlight() : Theme.mix(0x10FFFFFF, 0x28FFFFFF, hv)));
+            int glyph = i == 0 ? Msdf.PREVIOUS : i == 2 ? Msdf.NEXT : media.isPlaying() ? Msdf.PAUSE : Msdf.PLAY;
+            int ink = main ? (Theme.isMono() ? 0xFF101012 : Theme.onAccent()) : INK;
+            RenderUtils.lucide(ctx, glyph, bx, CONTROLS_Y, 15f, m(ink));
+        }
+    }
+
+    /** The sung line, with the one before it sliding up and fading above. */
+    private void drawLyrics(GuiGraphicsExtractor ctx, MediaBridge media, float y, float textW, float dt) {
+        Lyrics lyrics = Lyrics.get();
+        lyrics.enabled = Theme.lyrics();
+        if (!Theme.lyrics()) return;
+
+        String song = media.title() + '\n' + media.artist();
+        Lyrics.Highlight word = lyrics.highlight(media.title(), media.artist(), media.position(), media.duration());
+        String line = word.text();
+        if (!song.equals(lyricSong)) {
+            lyricSong = song;
+            lyricNow = "";
+            lyricPrev = "";
+        }
+        if (!line.equals(lyricNow)) {
+            lyricPrev = lyricNow;
+            lyricNow = line;
+            lyricNanos = System.nanoTime();
+        }
+        float t = Theme.guiAnimations() ? easeOutN(clamp01(since(lyricNanos) / 380f), 3f) : 1f;
+        if (lyricNow.isEmpty()) {
+            RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, "No synced lyrics at this moment", MEDIA_X, y + 128f,
+                    m(Theme.mulAlpha(MUTED, 0.7f)), s(12.5f));
+            return;
+        }
+        if (!lyricPrev.isEmpty()) {
+            RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, RenderUtils.clip(font, lyricPrev, textW, s(12f)), MEDIA_X,
+                    y + 108f + 14f * (1f - t), m(Theme.mulAlpha(MUTED, 0.75f)), s(12f));
+        }
+        float size = s(18f);
+        float w = RenderUtils.stringWidth(Msdf.Face.MEDIUM, lyricNow) * size;
+        if (w > textW) size *= Math.max(0.65f, textW / w);
+        float baseline = y + 132f + 12f * (1f - t);
+        int muted = m(Theme.mulAlpha(MUTED, t));
+        int bright = m(Theme.mulAlpha(Theme.isMono() ? INK : Theme.accent(), t));
+        Msdf.Face face = Msdf.Face.MEDIUM;
+        String before = lyricNow.substring(0,word.start());
+        String focus = lyricNow.substring(word.start(),word.end());
+        String after = lyricNow.substring(word.end());
+        float prefix = RenderUtils.stringWidth(face,before)*size;
+        float active = RenderUtils.stringWidth(face,focus)*size;
+        float overflow = Math.max(0f,w*size/s(18f)-textW);
+        if (overflow > 0) {
+            while (prefix+active > textW && !before.isEmpty()) {
+                int space = before.indexOf(' ');
+                before = space < 0 ? "" : before.substring(space+1);
+                prefix = RenderUtils.stringWidth(face,before)*size;
+            }
+            if (active > textW) {
+                size *= textW/active;
+                active = textW;
+            }
+            after = textW-prefix-active > s(18f) ? RenderUtils.clip(font,after,textW-prefix-active,size) : "";
+        }
+        RenderUtils.textCentered(ctx,face,before,MEDIA_X,baseline,muted,size);
+        if (ghostWord != word.start()) {
+            ghostWord = word.start();
+            ghostBeat = System.nanoTime();
+        }
+        float beat = Theme.guiAnimations() ? Math.min(1,(System.nanoTime()-ghostBeat)/220000000f) : 1;
+        RenderUtils.textCentered(ctx,face,focus,MEDIA_X+prefix,baseline-2f*(float)Math.sin(Math.PI*beat),bright,size);
+        RenderUtils.textCentered(ctx,face,after,MEDIA_X+prefix+active,baseline,muted,size);
+    }
+
+    private static String time(float seconds) {
+        int total = (int) seconds;
+        return total / 60 + ":" + (total % 60 < 10 ? "0" : "") + total % 60;
+    }
+
+
+    // ═════════════════════════════════════════════════════════════════
+    // Command palette
+    // ═════════════════════════════════════════════════════════════════
+
+    private static final float PAL_W = 520f;
+    private static final float PAL_ROW = 38f;
+    private static final int PAL_MAX = 8;
+
+    private float palX() {
+        return (WIN_W - PAL_W) / 2f;
+    }
+
+    private float palY() {
+        return 92f;
+    }
+
+    private float palH() {
+        return 56f + Math.max(1, Math.min(PAL_MAX, paletteItems.size())) * PAL_ROW + 34f;
+    }
+
+    private void openPalette() {
+        paletteOpen = true;
+        paletteQuery = "";
+        paletteSel = 0;
+        searchFocused = false;
+        configInputFocused = false;
+        dropdown = null;
+        rebuildPalette();
+        paletteSelY.set(0f);
+    }
+
+    private void closePalette() {
+        paletteOpen = false;
+    }
+
+    /** Subsequence match: returns the matched character indices or null. */
+    private static int[] fuzzy(String text, String q) {
+        if (q.isEmpty()) return new int[0];
+        String t = text.toLowerCase(Locale.ROOT), ql = q.toLowerCase(Locale.ROOT);
+        int[] idx = new int[ql.length()];
+        int from = 0;
+        for (int i = 0; i < ql.length(); i++) {
+            int at = t.indexOf(ql.charAt(i), from);
+            if (at < 0) return null;
+            idx[i] = at;
+            from = at + 1;
+        }
+        return idx;
+    }
+
+    private static float fuzzyScore(String text, int[] idx) {
+        float score = 0f;
+        for (int k = 0; k < idx.length; k++) {
+            if (k > 0 && idx[k] == idx[k - 1] + 1) score += 3f;
+            if (idx[k] == 0 || text.charAt(idx[k] - 1) == ' ') score += 2f;
+        }
+        if (idx.length > 0) score -= idx[0] * 0.15f;
+        return score - text.length() * 0.03f;
+    }
+
+    /** The first option of {@code mod} whose name contains {@code q}, or null. */
+    private static String matchingSetting(Module mod, String q) {
+        for (Setting setting : mod.getSettings()) {
+            if (setting.getName().toLowerCase(Locale.ROOT).contains(q)) return setting.getName();
+        }
+        return null;
+    }
+
+    /** Reveal a module inline from a command result. */
+    private void openModuleSettings(Module mod) {
+        int page = 2;
+        for (int i = 3; i < configsNav(); i++) {
+            if (navCategory(i) == mod.getCategory()) {
+                page = i;
+                break;
+            }
+        }
+        goTo(page);
+        filter = 0;
+        inspect(mod);
+    }
+
+    private void rebuildPalette() {
+        List<PaletteItem> all = new ArrayList<>();
+        String q = paletteQuery.trim();
+
+        // pages
+        for (int i = 0; i <= configsNav(); i++) {
+            final int page = i;
+            all.add(new PaletteItem(navLabel(i), "Page", navGlyph(i), () -> goTo(page), null, new int[0], 0f));
+        }
+        // actions
+        all.add(new PaletteItem("Appearance", "Action", Msdf.PALETTE, () -> popup.toggle(), null, new int[0], 0f));
+        all.add(new PaletteItem("HUD layout", "Action", Msdf.PANEL, () -> {
+            if (com.astravisuals.client.hud.HudManager.get() != null) {
+                Minecraft.getInstance().setScreenAndShow(new HudEditorScreen(this));
+            }
+        }, null, new int[0], 0f));
+        // modules
+        for (Module mod : ModuleManager.getInstance().getModules()) {
+            String hint = mod.getCategory().getDisplayName()
+                    + (mod.getKey() == GLFW.GLFW_KEY_UNKNOWN || mod.getKey() == 0 ? "" : "   " + mod.getKeyName());
+            all.add(new PaletteItem(mod.getName(), hint, glyph(mod.getCategory()), mod::toggle, mod, new int[0], 0f));
+        }
+
+        // options of every module ("Min delay — FakeLag"): opens the module with its settings expanded
+        if (!q.isEmpty()) {
+            for (Module mod : ModuleManager.getInstance().getModules()) {
+                for (Setting setting : mod.getSettings()) {
+                    all.add(new PaletteItem(setting.getName(), "Option in " + mod.getName(), glyph(mod.getCategory()),
+                            () -> openModuleSettings(mod), null, new int[0], 0f));
+                }
+            }
+        }
+
+        List<PaletteItem> out = new ArrayList<>();
+        if (q.isEmpty()) {
+            out.addAll(all.subList(0, Math.min(PAL_MAX, all.size())));
+        } else {
+            for (PaletteItem it : all) {
+                int[] m = fuzzy(it.label(), q);
+                if (m == null) continue;
+                float score = fuzzyScore(it.label(), m) + (it.module() != null ? 0.5f : 0f);
+                out.add(new PaletteItem(it.label(), it.hint(), it.glyph(), it.action(), it.module(), m, score));
+            }
+            out.sort((a, b) -> Float.compare(b.score(), a.score()));
+        }
+        paletteItems = out.size() > PAL_MAX ? new ArrayList<>(out.subList(0, PAL_MAX)) : out;
+        if (paletteSel >= paletteItems.size()) paletteSel = Math.max(0, paletteItems.size() - 1);
+    }
+
+    private void goTo(int page) {
+        if (page == nav && searchQuery.isEmpty()) return;
+        nav = page;
+        dropdown = null;
+        searchQuery = "";
+        inspect(null);
+        scrollTarget = 0f;
+        scrollAnim.set(0f);
+        if (page == configsNav()) refreshConfigs();
+        resetContent();
+    }
+
+    private void runPalette(int index) {
+        if (index < 0 || index >= paletteItems.size()) return;
+        PaletteItem it = paletteItems.get(index);
+        closePalette();
+        it.action().run();
+    }
+
+    private boolean paletteKey(int key) {
+        if (key == GLFW.GLFW_KEY_ESCAPE) {
+            closePalette();
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_BACKSPACE) {
+            if (!paletteQuery.isEmpty()) {
+                paletteQuery = paletteQuery.substring(0, paletteQuery.length() - 1);
+                paletteSel = 0;
+                rebuildPalette();
+            }
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_DOWN) {
+            if (!paletteItems.isEmpty()) paletteSel = (paletteSel + 1) % paletteItems.size();
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_UP) {
+            if (!paletteItems.isEmpty()) paletteSel = (paletteSel - 1 + paletteItems.size()) % paletteItems.size();
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            runPalette(paletteSel);
+            return true;
+        }
+        return true;
+    }
+
+    private boolean paletteClick(float mx, float my) {
+        float x = palX(), y = palY(), w = PAL_W;
+        float listY = y + 56f;
+        if (hit(mx, my, x, listY, w, paletteItems.size() * PAL_ROW)) {
+            runPalette((int) ((my - listY) / PAL_ROW));
+        } else if (!hit(mx, my, x, y, w, palH())) {
+            closePalette();
+        }
+        return true;
+    }
+
+    private void drawPalette(GuiGraphicsExtractor ctx, float mx, float my, float dt) {
+        float p = paletteA.update(paletteOpen ? 1f : 0f, dt, 24f);
+        if (p < 0.02f) return;
+
+        float saved = al;
+        al = p;
+        Matrix3x2fStack pose = ctx.pose();
+
+        // dim the window behind the palette
+        RenderUtils.rounded(ctx, 0f, 0f, WIN_W, WIN_H, WIN_R, m(0x99000000));
+
+        float x = palX(), y = palY() + (1f - p) * 10f, w = PAL_W, h = palH();
+        pose.pushMatrix();
+        float cx = x + w / 2f, cy0 = y;
+        pose.translate(cx, cy0);
+        float k = 0.96f + 0.04f * p;
+        pose.scale(k, k);
+        pose.translate(-cx, -cy0);
+
+        RenderUtils.rounded(ctx, x, y, w, h, 14f, m(0xFF191919));
+
+        // input
+        searchGlyph(ctx, x + 26f, y + 28f, 1.2f, m(MUTED));
+        if (paletteQuery.isEmpty()) {
+            RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, "Type a module, page or action", x + 46f, y + 28f, m(MUTED), s(14f));
+        } else {
+            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, paletteQuery, x + 46f, y + 28f, m(INK), s(14f));
+            if (cursorBlink < 0.5f) {
+                float cwid = RenderUtils.stringWidth(Msdf.Face.MEDIUM, paletteQuery) * s(14f);
+                RenderUtils.vLine(ctx, x + 47f + cwid, y + 19f, 18f, m(INK));
+            }
+        }
+        RenderUtils.hLine(ctx, x, y + 55f, w, m(LINE));
+
+        // rows
+        float listY = y + 56f;
+        float selTarget = paletteSel * PAL_ROW;
+        float selY = paletteSelY.update(selTarget, dt);
+        if (!paletteItems.isEmpty()) {
+            RenderUtils.rounded(ctx, x + 8f, listY + 3f + selY + 9f, 2f, PAL_ROW - 24f, 1f, m(INK));
+        }
+        for (int i = 0; i < paletteItems.size(); i++) {
+            PaletteItem it = paletteItems.get(i);
+            float ry = listY + i * PAL_ROW;
+            boolean over = hit(mx, my, x, ry, w, PAL_ROW);
+            if (over && paletteSel != i && (Math.abs(mx - lastPalMx) > 0.5f || Math.abs(my - lastPalMy) > 0.5f)) {
+                paletteSel = i;
+            }
+            boolean sel = i == paletteSel;
+            int ink = sel ? INK : TEXT_2;
+            RenderUtils.lucide(ctx, it.glyph(), x + 28f, ry + PAL_ROW / 2f, 15f, m(Theme.mix(MUTED, ink, sel ? 1f : 0.5f)));
+
+            // label with matched letters in the accent colour
+            float lx = x + 48f;
+            String label = it.label();
+            int[] match = it.match();
+            float pen = lx;
+            for (int ci = 0; ci < label.length(); ci++) {
+                String ch = label.substring(ci, ci + 1);
+                boolean hl = false;
+                for (int mi : match) if (mi == ci) hl = true;
+                RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, ch, pen, ry + PAL_ROW / 2f,
+                        m(hl ? INK : ink), s(13.5f));
+                pen += RenderUtils.stringWidth(Msdf.Face.MEDIUM, ch) * s(13.5f);
+            }
+            if (it.module() != null && it.module().isEnabled()) {
+                RenderUtils.dot(ctx, pen + 10f, ry + PAL_ROW / 2f, 2.6f, m(INK));
+            }
+            RenderUtils.textRight(ctx, Msdf.Face.REGULAR, it.hint(), x + w - 18f, ry + PAL_ROW / 2f, m(MUTED), s(11.5f));
+        }
+        lastPalMx = mx;
+        lastPalMy = my;
+
+        if (paletteItems.isEmpty()) {
+            RenderUtils.textCenteredX(ctx, Msdf.Face.REGULAR, "Nothing found", x + w / 2f, listY + 20f, m(MUTED), s(13f));
+        }
+
+        // footer
+        float fy = y + h - 18f;
+        RenderUtils.hLine(ctx, x, y + h - 34f, w, m(LINE));
+        RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, "Up / Down  navigate      Enter  run      Esc  close", x + 20f, fy,
+                m(MUTED), s(10.5f));
+        pose.popMatrix();
+        al = saved;
+    }
+
+    private float lastPalMx = -1f;
+    private float lastPalMy = -1f;
+
+    private static float easeOut(float p) {
+        float q = 1f - clamp01(p);
+        return 1f - q * q * q;
+    }
+
+    private static float easeOutN(float t, float n) {
+        return 1f - (float) Math.pow(1f - clamp01(t), n);
+    }
+
+    private static float smooth(float a, float b, float x) {
+        float t = clamp01((x - a) / (b - a));
+        return t * t * (3f - 2f * t);
+    }
+
+    /**
+     * The menu as Voronoi shards textured with the real frame. {@code p} is 0 when assembled and 1 when
+     * fully scattered; shards slide outwards from the window centre, spin a little, drop and fade.
+     */
+    private void drawShards(GuiGraphicsExtractor ctx, float p, boolean gathering) {
+        float eased = easeOutN(p, 3f);
+        float travel = height * 0.30f;
+        float[] pos = new float[64];
+        float[] uv = new float[64];
+        for (int i = 0; i < shardN; i++) {
+            float[] poly = shPoly[i];
+            int n = poly.length / 2;
+            if (n < 3 || n > 31) continue;
+            // pieces stay solid (so the real menu is visible) and only fade out late in the flight
+            float alpha = 1f - smooth(0.38f + 0.3f * (1f - shFade[i]), 1f, p);
+            if (alpha <= 0.004f) continue;
+
+            float off = eased * travel * shRadial[i];
+            float ox = shDirX[i] * off;
+            float oy = shDirY[i] * off + eased * eased * shDrop[i];
+            float rot = eased * shSpin[i];
+            float cos = (float) Math.cos(rot), sin = (float) Math.sin(rot);
+            float sc = 1f - 0.12f * eased;
+
+            for (int v = 0; v < n; v++) {
+                float vx = poly[v * 2], vy = poly[v * 2 + 1];
+                float rx = (vx - shCx[i]) * sc, ry = (vy - shCy[i]) * sc;
+                pos[v * 2] = shCx[i] + ox + rx * cos - ry * sin;
+                pos[v * 2 + 1] = shCy[i] + oy + rx * sin + ry * cos;
+                uv[v * 2] = vx / width;
+                uv[v * 2 + 1] = 1f - vy / height;
+            }
+            ShardDraw.draw(ctx, pos, uv, n, alpha, 1f);
+
+            float edge = smooth(0.02f, 0.2f, p) * 0.55f * alpha;
+            if (edge > 0.01f) {
+                int ec = Theme.withAlpha(0xFFFFFFFF, edge);
+                for (int v = 0; v < n; v++) {
+                    int w = (v + 1) % n;
+                    Sdf.line(ctx, pos[v * 2], pos[v * 2 + 1], pos[w * 2], pos[w * 2 + 1], 0.8f, ec);
+                }
+            }
+        }
+    }
+
+    /** A hint of the chosen colour in the window itself; the default stays neutral black. */
+    private static int windowTint(int rgb) {
+        return Theme.isMono() ? rgb : Theme.mix(0xFF000000 | rgb, Theme.accent(), 0.13f) & 0xFFFFFF;
+    }
+
+    private void drawWindow(GuiGraphicsExtractor ctx) {
+        float x = (WIN_W - shapeW) / 2f, y = (WIN_H - shapeH) / 2f;
+        boolean full = shapeW >= WIN_W - 0.5f && shapeH >= WIN_H - 0.5f;
+        float sheetH = shapeH;
+        RenderUtils.shadow(ctx, x, y, shapeW, sheetH, shapeR, 32, 0, al * 0.42f);
+        if (glassOn()) {
+            int tintA = Math.round(255f * glassTint);
+            Glass.sheet(ctx, x, y, shapeW, sheetH, shapeR, (tintA << 24) | windowTint(0x090909), al, glassBlur, glassThick,
+                    glassLens, pointerX.get(), pointerY.get());
+        } else {
+            float r = full ? WIN_R : Math.max(WIN_R, shapeR);
+            RenderUtils.rounded(ctx, x, y, shapeW, sheetH, r, m(Theme.isBlur() ? WINDOW_GLASS & 0xFF000000 | windowTint(0x0E0E10) : 0xFF000000 | windowTint(0x101010)));
+        }
+    }
+
+    private int navCount() { return 2 + Category.values().length; }
+    private int configsNav() { return navCount(); }
+
+    private static Category navCategory(int i) {
+        return i >= 2 && i < 2 + Category.values().length ? Category.values()[i - 2] : null;
+    }
+
+    private String navLabel(int i) {
+        if (i == configsNav()) return "Configs";
+        if (i == 0) return "Home";
+        if (i == 1) return "All";
+        return navCategory(i).getDisplayName();
+    }
+
+    private int navGlyph(int i) {
+        if (i == configsNav()) return Msdf.FOLDER;
+        if (i == 0) return Msdf.GAUGE;
+        if (i == 1) return Msdf.GLOBE;
+        return glyph(navCategory(i));
+    }
+
+    // A single geometry calculation is shared by the dock and pointer hit testing.
+    private float dockWidth() { return 22f + (navCount() + 1) * DOCK_STEP + 24f; }
+
+    private float dockCenter(int index) {
+        float groupGap = (index >= 2 ? 12f : 0f) + (index == configsNav() ? 12f : 0f);
+        return (WIN_W - dockWidth()) / 2f + 11f + (index + 0.5f) * DOCK_STEP + groupGap;
+    }
+
+    private int dockHit(float mx, float my) {
+        for (int i = 0; i <= configsNav(); i++) {
+            if (hit(mx, my, dockCenter(i) - 25f, DOCK_Y + 5f, 50f, DOCK_H - 10f)) return i;
+        }
+        return -1;
+    }
+
+    private Spring dockSelection;
+    private final Animation dockVisible = new Animation(1f);
+
+    private void drawDock(GuiGraphicsExtractor ctx, float mx, float my, float dt) {
+        float show = enter(0.18f, 0.32f);
+        if (show < 0.01f) return;
+        float before = al;
+        al *= show;
+        float w = dockWidth(), x = (WIN_W - w) / 2f, y = DOCK_Y + 14f * (1f - show);
+        float cy = y + DOCK_H / 2f;
+        RenderUtils.shadow(ctx, x, y, w, DOCK_H, 32f, 18, 0, al * 0.46f);
+        if (glassOn()) Glass.menu(ctx, x, y, w, DOCK_H, 32f, 0xAD101010, al, 19f, 9f, 0f);
+        else RenderUtils.rounded(ctx, x, y, w, DOCK_H, 32f, m(WINDOW));
+        int over = paletteOpen || popup.isOpen() || ctxOpen ? -1 : dockHit(mx, my);
+        float want = dockCenter(nav);
+        if (dockSelection == null) dockSelection = new Spring(want, 430f, 35f);
+        if (!Theme.guiAnimations()) dockSelection.set(want);
+        float pos = dockSelection.update(want, dt);
+        float active = dockVisible.update(searchQuery.isEmpty() ? 1f : 0f, dt, 20f);
+        float stretch = Math.min(5f, Math.abs(want - pos) * 0.05f);
+        RenderUtils.rounded(ctx, pos - 2f - stretch, cy + 17f, 4f + 2f * stretch, 4f, 2f, m(Theme.mulAlpha(Theme.highlight(), active)));
+        for (int i = 0; i <= configsNav(); i++) {
+            float cx = dockCenter(i);
+            if (i == 2 || i == configsNav()) RenderUtils.vLine(ctx, cx - 32f, cy - 10f, 20f, m(LINE_HI));
+            float hv = anim("dock" + i, over == i, dt);
+            float selected = active * (1f - smooth(8f, 22f, Math.abs(pos - cx)));
+            int color = Theme.mix(Theme.mix(0xFFA8A8A8, INK, hv), Theme.highlight(), selected);
+            RenderUtils.lucide(ctx, navGlyph(i), cx, cy - hv * 2f - selected * 2f, 19f + Math.max(hv, selected) * 3f, m(color));
+        }
+        if (over >= 0) {
+            String name = navLabel(over);
+            float tw = RenderUtils.stringWidth(Msdf.Face.MEDIUM, name) * s(12f) + 24f;
+            float cx = dockCenter(over);
+            RenderUtils.rounded(ctx, cx - tw / 2f, y - 37f, tw, 27f, 13.5f, m(0xF5121212));
+            RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, name, cx, y - 23.5f, m(INK), s(12f));
+        }
+        al = before;
+    }
+
+    private String currentTitle() {
+        return searchQuery.isEmpty() ? navLabel(nav) : "Search results";
+    }
+
+    private void drawTopBar(GuiGraphicsExtractor ctx, float mx, float my, float dt) {
+        float cy = 40f;
+        AstraMark.draw(ctx, 52f, cy, since(openStart) / 700f, m(Theme.highlight()), al, Theme.guiAnimations());
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, "Ghost", 75f, cy, m(INK), s(17f));
+        {
+            float cx = WIN_W - PAD - 18f;
+            float hover = anim("moreHover", hit(mx, my, cx - 18f, cy - 18f, 36f, 36f), dt);
+            float turn = anim("dots", ctxOpen || popup.isOpen(), dt);
+            Matrix3x2fStack pose = ctx.pose();
+            pose.pushMatrix();
+            pose.translate(cx, cy);
+            pose.rotate((float) (Math.PI / 2) * turn);
+            RenderUtils.lucide(ctx, Msdf.MORE, 0f, 0f, 18f + 2f * hover,
+                    m(Theme.mix(Theme.mix(TEXT_2, INK, hover), Theme.highlight(), turn)));
+            pose.popMatrix();
+        }
+        String title = isHomeView() ? java.time.LocalTime.now().format(CLOCK_FORMAT) : currentTitle();
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, title, PAD + 9f, 112f, m(INK), s(42f));
+        float after = PAD + 28f + RenderUtils.stringWidth(Msdf.Face.MEDIUM, title) * s(42f);
+        if (isHomeView()) {
+            Minecraft mc = Minecraft.getInstance();
+            String where = mc.getCurrentServer() != null ? mc.getCurrentServer().ip
+                    : (mc.level != null ? "Singleplayer" : "Not in a world");
+            String nick = mc.getUser() != null ? mc.getUser().getName() : "Player";
+            RenderUtils.textRight(ctx, Msdf.Face.MEDIUM, nick, WIN_W - PAD - 12f, 102f, m(INK), s(16f));
+            RenderUtils.textRight(ctx, Msdf.Face.REGULAR, RenderUtils.clip(font, where, 310f, s(12f)),
+                    WIN_W - PAD - 12f, 123f, m(TEXT_2), s(12f));
+            RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, java.time.LocalDate.now().format(DATE_FORMAT), after, 121f, m(TEXT_2), s(14f));
+        } else if (!isConfigsView()) {
+            int enabled = 0;
+            for (CardLayout card : cards) if (card.module.isEnabled()) enabled++;
+            RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, enabled + " active", after, 121f, m(TEXT_2), s(14f));
+            drawFilterChips(ctx, mx, my, dt);
+        }
+
+        // search
+        float sx = searchX(), sy = searchY();
+        boolean hovered = hit(mx, my, sx, sy, SEARCH_W, SEARCH_H);
+        float sv = searchAnim.update((hovered || searchFocused) ? 1f : 0f, dt, 22f);
+        RenderUtils.rounded(ctx, sx, sy, SEARCH_W, SEARCH_H, SEARCH_H / 2f, m(glassOn() ? 0x33000000 : FIELD));
+        float scy = sy + SEARCH_H / 2f;
+        searchGlyph(ctx, sx + 16f, scy, 1.05f, m(Theme.mix(MUTED, INK, sv)));
+        if (searchQuery.isEmpty()) {
+            RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, "Search modules", sx + 32f, scy, m(MUTED), s(12.5f));
+            RenderUtils.textRight(ctx, Msdf.Face.REGULAR, "Ctrl F", sx + SEARCH_W - 10f, scy, m(Theme.mulAlpha(MUTED, 0.8f)), s(10.5f));
+        } else {
+            String clipped = RenderUtils.clip(font, searchQuery, SEARCH_W - 64f, s(12.5f));
+            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, clipped, sx + 32f, scy, m(INK), s(12.5f));
+            clearGlyph(ctx, sx + SEARCH_W - 14f, scy, m(MUTED));
+        }
+        if (searchFocused && cursorBlink < 0.5f) {
+            float curX = sx + 32f + RenderUtils.stringWidth(Msdf.Face.MEDIUM, searchQuery) * s(12.5f) + 1f;
+            if (curX < sx + SEARCH_W - 30f) {
+                RenderUtils.vLine(ctx, curX, scy - 7f, 14f, m(INK));
+            }
+        }
+    }
+
+    // ── Content ───────────────────────────────────────────────────────
+
+    private static final String[] FILTERS = {"All", "Enabled", "Disabled"};
+    private static final float CHIPS_W = 218f;
+
+    private float chipsX() {
+        return WIN_W - PAD - CHIPS_W - 6f;
+    }
+
+    private void drawFilterChips(GuiGraphicsExtractor ctx, float mx, float my, float dt) {
+        float x = chipsX(), y = 97f, w = CHIPS_W, h = SEARCH_H;
+        float seg = (w - 4f) / FILTERS.length;
+        float pos = filterAnim.update(filter, dt, 20f);
+        RenderUtils.dot(ctx, x + 2f + (pos + 0.5f) * seg, y + h - 1f, 1.8f, m(Theme.highlight()));
+        for (int i = 0; i < FILTERS.length; i++) {
+            float close = clamp01(1f - Math.abs(pos - i));
+            boolean over = hit(mx, my, x + 2f + seg * i, y, seg, h);
+            int ink = Theme.mix(MUTED, INK, Math.max(close, over ? 0.6f : 0f));
+            RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, FILTERS[i], x + 2f + seg * (i + 0.5f), y + h / 2f, m(ink), s(13f));
+        }
+    }
+
+    private void drawContent(GuiGraphicsExtractor ctx, float mx, float my, float dt) {
+        ctx.enableScissor(Math.round(gridX - 4f), Math.round(LIST_TOP - 4f),
+                Math.round(gridX + gridW + 4f), Math.round(LIST_BOTTOM));
+
+        if (isHomeView()) {
+            drawHome(ctx, mx, my, dt);
+        } else if (isConfigsView()) {
+            drawConfigs(ctx, mx, my, dt);
+        } else if (cards.isEmpty()) {
+            RenderUtils.textCenteredX(ctx, Msdf.Face.REGULAR,
+                    filter != 0 ? "No matches. Set the filter to All to see more modules." : "No modules found",
+                    gridX + gridW / 2f, LIST_TOP + 60f, m(MUTED), s(12.5f));
+        } else {
+            int idx = 0;
+            float baseAl = al;
+            for (CardLayout card : cards) {
+                int order = idx++;
+                if (card.y + card.h < LIST_TOP - 8f || card.y > LIST_BOTTOM + 8f) continue;
+                float ce2 = !Theme.guiAnimations() ? 1f : easeOutN(clamp01((since(contentNanos) - Math.min(order / COLS, 8) * 23f) / 260f), 3f);
+                if (ce2 < 0.999f) {
+                    al = baseAl * ce2;
+                    ctx.pose().pushMatrix();
+                    ctx.pose().translate(0f, 10f * (1f - ce2));
+                    drawCard(ctx, card, mx, my, dt);
+                    ctx.pose().popMatrix();
+                    al = baseAl;
+                } else {
+                    drawCard(ctx, card, mx, my, dt);
+                }
+            }
+        }
+
+        if (openColumn >= 0 && columnLimit > 0f) {
+            float h = LIST_BOTTOM - LIST_TOP;
+            float thumb = h * h / (h + columnLimit);
+            float progress = clamp01(columnScroll[openColumn].get() / columnLimit);
+            float x = gridX + openColumn * (cardW + GAP) + cardW - 2f;
+            RenderUtils.rounded(ctx, x, LIST_TOP + (h - thumb) * progress, 2f, thumb, 1f, m(0x35FFFFFF));
+        }
+        if (maxScroll > 0.5f && !glassOn()) {
+            int solid = Theme.isBlur() ? 0xFF0E0E10 : WINDOW;
+            if (scrollAnim.get() > 2f) {
+                RenderUtils.roundedGradient(ctx, gridX - 4f, LIST_TOP - 4f, gridW + 8f, 26f, 0f,
+                        m(Theme.withAlpha(solid, 0.96f)), m(Theme.withAlpha(solid, 0f)));
+            }
+            if (scrollAnim.get() < maxScroll - 2f) {
+                RenderUtils.roundedGradient(ctx, gridX - 4f, LIST_BOTTOM - 26f, gridW + 8f, 26f, 0f,
+                        m(Theme.withAlpha(solid, 0f)), m(Theme.withAlpha(solid, 0.96f)));
+            }
+        }
+
+        ctx.disableScissor();
+
+        float listH = LIST_BOTTOM - LIST_TOP;
+        if (maxScroll > 0.5f) {
+            float frac = listH / (listH + maxScroll);
+            float barH = Math.max(32f, listH * frac);
+            float barY = LIST_TOP + (listH - barH) * clamp01(scrollAnim.get() / maxScroll);
+            RenderUtils.rounded(ctx, WIN_W - 8f, barY, 3f, barH, 1.5f, m(Theme.withAlpha(0xFFFFFFFF, 0.14f)));
+        }
+    }
+
+    private void moduleShadow(GuiGraphicsExtractor ctx, float x, float y, float w, float h) {
+        // Feathered recess: no perimeter stroke or hover-dependent fill.
+        float feather = Math.min(12f, h * 0.24f);
+        int top = m(glassOn() ? 0x28000000 : 0x0BFFFFFF);
+        int bottom = m(glassOn() ? 0x15000000 : 0x05FFFFFF);
+        Sdf.draw(ctx, x + 3f, y + 3f, w - 6f, h - 6f, h * 0.30f, 0f, feather, top, bottom);
+    }
+
+    private final Map<Module, String> labels = new IdentityHashMap<>();
+
+    private String displayName(Module module) {
+        return labels.computeIfAbsent(module, mod -> mod.getName().replaceAll("(?<=[a-z])(?=[A-Z])", " "));
+    }
+
+    private static String shortDescription(Module module) {
+        return switch (module.getName()) {
+            case "HUD" -> "Arrange overlays and the island";
+            default -> module.getDescription();
+        };
+    }
+
+    private void drawCard(GuiGraphicsExtractor ctx, CardLayout card, float mx, float my, float dt) {
+        Module module = card.module;
+        boolean hovered = card.contains(mx, my) && my <= card.y + CARD_H;
+        float hv = hoverAnims.computeIfAbsent(module, k -> new Animation(0f)).update(hovered ? 1f : 0f, dt, 22f);
+        float tg = toggleAnims.computeIfAbsent(module, k -> new Animation(module.isEnabled() ? 1f : 0f))
+                .update(module.isEnabled() ? 1f : 0f, dt, 20f);
+
+        float x = card.x, y = card.y, w = card.w, h = card.h;
+        moduleShadow(ctx, x, y, w, CARD_H);
+        boolean blocked = module.isRisky() && com.astravisuals.client.module.SafeMode.isOn();
+        if (blocked) {
+            RenderUtils.rounded(ctx, x, y, w, CARD_H, 14f, m(0xB93C2B10));
+            RenderUtils.rounded(ctx, x + 7f, y + 15f, 2f, CARD_H - 30f, 1f, m(0xFFFFCF51));
+        }
+        float midY = y + CARD_H / 2f;
+        float toggleX = x + w - 14f - TOGGLE_W;
+        float textX = x + 18f, textW = toggleX - 16f - textX;
+        String name = RenderUtils.clip(font, displayName(module), textW, s(16f));
+        String q = searchQuery.trim().toLowerCase(Locale.ROOT);
+        String match = q.isEmpty() || module.getName().toLowerCase(Locale.ROOT).contains(q) ? null : matchingSetting(module, q);
+        String desc = RenderUtils.clip(font, blocked ? "Blocked by Safe Mode" : match == null ? shortDescription(module) : "Option: " + match, w - 36f, s(12f));
+        float nameY = desc.isEmpty() ? midY : midY - 11f;
+        drawName(ctx, name, textX, nameY, m(INK));
+        RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, desc, textX, midY + 12f, m(blocked ? 0xFFFFD65A : match == null ? MUTED : INK), s(12f));
+        if (module.getKey() != GLFW.GLFW_KEY_UNKNOWN && module.getKey() != 0) {
+            String key = module.getKeyName();
+            float kx = textX + RenderUtils.stringWidth(Msdf.Face.MEDIUM, name) * s(16f) + 10f;
+            float kw = RenderUtils.stringWidth(Msdf.Face.MEDIUM, key) * s(10f) + 12f;
+            if (kx + kw <= textX + textW) {
+                RenderUtils.rounded(ctx, kx, nameY - 8f, kw, 16f, 5f, m(0x33000000));
+                RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, key, kx + kw / 2f, nameY, m(TEXT_2), s(10f));
+            }
+        }
+
+        switchControl(ctx, toggleX, midY - 10f - TOGGLE_H / 2f, tg);
+        if (h <= CARD_H + 0.1f) return;
+        float top = y + CARD_H;
+        float clipTop = Math.max(LIST_TOP, top), clipBottom = Math.min(LIST_BOTTOM, y + h);
+        if (clipBottom <= clipTop) return;
+        ctx.enableScissor(Math.round(x), Math.round(clipTop), Math.round(x + w), Math.round(clipBottom));
+        for (RowHit row : buildRows(module)) {
+            float ry = top + row.dy;
+            if (ry + row.h <= clipTop || ry >= clipBottom) continue;
+            drawRow(ctx, module, row, x + 18f, ry, w - 36f, mx, my, 1f);
+        }
+        ctx.disableScissor();
+    }
+
+    private void inspect(Module module) {
+        expandedModule = module;
+        bindingModule = null;
+        dropdown = null;
+        draggedSlider = null;
+        if (module != null) searchFocused = false;
+        revealSelection = module != null;
+        openColumn = -1;
+    }
+
+    /** Highlight search matches without introducing another colour. */
+    private void drawName(GuiGraphicsExtractor ctx, String name, float x, float cy, int color) {
+        String q = searchQuery.trim().toLowerCase(Locale.ROOT);
+        int at = q.isEmpty() ? -1 : name.toLowerCase(Locale.ROOT).indexOf(q);
+        if (at < 0) {
+            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, name, x, cy, color, s(16f));
+            return;
+        }
+        String a = name.substring(0, at), b = name.substring(at, at + q.length()), c = name.substring(at + q.length());
+        float wa = RenderUtils.stringWidth(Msdf.Face.MEDIUM, a) * s(16f);
+        float wb = RenderUtils.stringWidth(Msdf.Face.MEDIUM, b) * s(16f);
+        RenderUtils.hLine(ctx, x + wa, cy + 10f, wb, m(TEXT_2));
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, a, x, cy, color, s(16f));
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, b, x + wa, cy, m(INK), s(16f));
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, c, x + wa + wb, cy, color, s(16f));
+    }
+
+    private void drawRow(GuiGraphicsExtractor ctx, Module module, RowHit row, float x, float y, float w,
+                         float mx, float my, float expand) {
+        float a = clamp01(expand * 1.5f - 0.3f);
+        float lab = s(12.5f);
+
+        if (row.setting instanceof BooleanSetting bool) {
+            float cy = y + row.h / 2f;
+            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, bool.getName(), x, cy, m(Theme.mulAlpha(TEXT_2, a)), lab);
+            switchControl(ctx, x + w - TOGGLE_W, cy - TOGGLE_H / 2f, bool.get() ? 1f : 0f);
+            return;
+        }
+
+        if (row.setting instanceof NumberSetting number) {
+            float top = y + 10f;
+            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, number.getName(), x, top, m(Theme.mulAlpha(TEXT_2, a)), lab);
+            RenderUtils.textRight(ctx, Msdf.Face.MEDIUM, number.display(), x + w, top, m(Theme.mulAlpha(INK, a)), lab);
+            float ty = y + 25f;
+            float p = clamp01(number.percent());
+            RenderUtils.rounded(ctx, x, ty + 1f, w, 2f, 1f, m(TRACK_OFF));
+            RenderUtils.rounded(ctx, x, ty + 1f, Math.max(2f, w * p), 2f, 1f, m(Theme.highlight()));
+            RenderUtils.dot(ctx, x + w * p, ty + 2f, 5f, m(INK));
+            return;
+        }
+
+        if (row.setting instanceof BindSetting) {
+            float cy = y + row.h / 2f;
+            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, "Keybind", x, cy, m(Theme.mulAlpha(TEXT_2, a)), lab);
+
+            float segW = 100f, keyW = 60f;
+            float segX = x + w - segW;
+            float keyX = segX - 8f - keyW;
+            boolean listening = bindingModule == module;
+
+            boolean keyOver = hit(mx, my, keyX, cy - 11f, keyW, 22f);
+            RenderUtils.hLine(ctx, keyX + 8f, cy + 10f, keyW - 16f, m(keyOver || listening ? INK : LINE_HI));
+            String keyName = listening ? "..." : (module.getKey() == GLFW.GLFW_KEY_UNKNOWN || module.getKey() == 0
+                    ? "None" : module.getKeyName());
+            RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, RenderUtils.clip(font, keyName, keyW - 10f, s(11f)),
+                    keyX + keyW / 2f, cy, m(listening ? INK : Theme.mulAlpha(INK, a)), s(11f));
+
+            // Hold | Toggle, the active half is highlighted
+            boolean toggle = module.getBindMode() == Module.BindMode.TOGGLE;
+            float sel = anims.computeIfAbsent("bind" + module.getName(), k -> new Animation(toggle ? 1f : 0f))
+                    .update(toggle ? 1f : 0f, frameDt, 22f);
+            float half = (segW - 4f) / 2f;
+            RenderUtils.rounded(ctx, segX + 2f + half * (sel + 0.5f) - 6f, cy + 8f, 12f, 1f, 0.5f, m(INK));
+            RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, "Hold", segX + 2f + half / 2f, cy,
+                    m(Theme.mix(INK, MUTED, sel)), s(11f));
+            RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, "Toggle", segX + 2f + half * 1.5f, cy,
+                    m(Theme.mix(MUTED, INK, sel)), s(11f));
+            return;
+        }
+
+        if (row.setting instanceof ActionSetting action) {
+            float cy = y + row.h / 2f;
+            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, action.getName(), x, cy, m(Theme.mulAlpha(TEXT_2, a)), lab);
+            float bw = 92f;
+            float bx = x + w - bw;
+            boolean over = hit(mx, my, bx, cy - 11f, bw, 22f);
+            RenderUtils.hLine(ctx, bx + 8f, cy + 12f, bw - 16f, m(over ? INK : LINE_HI));
+            RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, action.label(), bx + bw / 2f, cy,
+                    m(Theme.mulAlpha(INK, a)), lab);
+            return;
+        }
+
+        if (row.setting instanceof ModeSetting mode) {
+            float cy = y + row.h / 2f;
+            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, mode.getName(), x, cy, m(Theme.mulAlpha(TEXT_2, a)), lab);
+            float boxW = Math.min(116f, w * 0.50f);
+            float boxX = x + w - boxW;
+            boolean openNow = mode == dropdown;
+            boolean over = hit(mx, my, boxX, cy - 11f, boxW, 22f);
+            String value = RenderUtils.clip(font, mode.get(), boxW - 24f, lab);
+            RenderUtils.textRight(ctx, Msdf.Face.MEDIUM, value, x + w - 22f, cy, m(Theme.mulAlpha(INK, a)), lab);
+            // caret (points up while the list is open)
+            float cxr = boxX + boxW - 6f;
+            float dir = openNow ? -1f : 1f;
+            RenderUtils.line(ctx, cxr - 3.5f, cy - 1.5f * dir, cxr, cy + 1.8f * dir, m(over ? INK : TEXT_2));
+            RenderUtils.line(ctx, cxr, cy + 1.8f * dir, cxr + 3.5f, cy - 1.5f * dir, m(over ? INK : TEXT_2));
+        }
+    }
+
+    private void switchControl(GuiGraphicsExtractor ctx, float x, float y, float p) {
+        p = clamp01(p);
+        float r = TOGGLE_H / 2f;
+        RenderUtils.roundedGradient(ctx, x, y, TOGGLE_W, TOGGLE_H, r,
+                m(Theme.mix(TRACK_OFF, Theme.highlight(), p)),
+                m(Theme.mix(0x21FFFFFF, Theme.isMono() ? 0xFFDCDCDC : Theme.accent(), p)));
+        RenderUtils.dot(ctx, x + r + (TOGGLE_W - TOGGLE_H) * p, y + r, r - 2.5f,
+                m(Theme.mix(INK, Theme.isMono() ? 0xFF171717 : Theme.onAccent(), p)));
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // Configs view
+    // ═════════════════════════════════════════════════════════════════
+
+    private static final float CFG_ROW = 52f;
+    private static final float CFG_GAP = 8f;
+
+    private boolean isConfigsView() {
+        return nav == configsNav() && searchQuery.isEmpty();
+    }
+
+    private void refreshConfigs() {
+        List<ConfigInfo> list = new ArrayList<>();
+        for (String name : ConfigManager.list()) list.add(new ConfigInfo(name, ConfigManager.modified(name)));
+        configInfos = list;
+        configsRefreshed = System.currentTimeMillis();
+        configDirty = ConfigManager.isDirty();
+        dirtyChecked = configsRefreshed;
+    }
+
+    private void toast(String message, boolean error) {
+        configMsg = message;
+        configMsgError = error;
+        configMsgNanos = System.nanoTime();
+    }
+
+    private float cfgY0() {
+        return LIST_TOP - scrollAnim.get();
+    }
+
+    private float cfgRowY(int i) {
+        return cfgY0() + 2f * (CFG_ROW + CFG_GAP) + 28f + i * (CFG_ROW + CFG_GAP);
+    }
+
+    private float cfgContentHeight() {
+        return 2f * (CFG_ROW + CFG_GAP) + 28f + configInfos.size() * (CFG_ROW + CFG_GAP) - CFG_GAP;
+    }
+
+    private float[] cfgInputRect() {
+        return new float[]{gridX + 14f, cfgY0() + CFG_ROW + CFG_GAP + 11f, gridW - 28f - 92f - 76f, 30f};
+    }
+
+    private float[] cfgImportRect() {
+        return new float[]{gridX + gridW - 14f - 80f - 76f, cfgY0() + CFG_ROW + CFG_GAP + 11f, 72f, 30f};
+    }
+
+    private float[] cfgShareRect(int i, boolean hasDelete) {
+        float[] m = cfgMainRect(i, hasDelete);
+        return new float[]{m[0] - 8f - 56f, m[1], 56f, 28f};
+    }
+
+    /** Runs a cloud result on the game thread. */
+    private void cloudDone(com.astravisuals.client.config.CloudConfigs.Result r, boolean isLoad, String nameBase) {
+        Minecraft.getInstance().execute(() -> {
+            if (!isLoad) {
+                if (!r.error() && r.code() != null) Minecraft.getInstance().keyboardHandler.setClipboard(r.code());
+                toast(r.message(), r.error());
+                return;
+            }
+            if (r.error()) {
+                toast(r.message(), true);
+                return;
+            }
+            String name = ConfigManager.importText("Cloud " + r.code(), r.message());
+            toast(name == null ? "That code is not a GhostVisuals config" : "Imported " + name, name == null);
+            configInput = "";
+            refreshConfigs();
+        });
+    }
+
+    private float[] cfgCreateRect() {
+        return new float[]{gridX + gridW - 14f - 80f, cfgY0() + CFG_ROW + CFG_GAP + 11f, 80f, 30f};
+    }
+
+    private float[] cfgDeleteRect(int i) {
+        return new float[]{gridX + gridW - 14f - 28f, cfgRowY(i) + 12f, 28f, 28f};
+    }
+
+    private float[] cfgMainRect(int i, boolean hasDelete) {
+        float right = hasDelete ? gridX + gridW - 14f - 28f - 8f : gridX + gridW - 14f;
+        return new float[]{right - 64f, cfgRowY(i) + 12f, 64f, 28f};
+    }
+
+    private void button(GuiGraphicsExtractor ctx, float[] r, String label, boolean primary, float hv) {
+        float cx = r[0] + r[2] / 2f, cy = r[1] + r[3] / 2f;
+        RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, label, cx, cy, m(primary ? INK : TEXT_2), s(13f));
+        if (hv > 0.01f) RenderUtils.hLine(ctx, cx - 14f, cy + 10f, 28f, m(Theme.mulAlpha(INK, hv)));
+    }
+
+    private void drawConfigs(GuiGraphicsExtractor ctx, float mx, float my, float dt) {
+        long nowMs = System.currentTimeMillis();
+        if (nowMs - configsRefreshed > 2000L) refreshConfigs();
+        else if (nowMs - dirtyChecked > 1000L) {
+            configDirty = ConfigManager.isDirty();
+            dirtyChecked = nowMs;
+        }
+
+        float x = gridX, w = gridW, y0 = cfgY0();
+
+        // Auto save
+        {
+            boolean on = ConfigManager.isAutoSave();
+            float tg = autoAnim.update(on ? 1f : 0f, dt, 20f);
+            moduleShadow(ctx, x, y0, w, CFG_ROW);
+            float midY = y0 + CFG_ROW / 2f;
+            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, "Auto save", x + 14f, midY - 8f, m(INK), s(13f));
+            RenderUtils.textCentered(ctx, Msdf.Face.REGULAR,
+                    "Saves the loaded config when you close menus and every 5 minutes",
+                    x + 14f, midY + 9f, m(MUTED), s(11f));
+            float tx = x + w - 14f - TOGGLE_W;
+            if (on) {
+                long left = ConfigManager.millisToAutoSave() / 1000L;
+                RenderUtils.textRight(ctx, Msdf.Face.REGULAR,
+                        "Next check in " + (left / 60) + ":" + String.format("%02d", left % 60),
+                        tx - 12f, midY, m(MUTED), s(11f));
+            }
+            switchControl(ctx, tx, midY - TOGGLE_H / 2f, tg);
+        }
+
+        // New config
+        {
+            float ry = y0 + CFG_ROW + CFG_GAP;
+            moduleShadow(ctx, x, ry, w, CFG_ROW);
+            float[] inp = cfgInputRect();
+            if (configInputFocused) RenderUtils.hLine(ctx, inp[0], inp[1] + inp[3], inp[2], m(LINE_HI));
+            float cy = inp[1] + inp[3] / 2f;
+            if (configInput.isEmpty()) {
+                RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, "Config name or share code", inp[0] + 12f, cy, m(MUTED), s(12.5f));
+            } else {
+                RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, configInput, inp[0] + 12f, cy, m(INK), s(12.5f));
+            }
+            if (configInputFocused && cursorBlink < 0.5f) {
+                float cx = inp[0] + 12f + RenderUtils.stringWidth(Msdf.Face.MEDIUM, configInput) * s(12.5f) + 1f;
+                RenderUtils.vLine(ctx, cx, cy - 7f, 14f, m(INK));
+            }
+            float[] cr = cfgCreateRect();
+            button(ctx, cr, "Create", true, anim("create", in(mx, my, cr), dt));
+            float[] ir = cfgImportRect();
+            button(ctx, ir, "Import", false, anim("cimport", in(mx, my, ir), dt));
+        }
+
+        // Label
+        float labelY = y0 + 2f * (CFG_ROW + CFG_GAP) + 8f;
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, "SAVED CONFIGS", x + 2f, labelY, m(Theme.mulAlpha(MUTED, 0.85f)), s(9.5f));
+
+        // Rows
+        String cur = ConfigManager.current();
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MMM d, HH:mm");
+        for (int i = 0; i < configInfos.size(); i++) {
+            ConfigInfo info = configInfos.get(i);
+            float ry = cfgRowY(i);
+            if (ry + CFG_ROW < LIST_TOP - 8f || ry > LIST_BOTTOM + 8f) continue;
+
+            boolean isCur = info.name().equals(cur);
+            boolean hasDelete = !ConfigManager.DEFAULT.equals(info.name());
+            moduleShadow(ctx, x, ry, w, CFG_ROW);
+            float midY = ry + CFG_ROW / 2f;
+
+            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, info.name(), x + 14f, midY - 8f, m(INK), s(13f));
+            float nameW = RenderUtils.stringWidth(Msdf.Face.MEDIUM, info.name()) * s(13f);
+            if (isCur) {
+                RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, "ACTIVE", x + 14f + nameW + 10f, midY - 8f,
+                        m(INK), s(9.5f));
+            }
+            String desc;
+            if (isCur) desc = configDirty ? "Unsaved changes" : "Up to date";
+            else desc = "Modified " + Instant.ofEpochMilli(info.modified()).atZone(ZoneId.systemDefault()).format(fmt);
+            if (!hasDelete) desc += " - default";
+            RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, desc, x + 14f, midY + 9f,
+                    m(isCur && configDirty ? INK : MUTED), s(11f));
+
+            float[] shr = cfgShareRect(i, hasDelete);
+            button(ctx, shr, "Share", false, anim("share" + info.name(), in(mx, my, shr), dt));
+            float[] mr = cfgMainRect(i, hasDelete);
+            boolean mh = in(mx, my, mr);
+            if (isCur) button(ctx, mr, "Save", configDirty, anim("main" + info.name(), mh, dt));
+            else button(ctx, mr, "Load", false, anim("main" + info.name(), mh, dt));
+
+            if (hasDelete) {
+                float[] dr = cfgDeleteRect(i);
+                float dv = anim("del" + info.name(), in(mx, my, dr), dt);
+                RenderUtils.lucide(ctx, Msdf.TRASH, dr[0] + dr[2] / 2f, dr[1] + dr[3] / 2f, 13f,
+                        m(Theme.mix(MUTED, Theme.DANGER, dv)));
+            }
+        }
+    }
+
+    private void drawToast(GuiGraphicsExtractor ctx) {
+        float age = since(configMsgNanos);
+        if (configMsg.isEmpty() || age > 3000f) return;
+        float a = clamp01(Math.min(age / 120f, (3000f - age) / 300f));
+        float tw = RenderUtils.stringWidth(Msdf.Face.MEDIUM, configMsg) * s(12f) + 32f;
+        float tx = gridX + gridW / 2f - tw / 2f;
+        float ty = LIST_BOTTOM - 36f;
+        float saved = al;
+        al = a;
+        RenderUtils.rounded(ctx, tx, ty, tw, 28f, CTRL_R + 2f, m(0xFF242424));
+        RenderUtils.dot(ctx, tx + 13f, ty + 14f, 2.5f, m(configMsgError ? Theme.DANGER : INK));
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, configMsg, tx + 22f, ty + 14f, m(INK), s(12f));
+        al = saved;
+    }
+
+    private boolean configClick(float mx, float my, int button) {
+        if (button != 0) return true;
+        configInputFocused = in(mx, my, cfgInputRect());
+        if (configInputFocused) {
+            searchFocused = false;
+            return true;
+        }
+
+        if (in(mx, my, cfgCreateRect())) {
+            createConfig();
+            return true;
+        }
+        if (in(mx, my, cfgImportRect())) {
+            toast("Importing...", false);
+            com.astravisuals.client.config.CloudConfigs.load(configInput, "Cloud",
+                    r -> cloudDone(r, true, "Cloud"));
+            return true;
+        }
+
+        if (hit(mx, my, gridX, cfgY0(), gridW, CFG_ROW)) {
+            ConfigManager.setAutoSave(!ConfigManager.isAutoSave());
+            toast(ConfigManager.isAutoSave() ? "Auto save on" : "Auto save off", false);
+            return true;
+        }
+
+        String cur = ConfigManager.current();
+        for (int i = 0; i < configInfos.size(); i++) {
+            ConfigInfo info = configInfos.get(i);
+            boolean isCur = info.name().equals(cur);
+            boolean hasDelete = !ConfigManager.DEFAULT.equals(info.name());
+            if (in(mx, my, cfgShareRect(i, hasDelete))) {
+                if (isCur && ConfigManager.isDirty()) ConfigManager.save();
+                toast("Sharing...", false);
+                com.astravisuals.client.config.CloudConfigs.share(info.name(), r -> cloudDone(r, false, null));
+                return true;
+            }
+            if (in(mx, my, cfgMainRect(i, hasDelete))) {
+                if (isCur) {
+                    boolean saved = ConfigManager.save();
+                    toast(saved ? "Saved " + info.name() : "Could not save", !saved);
+                } else {
+                    boolean ok = ConfigManager.load(info.name());
+                    toast(ok ? "Loaded " + info.name() : "Could not load " + info.name(), !ok);
+                }
+                refreshConfigs();
+                return true;
+            }
+            if (hasDelete && in(mx, my, cfgDeleteRect(i))) {
+                boolean ok = ConfigManager.delete(info.name());
+                toast(ok ? "Deleted " + info.name() : "Could not delete", !ok);
+                refreshConfigs();
+                return true;
+            }
+        }
+        return true;
+    }
+
+    private void createConfig() {
+        String name = ConfigManager.create(configInput);
+        if (name == null) {
+            toast("Use a unique name (letters, numbers, - _)", true);
+        } else {
+            toast("Created " + name, false);
+            configInput = "";
+            refreshConfigs();
+        }
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // Three-dots menu
+    // ═════════════════════════════════════════════════════════════════
+
+    private static final String[] MENU_ITEMS = {"Appearance", "HUD layout", "Safe mode", "GUI key"};
+    private static final String[] MENU_HINTS = {"Colors, glass and size", "Move and resize widgets", "", "Click to change"};
+    private static final int[] MENU_GLYPHS = {Msdf.PALETTE, Msdf.PANEL, Msdf.CHECK, Msdf.KEYBOARD};
+    private static final float MENU_W = 238f;
+    private static final float MENU_ITEM_H = 48f;
+    private static final float MENU_PAD = 6f;
+
+    private long ctxNanos;
+    private long safeWarnNanos;
+
+    private String menuItem(int i) {
+        if (i == 3) return bindingGui ? "Press a key..." : "GUI key: " + com.astravisuals.client.AstraClient.guiKeyLabel();
+        if (i == 2) return com.astravisuals.client.module.SafeMode.isOn() ? "Safe mode: ON" : "Safe mode: OFF";
+        return MENU_ITEMS[i];
+    }
+
+    private String menuHint(int i) {
+        if (i == 3 && bindingGui) return "Esc to cancel";
+        if (i != 2) return MENU_HINTS[i];
+        if (safeConfirm()) return "Warning! Click again to turn OFF";
+        return com.astravisuals.client.module.SafeMode.hint();
+    }
+
+    private boolean safeConfirm() {
+        return safeWarnNanos != 0L && since(safeWarnNanos) < 6000f;
+    }
+
+    private float menuH() {
+        return MENU_PAD * 2f + MENU_ITEMS.length * MENU_ITEM_H;
+    }
+
+    private float menuX() {
+        return WIN_W - MENU_W - 18f;
+    }
+
+    private float menuY() {
+        return 64f;
+    }
+
+    private void drawContextMenu(GuiGraphicsExtractor ctx, float mx, float my, float dt) {
+        float fade = ctxA.update(ctxOpen ? 1f : 0f, dt, 22f);
+        if (fade < 0.03f) return;
+
+        boolean motion = Theme.guiAnimations();
+        float t = motion ? since(ctxNanos) / 1000f : 10f;
+        // grows out of the three dots with a small overshoot, shrinks back into them
+        float grow = ctxOpen ? (motion ? springF(t, 2.8f, 0.62f) : 1f) : fade;
+        float scale = 0.35f + 0.65f * grow;
+        float x = menuX(), y = menuY(), w = MENU_W, h = menuH();
+        Matrix3x2fStack pose = ctx.pose();
+        pose.pushMatrix();
+        pose.translate(x + w - 12f, y);
+        pose.scale(scale, scale);
+        pose.translate(-(x + w - 12f), -y);
+
+        al = Math.min(1f, fade);
+        RenderUtils.shadow(ctx, x, y, w, h, 18f, 28, 0, al * 0.55f);
+        RenderUtils.rounded(ctx, x, y, w, h, 18f, m(0xF5151518));
+
+        float base = al;
+        for (int i = 0; i < MENU_ITEMS.length; i++) {
+            float in = motion ? easeOutN(clamp01((t - 0.05f - i * 0.06f) / 0.26f), 3f) : 1f;
+            al = base * in;
+            float iy = y + MENU_PAD + i * MENU_ITEM_H;
+            float ix = x + 18f * (1f - in);
+            float hv = anim("menu" + i, hit(mx, my, x + MENU_PAD, iy, w - MENU_PAD * 2f, MENU_ITEM_H), dt);
+            if (hv > 0.02f) {
+                RenderUtils.rounded(ctx, x + MENU_PAD, iy + 1f, w - MENU_PAD * 2f, MENU_ITEM_H - 2f, 13f,
+                        m(Theme.mulAlpha(0x17FFFFFF, hv)));
+            }
+            float gx = ix + MENU_PAD + 22f, gy = iy + MENU_ITEM_H / 2f;
+            RenderUtils.dot(ctx, gx, gy, 15f, m(Theme.mix(0x14FFFFFF, Theme.highlight(), hv)));
+            RenderUtils.lucide(ctx, MENU_GLYPHS[i], gx, gy, 14f + hv,
+                    m(Theme.mix(INK, Theme.isMono() ? 0xFF101012 : Theme.onAccent(), hv)));
+            float tx = ix + MENU_PAD + 46f + 2f * hv;
+            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, menuItem(i), tx, gy - 7f, m(INK), s(12.5f));
+            RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, menuHint(i), tx, gy + 9f, m(MUTED), s(10f));
+        }
+        pose.popMatrix();
+        al = 1f;
+    }
+
+    private boolean contextClick(float mx, float my, int button) {
+        bindingGui = false;
+        float x = menuX(), y = menuY();
+        for (int i = 0; i < MENU_ITEMS.length; i++) {
+            float iy = y + MENU_PAD + i * MENU_ITEM_H;
+            if (button == 0 && hit(mx, my, x + MENU_PAD, iy, MENU_W - MENU_PAD * 2f, MENU_ITEM_H)) {
+                if (i == 3) {
+                    bindingGui = true;
+                    searchFocused = configInputFocused = false;
+                    bindingModule = null;
+                    return true;
+                }
+                if (i == 2) {
+                    if (!com.astravisuals.client.module.SafeMode.isOn()) {
+                        com.astravisuals.client.module.SafeMode.turnOn();
+                        safeWarnNanos = 0L;
+                    } else if (!com.astravisuals.client.module.SafeMode.wasEverOff() && !safeConfirm()) {
+                        safeWarnNanos = System.nanoTime(); // first time: show a warning, keep the menu open
+                        return true;
+                    } else {
+                        com.astravisuals.client.module.SafeMode.turnOff();
+                        safeWarnNanos = 0L;
+                    }
+                    return true;
+                }
+                ctxOpen = false;
+                if (i == 0) popup.toggle();
+                else if (i == 1 && com.astravisuals.client.hud.HudManager.get() != null) {
+                    Minecraft.getInstance().setScreenAndShow(new HudEditorScreen(this));
+                }
+                return true;
+            }
+        }
+        ctxOpen = false;
+        return true;
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // Glyphs
+    // ═════════════════════════════════════════════════════════════════
+
+    private static int glyph(Category cat) {
+        if (cat == null) return Msdf.GLOBE;
+        return switch (cat) {
+            case VISUALS -> Msdf.EYE;
+            case MOVEMENT -> Msdf.MOVE;
+
+
+            default -> Msdf.MORE;
+        };
+    }
+
+    private void searchGlyph(GuiGraphicsExtractor ctx, float cx, float cy, float k, int color) {
+        Matrix3x2fStack pose = ctx.pose();
+        pose.pushMatrix();
+        pose.translate(cx, cy);
+        pose.scale(k, k);
+        RenderUtils.drawSearchIcon(ctx, 0f, 0f, color);
+        pose.popMatrix();
+    }
+
+    private void clearGlyph(GuiGraphicsExtractor ctx, float cx, float cy, int color) {
+        Matrix3x2fStack pose = ctx.pose();
+        pose.pushMatrix();
+        pose.translate(cx, cy);
+        pose.scale(1.1f, 1.1f);
+        RenderUtils.drawClearIcon(ctx, 0f, 0f, color);
+        pose.popMatrix();
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // Layout
+    // ═════════════════════════════════════════════════════════════════
+
+    private void layout(float scroll, float dt) {
+        cards.clear();
+
+        if (isHomeView()) {
+            maxScroll = 0f;
+            return;
+        }
+
+        if (isConfigsView()) {
+            maxScroll = Math.max(0f, cfgContentHeight() - (LIST_BOTTOM - LIST_TOP) + 2f);
+            return;
+        }
+
+        List<Module> modules = getFilteredModules();
+        int rows = (modules.size() + COLS - 1) / COLS;
+        float viewport = LIST_BOTTOM - LIST_TOP;
+        maxScroll = Math.max(0f, rows * ROW_STEP - viewport);
+        scroll = clamp(scroll, 0f, maxScroll);
+        int selected = modules.indexOf(expandedModule);
+        if (selected < 0 && expandedModule != null) inspect(null);
+        openColumn = selected < 0 ? -1 : selected % COLS;
+        if (selected >= 0) {
+            float body = settingsHeight(expandedModule);
+            int count = 1 + (modules.size() - 1 - openColumn) / COLS;
+            columnLimit = Math.max(0f, count * ROW_STEP + body - viewport);
+            if (revealSelection) {
+                // Move only the selected column, and only far enough to reveal its controls.
+                float start = selected / COLS * ROW_STEP;
+                float needed = Math.min(start, start + CARD_H + body - viewport);
+                columnTarget = Math.min(start, Math.max(scroll, needed));
+                revealSelection = false;
+            }
+            columnTarget = clamp(columnTarget, 0f, columnLimit);
+        }
+        float[] next = new float[COLS];
+        for (int col = 0; col < COLS; col++) {
+            float target = col == openColumn ? columnTarget : scroll;
+            if (!Theme.guiAnimations() || Math.abs(target - columnScroll[col].get()) < 0.1f) columnScroll[col].set(target);
+            next[col] = LIST_TOP - columnScroll[col].update(target, dt, 24f);
+        }
+        for (int i = 0; i < modules.size(); i++) {
+            int col = i % COLS;
+            Module module = modules.get(i);
+            Animation expand = expansion.computeIfAbsent(module, k -> new Animation(0f));
+            float target = module == expandedModule ? 1f : 0f;
+            if (!Theme.guiAnimations()) expand.set(target);
+            float amount = expand.update(target, dt, 24f);
+            float extra = amount == 0f ? 0f : settingsHeight(module) * amount;
+            cards.add(new CardLayout(module, gridX + col * (cardW + GAP), next[col], cardW, CARD_H + extra));
+            next[col] += ROW_STEP + extra;
+        }
+    }
+
+    private List<Module> getFilteredModules() {
+        List<Module> result = new ArrayList<>();
+        String q = searchQuery.trim().toLowerCase(Locale.ROOT);
+
+        for (Module mod : ModuleManager.getInstance().getModules()) {
+            if (!q.isEmpty()) {
+                if (!mod.getName().toLowerCase(Locale.ROOT).contains(q)
+                        && !displayName(mod).toLowerCase(Locale.ROOT).contains(q)
+                        && !shortDescription(mod).toLowerCase(Locale.ROOT).contains(q)
+                        && !mod.getDescription().toLowerCase(Locale.ROOT).contains(q)
+                        && matchingSetting(mod, q) == null) {
+                    continue;
+                }
+            } else if (nav == configsNav()) {
+                continue;
+            } else if (nav == 0) {
+                continue;
+            } else if (nav >= 2 && mod.getCategory() != navCategory(nav)) {
+                continue;
+            }
+            if (filter == 1 && !mod.isEnabled()) continue;
+            if (filter == 2 && mod.isEnabled()) continue;
+            result.add(mod);
+        }
+        return result;
+    }
+
+    private static List<RowHit> buildRows(Module module) {
+        List<RowHit> rows = new ArrayList<>();
+        float y = rowHeight(BindSetting.INSTANCE);
+        rows.add(new RowHit(BindSetting.INSTANCE, 0f, y));
+        for (Setting setting : module.getSettings()) {
+            if (!setting.isShown()) continue;
+            float h = rowHeight(setting);
+            rows.add(new RowHit(setting, y, h));
+            y += h;
+        }
+        return rows;
+    }
+
+    private static float settingsHeight(Module module) {
+        float h = rowHeight(BindSetting.INSTANCE);
+        for (Setting setting : module.getSettings()) if (setting.isShown()) h += rowHeight(setting);
+        return h;
+    }
+
+    private static float rowHeight(Setting setting) {
+        return setting instanceof NumberSetting ? 38f : 29f;
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // Input
+    // ═════════════════════════════════════════════════════════════════
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean consumed) {
+        if (consumed) return false;
+        if (busy()) return true;
+
+        float scale = uiScale();
+        float mx = (float) ((event.x() - originX(scale)) / scale);
+        float my = (float) ((event.y() - originY(scale)) / scale);
+        int button = event.button();
+
+        if (paletteOpen) return paletteClick(mx, my);
+
+        if (dropdown != null) {
+            float[] r = dropdownRect();
+            if (hit(mx, my, r[0], r[1], r[2], r[3])) {
+                int i = (int) ((my - r[1] - 4f) / 24f);
+                if (i >= 0 && i < dropdown.count()) dropdown.setIndex(i);
+            }
+            dropdown = null;
+            return true;
+        }
+
+        if (ctxOpen) return contextClick(mx, my, button);
+
+        if (popup.isOpen() && popup.mouseClicked(mx, my)) return true;
+        if (popup.isOpen()) {
+            popup.close();
+            return true;
+        }
+
+        int dest = dockHit(mx, my);
+        if (dest >= 0) {
+            inspect(null);
+            searchFocused = configInputFocused = false;
+            goTo(dest);
+            return true;
+        }
+        if (hit(mx, my, WIN_W - PAD - 36f, 22f, 36f, 36f)) {
+            ctxOpen = true;
+            ctxNanos = System.nanoTime();
+            return true;
+        }
+
+
+        if (hit(mx, my, searchX(), searchY(), SEARCH_W, SEARCH_H)) {
+            if (!searchQuery.isEmpty() && mx >= searchX() + SEARCH_W - 28f) {
+                searchQuery = "";
+                scrollTarget = 0f;
+                resetContent();
+            } else {
+                searchFocused = true;
+                configInputFocused = false;
+            }
+            return true;
+        }
+        searchFocused = false;
+
+        if (button == 0 && !isConfigsView() && !isHomeView() && hit(mx, my, chipsX(), 97f, CHIPS_W, SEARCH_H)) {
+            int idx = (int) ((mx - chipsX() - 2f) / ((CHIPS_W - 4f) / FILTERS.length));
+            filter = Math.max(0, Math.min(FILTERS.length - 1, idx));
+            scrollTarget = 0f;
+            resetContent();
+            return true;
+        }
+
+        if (button == 0 && hit(mx, my, 0f, 0f, WIN_W, TOP_H)) {
+            draggingWindow = true;
+            grabX = event.x();
+            grabY = event.y();
+            return true;
+        }
+
+        if (isHomeView() && mx >= gridX - 4f && mx <= gridX + gridW + 4f && my >= LIST_TOP - 4f && my <= LIST_BOTTOM) {
+            return homeClick(mx, my, button);
+        }
+
+        if (isConfigsView() && mx >= gridX - 4f && mx <= gridX + gridW + 4f && my >= LIST_TOP - 4f && my <= LIST_BOTTOM) {
+            return configClick(mx, my, button);
+        }
+
+        if (mx >= gridX - 4f && mx <= gridX + gridW + 4f && my >= LIST_TOP - 4f && my <= LIST_BOTTOM) {
+            for (CardLayout card : cards) {
+                if (!card.contains(mx, my)) continue;
+                Module module = card.module;
+                if (my >= card.y + CARD_H) {
+                    if (module != expandedModule) return true;
+                    for (RowHit row : buildRows(module)) {
+                        float y = card.y + CARD_H + row.dy;
+                        if (hit(mx, my, card.x + 12f, y, card.w - 24f, row.h)) {
+                            applyRow(module, row.setting, card.x + 18f, card.w - 36f, y + row.h / 2f, mx, button);
+                            break;
+                        }
+                    }
+                    return true;
+                }
+
+                float toggleX = card.x + card.w - 14f - TOGGLE_W;
+                if (button == 0 && mx >= toggleX - 6f && Math.abs(my - card.y - CARD_H / 2f + 10f) <= 16f) {
+                    module.toggle();
+                    return true;
+                }
+
+                inspect(module == expandedModule ? null : module);
+                return true;
+            }
+            return true;
+        }
+
+        return mx >= 0f && mx <= WIN_W && my >= 0f && my <= WIN_H;
+    }
+
+    private void applyRow(Module module, Setting setting, float rowX, float rowW, float rowCenterY, float mx, int button) {
+        if (setting instanceof BindSetting) {
+            float segW = 100f, keyW = 60f;
+            float segX = rowX + rowW - segW;
+            float keyX = segX - 8f - keyW;
+            if (mx >= keyX && mx <= keyX + keyW) {
+                bindingModule = bindingModule == module ? null : module;
+            } else if (mx >= segX && mx <= segX + segW) {
+                module.setBindMode(mx < segX + segW / 2f ? Module.BindMode.HOLD : Module.BindMode.TOGGLE);
+            }
+            return;
+        }
+        if (setting instanceof BooleanSetting bool) {
+            bool.toggle();
+        } else if (setting instanceof NumberSetting number) {
+            draggedSlider = number;
+            sliderX = rowX;
+            sliderW = rowW;
+            number.setPercent((mx - rowX) / rowW);
+        } else if (setting instanceof ModeSetting mode) {
+            if (dropdown == mode) {
+                dropdown = null;
+            } else {
+                dropdown = mode;
+                lastDropdown = mode;
+                float boxW = Math.min(116f, rowW * 0.50f);
+                ddX = rowX + rowW - boxW;
+                ddW = boxW;
+                ddH = 22f;
+                ddY = rowCenterY - 11f;
+            }
+        } else if (setting instanceof ActionSetting action && button == 0) {
+            action.run();
+        }
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (draggingWindow) {
+            dragX += (float) (event.x() - grabX);
+            dragY += (float) (event.y() - grabY);
+            grabX = event.x();
+            grabY = event.y();
+            dragX = clamp(dragX, -width * 0.5f, width * 0.5f);
+            dragY = clamp(dragY, -height * 0.5f, height * 0.5f);
+            return true;
+        }
+
+        float scale = uiScale();
+        float mx = (float) ((event.x() - originX(scale)) / scale);
+        if (popup.mouseDragged(mx)) return true;
+
+        if (draggedSlider != null && sliderW > 0f) {
+            draggedSlider.setPercent((mx - sliderX) / sliderW);
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        popup.mouseReleased();
+        draggedSlider = null;
+        draggingWindow = false;
+        return super.mouseReleased(event);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double hAmount, double vAmount) {
+        if (paletteOpen) return true;
+        float scale = uiScale();
+        float mx = (float) ((mouseX - originX(scale)) / scale);
+        float my = (float) ((mouseY - originY(scale)) / scale);
+        if (popup.isOpen() || ctxOpen) return true;
+        if (openColumn >= 0 && hit(mx, my, gridX + openColumn * (cardW + GAP), LIST_TOP, cardW, LIST_BOTTOM - LIST_TOP)) {
+            dropdown = null;
+            columnTarget = clamp(columnTarget - (float) vAmount * 44f, 0f, columnLimit);
+            return true;
+        }
+        if (mx < gridX - 4f || mx > gridX + gridW + 4f || my < LIST_TOP - 4f || my > LIST_BOTTOM) return false;
+        dropdown = null;
+        scrollTarget = clamp(scrollTarget - (float) vAmount * 48f, 0f, maxScroll);
+        return true;
+    }
+
+    @Override
+    public boolean charTyped(CharacterEvent event) {
+        if (busy()) return true;
+        if (paletteOpen) {
+            if (event.isAllowedChatCharacter() && paletteQuery.length() < 40) {
+                paletteQuery += event.codepointAsString();
+                paletteSel = 0;
+                rebuildPalette();
+            }
+            return true;
+        }
+        if (configInputFocused && isConfigsView() && event.isAllowedChatCharacter()) {
+            if (configInput.length() < 24) configInput += event.codepointAsString();
+            return true;
+        }
+        if (searchFocused && event.isAllowedChatCharacter()) {
+            searchQuery += event.codepointAsString();
+            scrollTarget = 0f;
+            resetContent();
+            return true;
+        }
+        return super.charTyped(event);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        int key = event.key();
+        if (busy()) return true;
+
+        if (bindingGui) {
+            if (key == GLFW.GLFW_KEY_UNKNOWN) return true;
+            bindingGui = false;
+            if (key != GLFW.GLFW_KEY_ESCAPE) com.astravisuals.client.AstraClient.bindGuiKey(event);
+            return true;
+        }
+        if (!paletteOpen && !searchFocused && !configInputFocused && bindingModule == null
+                && com.astravisuals.client.AstraClient.matchesGuiKey(event)) {
+            onClose();
+            return true;
+        }
+        if (paletteOpen) return paletteKey(key);
+        if (key == GLFW.GLFW_KEY_ESCAPE && dropdown != null) {
+            dropdown = null;
+            return true;
+        }
+        if (expandedModule != null && bindingModule == null && !searchFocused && key == GLFW.GLFW_KEY_ESCAPE) {
+            inspect(null);
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_K && (event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0) {
+            openPalette();
+            return true;
+        }
+
+        if (configInputFocused && isConfigsView()) {
+            if (key == GLFW.GLFW_KEY_V && (event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0) {
+                String clip = Minecraft.getInstance().keyboardHandler.getClipboard();
+                if (clip != null) {
+                    clip = clip.trim().replaceAll("[^A-Za-z0-9 _\\-]", "");
+                    configInput = clip.length() > 24 ? clip.substring(0, 24) : clip;
+                }
+                return true;
+            }
+            if (key == GLFW.GLFW_KEY_BACKSPACE) {
+                if (!configInput.isEmpty()) configInput = configInput.substring(0, configInput.length() - 1);
+                return true;
+            }
+            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+                createConfig();
+                return true;
+            }
+            if (key == GLFW.GLFW_KEY_ESCAPE) {
+                configInputFocused = false;
+                return true;
+            }
+        }
+
+        if (ctxOpen && key == GLFW.GLFW_KEY_ESCAPE) {
+            ctxOpen = false;
+            return true;
+        }
+
+        if (bindingModule != null) {
+            if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_BACKSPACE) {
+                bindingModule.setKey(GLFW.GLFW_KEY_UNKNOWN);
+            } else {
+                bindingModule.setKey(key);
+            }
+            bindingModule = null;
+            return true;
+        }
+
+        if (searchFocused) {
+            if (key == GLFW.GLFW_KEY_BACKSPACE) {
+                if (!searchQuery.isEmpty()) {
+                    searchQuery = searchQuery.substring(0, searchQuery.length() - 1);
+                    scrollTarget = 0f;
+                    resetContent();
+                }
+                return true;
+            }
+            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_ESCAPE) {
+                searchFocused = false;
+                return true;
+            }
+        }
+
+        if (key == GLFW.GLFW_KEY_F && (event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0) {
+            searchFocused = true;
+            configInputFocused = false;
+            return true;
+        }
+
+        if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (popup.isOpen()) {
+                popup.close();
+                return true;
+            }
+            if (!searchQuery.isEmpty()) {
+                searchQuery = "";
+                scrollTarget = 0f;
+                resetContent();
+                return true;
+            }
+            onClose();
+            return true;
+        }
+
+        return super.keyPressed(event);
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // Types
+    // ═════════════════════════════════════════════════════════════════
+
+    private static final class CardLayout {
+        final Module module;
+        final float x;
+        final float y;
+        final float w;
+        final float h;
+
+        CardLayout(Module module, float x, float y, float w, float h) {
+            this.module = module;
+            this.x = x;
+            this.y = y;
+            this.w = w;
+            this.h = h;
+        }
+
+        boolean contains(float mx, float my) {
+            return mx >= x && mx <= x + w
+                    && my >= Math.max(y, LIST_TOP)
+                    && my <= Math.min(y + h, LIST_BOTTOM);
+        }
+    }
+
+    private static final class RowHit {
+        final Setting setting;
+        final float dy;
+        final float h;
+
+        RowHit(Setting setting, float dy, float h) {
+            this.setting = setting;
+            this.dy = dy;
+            this.h = h;
+        }
+    }
+}

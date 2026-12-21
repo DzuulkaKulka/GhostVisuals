@@ -1,0 +1,19 @@
+{
+  "providers": [
+    {
+      "type": "reference",
+      "id": "minecraft:include/space"
+    },
+    {
+      "type": "ttf",
+      "file": "astravisuals:inter.ttf",
+      "shift": [0.0, 0.0],
+      "size": 11.0,
+      "oversample": 5.0
+    },
+    {
+      "type": "reference",
+      "id": "minecraft:include/unifont"
+    }
+  ]
+}

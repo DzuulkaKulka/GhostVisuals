@@ -1,0 +1,92 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'maven-publish'
+}
+
+version = project.mod_version
+if (!(project.mod_version ==~ /[0-9]+[.][0-9]+[.](?:[0-9]|1[01])/)) {
+    throw new GradleException("Use patch 0 through 11. After 1.3.11 use 1.4.0.")
+}
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+loom {
+	splitEnvironmentSourceSets()
+	accessWidenerPath = file("src/main/resources/astravisuals.accesswidener")
+
+	mods {
+		"astravisuals" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+repositories {
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+}
+
+def currentVersion = project.version
+processResources {
+	inputs.property "version", currentVersion
+
+	filesMatching("fabric.mod.json") {
+		expand "version": currentVersion
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+}
+
+java {
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+def licenseName = "${archives_base_name}"
+jar {
+	from("LICENSE") {
+		rename { String n -> "${n}_${licenseName}" }
+	}
+}
+
+
+// Keep the website in sync and keep deployment files out of the client.
+tasks.register('verifyGhostRelease') {
+    dependsOn tasks.named('jar')
+    def registry = file('src/client/java/com/astravisuals/client/module/ModuleManager.java')
+    def page = file('site/index.html')
+    def artifact = tasks.named('jar').flatMap { it.archiveFile }
+    inputs.files(registry, artifact)
+    if (page.exists()) inputs.file(page)
+    doLast {
+        if (page.exists()) {
+            def body = page.getText('UTF-8').replaceAll(/<[^>]*>/, ' ')
+            def modules = (registry.getText('UTF-8') =~ /register\(new (?:[\w.]+\.)?(\w+)\(/).collect { it[1] }
+            def missing = modules.findAll { !(body =~ /(?i)\b${it}\b/) }
+            logger.lifecycle("Registered modules: $modules")
+            if (missing) logger.warn("Update site/index.html before release. Missing modules: $missing")
+        }
+        new java.util.zip.ZipFile(artifact.get().asFile).withCloseable { zip ->
+            if (zip.entries().any { it.name ==~ /(?i)(.*\/)?(\.env(\..*)?|.*\.(php|sql|pem|key|bak))/ })
+                throw new GradleException('Server or private file in client JAR')
+        }
+    }
+}
+tasks.named('check') { dependsOn 'verifyGhostRelease' }
+
+tasks.register('nextGhostVersion') {
+    def (major, minor, patch) = project.mod_version.tokenize('.').collect { it.toInteger() }
+    def result = [major, minor + (patch == 11 ? 1 : 0), (patch + 1) % 12].join('.')
+    doLast { println result }
+}

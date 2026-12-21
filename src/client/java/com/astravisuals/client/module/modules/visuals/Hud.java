@@ -1,0 +1,78 @@
+package com.astravisuals.client.module.modules.visuals;
+
+import com.astravisuals.client.gui.HudEditorScreen;
+import com.astravisuals.client.hud.HudEditing;
+import com.astravisuals.client.hud.HudManager;
+import com.astravisuals.client.hud.Rows;
+import com.astravisuals.client.module.Category;
+import com.astravisuals.client.module.Module;
+import com.astravisuals.client.module.setting.BooleanSetting;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.resources.Identifier;
+
+/**
+ * On-screen overlay made of independent elements (watermark panel, FPS, coordinates, speed, keystrokes,
+ * keybinds, module list and the island). Positions are edited in {@link HudEditorScreen}.
+ */
+public class Hud extends Module {
+    private final BooleanSetting watermark = add(new BooleanSetting("Watermark", true));
+    private final BooleanSetting fps = add(new BooleanSetting("FPS", true));
+    private final BooleanSetting coords = add(new BooleanSetting("Coordinates", true));
+    private final BooleanSetting speed = add(new BooleanSetting("Blocks per second", true));
+    private final BooleanSetting keystrokes = add(new BooleanSetting("Keystrokes", false));
+    private final BooleanSetting effects = add(new BooleanSetting("Potion Effects", false));
+    private final BooleanSetting cooldowns = add(new BooleanSetting("Cooldowns", false));
+    private final BooleanSetting moduleList = add(new BooleanSetting("Module list", true));
+    private final BooleanSetting island = add(new BooleanSetting("Island", true));
+
+    private final BooleanSetting lyrics = add(new BooleanSetting("Spotify Lyrics", true));
+    private final BooleanSetting armor = add(new BooleanSetting("Armor HUD", true));
+    private final BooleanSetting enemy = add(new BooleanSetting("Enemy HUD", true));
+    private final HudManager manager;
+
+    public Hud() {
+        super("HUD", "Movable on-screen elements and island", Category.VISUALS);
+        manager = new HudManager(watermark, fps, coords, speed, keystrokes, effects, cooldowns, moduleList, island, lyrics, enemy, armor);
+
+        HudElementRegistry.attachElementBefore(
+                net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CROSSHAIR,
+                Identifier.fromNamespaceAndPath("astravisuals", "enemy_body"), (ctx, delta) -> {
+                    Minecraft mc = Minecraft.getInstance();
+                    if (!isEnabled() || mc.player == null || mc.gui.hud.isHidden()
+                            || mc.gui.screen() instanceof HudEditorScreen || mc.gui.screen() instanceof ChatScreen) return;
+                    manager.renderBody(ctx, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(),
+                            delta.getRealtimeDeltaTicks() / 20f);
+                });
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("astravisuals", "hud"), this::onRender);
+    }
+
+    /** True while the HUD module is on (chat editing and the layout editor only make sense then). */
+    public static boolean isActive() {
+        Module m = com.astravisuals.client.module.ModuleManager.getInstance().getModules().stream()
+                .filter(x -> x instanceof Hud).findFirst().orElse(null);
+        return m != null && m.isEnabled();
+    }
+
+    @Override
+    public void onTick() {
+        Rows.Bps.tick(Minecraft.getInstance());
+    }
+
+    private void onRender(GuiGraphicsExtractor ctx, DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.gui.hud.isHidden()) return;
+        if (!isEnabled()) return;
+        // the editor draws the HUD itself
+        if (mc.gui.screen() instanceof HudEditorScreen) return;
+
+        float dt = delta.getRealtimeDeltaTicks() / 20f;
+
+        // while the chat is open the layout can be edited in place
+        var drag = mc.gui.screen() instanceof ChatScreen ? HudEditing.chat().drag : null;
+        manager.render(ctx, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(), dt, false, drag);
+    }
+}
