@@ -30,6 +30,20 @@ public final class GlassBackdrop {
         return failed ? null : view;
     }
 
+    /** Copy right away (main menu: after its background is drawn, before its glass panels). */
+    public static void copyNow() {
+        wanted = true;
+        beforeGui();
+    }
+
+    /** True when the copy exists and still matches the window size. */
+    static boolean ready() {
+        if (failed || view == null) return false;
+        RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+        GpuTexture src = main.getColorTexture();
+        return src != null && src.getWidth(0) == width && src.getHeight(0) == height;
+    }
+
     /** Called by the mixin at the very start of the GUI pass. */
     public static void beforeGui() {
         if (!wanted || failed) return;

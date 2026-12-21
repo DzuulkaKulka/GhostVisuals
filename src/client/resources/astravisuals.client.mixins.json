@@ -10,6 +10,8 @@
     "UseSnapshot",
     "GuiPassMixin",
     "GuiRendererMixin",
+    "TitleSwapMixin",
+    "MenuGlassMixin",
     "SkyRendererMixin",
     "SkyTextType",
     "AttributeProbeMixin",
