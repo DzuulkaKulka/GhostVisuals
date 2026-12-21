@@ -9,7 +9,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
-/** The nine item slots on a glass panel; hearts, food and experience stay where the game puts them. */
+/** The nine item slots on a glass panel; hearts, food and experience follow it (see HotbarMixin). */
 final class HotbarHud extends HudElement {
     private static final int SLOT = 20, WIDTH = 182, HEIGHT = 22;
 
@@ -61,7 +61,7 @@ final class HotbarHud extends HudElement {
     }
 
     /** Same pop when an item is picked up, count and durability bar as the game. */
-    private static void item(GuiGraphicsExtractor ctx, Minecraft mc, Player player, ItemStack stack, int x, int y, int seed) {
+    static void item(GuiGraphicsExtractor ctx, Minecraft mc, Player player, ItemStack stack, int x, int y, int seed) {
         if (stack.isEmpty()) return;
         float pop = stack.getPopTime() - mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         var pose = ctx.pose();

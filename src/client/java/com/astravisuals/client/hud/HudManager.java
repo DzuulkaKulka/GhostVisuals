@@ -45,7 +45,7 @@ public final class HudManager {
                       BooleanSetting speed, BooleanSetting keystrokes, BooleanSetting effects, BooleanSetting cooldowns,
                       BooleanSetting moduleList, BooleanSetting islandVis, BooleanSetting lyrics,
                       BooleanSetting enemy, BooleanSetting armor, BooleanSetting music,
-                      BooleanSetting scoreboard, BooleanSetting hotbar) {
+                      BooleanSetting scoreboard, BooleanSetting hotbar, BooleanSetting inventory) {
         instance = this;
         host = new InfoHost(watermark);
         island = new Island(islandVis);
@@ -66,6 +66,7 @@ public final class HudManager {
         elements.add(this.scoreboard);
         this.hotbar = new HotbarHud(hotbar);
         elements.add(this.hotbar);
+        elements.add(new InventoryHud(inventory));
         elements.add(island);
     }
 
@@ -85,6 +86,20 @@ public final class HudManager {
     /** True while the Hotbar element draws the item slots instead of the game. */
     public static boolean replacesHotbar() {
         return instance != null && com.astravisuals.client.module.modules.visuals.Hud.isActive() && instance.hotbar.isShown();
+    }
+
+    /**
+     * Where the game's hearts and experience bar belong while the Hotbar element is in use: the middle of the
+     * glass panel, just above it, and its scale. Null leaves them at the bottom of the screen (element off, or
+     * pushed so high that they would not fit above it).
+     */
+    public static float[] hotbarAnchor() {
+        if (!replacesHotbar()) return null;
+        HudElement bar = instance.hotbar;
+        if (!bar.placed || bar.w <= 0f) return null;
+        float scale = bar.drawScale(), top = bar.dy - 3f * scale;
+        if (top < 32f * scale) return null;
+        return new float[] {bar.dx + bar.sw() / 2f, top, scale};
     }
 
     public Island island() {
