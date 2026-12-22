@@ -80,6 +80,36 @@ public final class Sdf {
         drawCols(ctx, x, y, w, h, radius, 0f, 0f, new int[]{left, left, right, right}, 2f);
     }
 
+    /** One rounded rect filled with a smooth left-to-right gradient through evenly spaced colour stops. */
+    public static void drawStops(GuiGraphicsExtractor ctx, float x, float y, float w, float h,
+                                 float radius, int[] stops) {
+        float right = snap(ctx, x + w, true), bottom = snap(ctx, y + h, false);
+        x = snap(ctx, x, true);
+        y = snap(ctx, y, false);
+        w = right - x;
+        h = bottom - y;
+        if (w <= 0f || h <= 0f || (stops[0] >>> 24) < 6) return;
+
+        float pad = 2f, r = Math.max(0f, Math.min(radius, Math.min(w, h) / 2f));
+        float cx = x + w / 2f, cy = y + h / 2f;
+        Matrix3x2f pose = new Matrix3x2f(ctx.pose());
+        int n = stops.length - 1;
+        // slices of the same shape: flat caps for the soft edge, then one quad between each pair of stops
+        for (int i = -1; i <= n; i++) {
+            float a = i < 0 ? x - pad : x + w * i / n;
+            float b = i < 0 ? x : i == n ? x + w + pad : x + w * (i + 1) / n;
+            int from = stops[Math.max(0, i)], to = stops[Math.min(n, i + 1)];
+            ScreenRectangle bounds = clip(ctx, pose, a, y - pad, b - a, h + pad * 2f);
+            if (bounds == null) continue;
+            float[] px = {a, a, b, b};
+            float[] py = {y - pad, y + h + pad, y + h + pad, y - pad};
+            float[] lx = {a - cx, a - cx, b - cx, b - cx};
+            float[] ly = {py[0] - cy, py[1] - cy, py[2] - cy, py[3] - cy};
+            submit(ctx, new State(pose, px, py, lx, ly, new int[]{from, from, to, to}, w / 2f, h / 2f, r, 0f, 0f,
+                    ctx.scissorStack.peek(), bounds));
+        }
+    }
+
     private static void draw(GuiGraphicsExtractor ctx, float x, float y, float w, float h,
                              float radius, float border, float blur, int top, int bottom, float pad) {
         drawCols(ctx, x, y, w, h, radius, border, blur, new int[]{top, bottom, bottom, top}, pad);
