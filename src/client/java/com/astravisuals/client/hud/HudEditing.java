@@ -27,9 +27,11 @@ public final class HudEditing {
     private static final int INK = 0xFFE6E8EB;
     private static final int MUTED = 0xFF8B9099;
 
-    private float rowHeight = 18f;
-    private static final float MENU_W = 166f;
-    private static final float SLIDER_H = 46f;
+    private static final float MENU_W = 212, HEADER = 67, ROW = 23, FOOT = 35;
+    private int first, capacity;
+    private NumberSetting adjusting;
+    private boolean moving;
+    private float grabX, grabY;
     private boolean sliding;
 
     private HudManager hud() {
@@ -38,6 +40,9 @@ public final class HudEditing {
 
     public HudManager.Drag drag;
     private HudElement hovered;
+    private final Spring merge = new Spring(0f, 340f, 28f);
+    private HudElement mergeTarget;
+
 
     private HudElement menuTarget;
     private boolean adding;
@@ -60,12 +65,14 @@ public final class HudEditing {
     }
 
     public void closeMenu() {
+        moving = sliding = false;
+        adjusting = null;
         menuOpen = false;
     }
 
     public void cancel() {
         drag = null;
-        sliding = false;
+        closeMenu();
         menuOpen = false;
     }
 
@@ -76,6 +83,26 @@ public final class HudEditing {
     public void renderOverlay(GuiGraphicsExtractor ctx, int sw, int sh, int mx, int my, float dt, float open) {
         HudManager h = HudManager.get();
         if (h == null) return;
+
+        HudElement target = drag == null ? null : drag.dockTarget;
+        if (mergeTarget != target) {
+            merge.set(0f);
+            mergeTarget = target;
+        }
+        if (target != null && Theme.guiAnimations() && HudStyle.glass()
+                && com.astravisuals.client.module.modules.visuals.GlassOptics.active()) {
+            // Morph the drop preview only. Layout and hit boxes stay stable until release.
+            HudElement item = drag.element;
+            float k = merge.update(1f, dt);
+            float left = Math.min(item.dx, target.dx), top = Math.min(item.dy, target.dy);
+            float right = Math.max(item.dx + item.sw(), target.dx + target.sw());
+            float bottom = Math.max(item.dy + item.sh(), target.dy + target.sh());
+            float x = item.dx + (left - item.dx) * k, y = item.dy + (top - item.dy) * k;
+            float w = item.sw() + (right - left - item.sw()) * k;
+            float hgt = item.sh() + (bottom - top - item.sh()) * k;
+            RenderUtils.rounded(ctx, x - 3, y - 3, w + 6, hgt + 6, 8, Theme.accent(.09f * open));
+            RenderUtils.border(ctx, x - 3, y - 3, w + 6, hgt + 6, 8, Theme.accent(.68f * open), 1f);
+        }
 
         hovered = drag != null ? drag.element : h.elementAt(mx, my);
         InfoHost.RowRect rowHover = drag == null && !menuOpen ? h.rowAt(mx, my) : null;
@@ -131,7 +158,10 @@ public final class HudEditing {
         if (e instanceof RowElement r && r.dock != null) menuItems.add("Detach");
         menuItems.add("Hide");
         menuItems.add("Reset position");
-        rowHeight = Math.clamp((sh - SLIDER_H - 25f) / (menuOptions.size()+menuItems.size()), 10f, 19f);
+        first = 0;
+        moving = sliding = false;
+        adjusting = null;
+        resize(sw, sh);
         menuX = Math.clamp(x, 6f, Math.max(6f, sw-MENU_W-6f));
         menuY = Math.clamp(y, 6f, Math.max(6f, sh-menuHeight()-6f));
         menuOpen = true;
@@ -142,41 +172,40 @@ public final class HudEditing {
         return menuOptions.stream().filter(Setting::isShown).toList();
     }
 
+    private void resize(int sw, int sh) {
+        capacity = Math.max(1, (int)((sh - HEADER - FOOT - 12) / ROW));
+        first = Math.clamp(first, 0, Math.max(0, shownOptions().size()-capacity));
+    }
+
     private float menuHeight() {
-        float h = SLIDER_H + (shownOptions().size() + menuItems.size()) * rowHeight + 8f;
-        if (!menuOptions.isEmpty() && !menuItems.isEmpty()) h += 5f;
-        return h;
+        return HEADER + FOOT + Math.min(capacity, shownOptions().size()) * ROW;
     }
 
-    private static String optionValue(Setting s) {
-        if (s instanceof BooleanSetting b) return b.get() ? "On" : "Off";
-        if (s instanceof ModeSetting m) return m.get();
-        if (s instanceof NumberSetting n) return n.display();
-        return "";
+    private HudElement scaled() {
+        return menuTarget instanceof RowElement r && r.dock != null ? hud().host() : menuTarget;
     }
 
-    private static void cycleOption(Setting s) {
-        if (s instanceof BooleanSetting b) b.toggle();
-        else if (s instanceof ModeSetting m) m.cycle(1);
-        else if (s instanceof NumberSetting n) {
-            float next = n.get() + stepOf(n);
-            n.set(next > maxOf(n) + 1e-4f ? minOf(n) : next);
-        }
+    private static int icon(String name) {
+        return switch (name) {
+            case "FPS", "Speed", "Ping" -> Msdf.GAUGE;
+            case "Watermark" -> Msdf.STAR;
+            case "Island", "Music", "Lyrics" -> Msdf.MUSIC;
+            case "Keystrokes" -> Msdf.KEYBOARD;
+            case "Coordinates" -> Msdf.GLOBE;
+            case "Armor", "Enemy HUD" -> Msdf.SWORDS;
+            case "Potion Effects" -> Msdf.SPARKLES;
+            case "Inventory" -> Msdf.FOLDER;
+            case "Cooldowns", "Time" -> Msdf.CLOCK;
+            default -> Msdf.PANEL;
+        };
     }
 
-    private static float stepOf(NumberSetting n) {
-        return n.stepValue();
+    private static void label(GuiGraphicsExtractor c,String text,float x,float y,float room,float size,int color) {
+        float width = HudStyle.width(Msdf.Face.MEDIUM,text,size);
+        HudStyle.text(c,Msdf.Face.MEDIUM,text,x,y,color,size*Math.min(1f,room/Math.max(1,width)));
     }
 
-    private static float minOf(NumberSetting n) {
-        return n.minValue();
-    }
-
-    private static float maxOf(NumberSetting n) {
-        return n.maxValue();
-    }
-
-    private static final float TILE = 20f, GAP = 3f;
+    private static final float TILE = 22f, GAP = 4f;
     private float tileWidth;
     private int columns;
     private float tileX(int i) { return menuX + (i % columns)*(tileWidth+GAP); }
@@ -190,21 +219,12 @@ public final class HudEditing {
             String name = menuItems.get(i);
             float hover = anim("pick:"+name, menuOpen && overTile(i,mx,my), dt);
             float x = tileX(i), y = tileY(i);
-            int icon = switch (name) {
-                case "Potion Effects" -> Msdf.SPARKLES;
-                case "Cooldowns" -> Msdf.CLOCK;
-                case "Keystrokes" -> Msdf.KEYBOARD;
-                case "FPS" -> Msdf.GAUGE;
-                case "Coordinates" -> Msdf.GLOBE;
-                case "Island" -> Msdf.MUSIC;
-                case "Watermark" -> Msdf.STAR;
-                case "Speed" -> Msdf.NEXT;
-                default -> Msdf.PANEL;
-            };
+            int icon = icon(name);
             HudStyle.surface(ctx,x,y,tileWidth,TILE,7f,HudStyle.PANEL,p);
             RenderUtils.rounded(ctx,x,y,tileWidth,TILE,7f,Theme.withAlpha(Theme.accent(),.16f*hover*p));
             RenderUtils.lucide(ctx,icon,x+11,y+10,9f+hover,Theme.mulAlpha(Theme.mix(INK,Theme.accent(),hover),p));
-            HudStyle.text(ctx,Msdf.Face.MEDIUM,name,x+21+hover,y+10,Theme.mulAlpha(INK,p),7.5f);
+            label(ctx,name,x+21+hover,y+11,tileWidth-36,7.8f,Theme.mulAlpha(INK,p));
+            label(ctx,"+",x+tileWidth-12,y+11,10,10,Theme.mulAlpha(INK,p));
         }
     }
 
@@ -215,106 +235,134 @@ public final class HudEditing {
             drawPicker(ctx,mx,my,dt,p);
             return;
         }
+        resize(sw,sh);
         float h = menuHeight();
-        float y = menuY + (1f - p) * 3f;
-        RenderUtils.rounded(ctx,menuX-2,y+1,MENU_W+4,h+4,12f,Theme.mulAlpha(0x44000000,p));
-        HudStyle.surface(ctx,menuX,y,MENU_W,h,10f,0xf3121319,p);
-        RenderUtils.rounded(ctx,menuX+4,y+4,MENU_W-8,SLIDER_H-3,7f,Theme.withAlpha(Theme.accent(),.11f*p));
-        RenderUtils.dot(ctx,menuX+12,y+13,2.4f,Theme.mulAlpha(Theme.accent(),p));
-        HudStyle.text(ctx,Msdf.Face.MEDIUM,menuTarget.name,menuX+19,y+13,Theme.mulAlpha(INK,p),8.5f);
-        float pct = menuTarget.scale;
-        HudStyle.text(ctx, Msdf.Face.MEDIUM, "Scale", menuX + 9f, y + 26f, Theme.mulAlpha(MUTED, p), 7.5f);
-        String value = Math.round(pct * 100f) + "%";
-        float vw = HudStyle.width(Msdf.Face.MEDIUM, value, 7.5f);
-        HudStyle.text(ctx, Msdf.Face.MEDIUM, value, menuX + MENU_W - 9f - vw, y + 26f, Theme.mulAlpha(INK, p), 7.5f);
-        float tx = menuX + 9f, tw = MENU_W - 18f, ty = y + 35f;
-        float t = (pct - MIN_SCALE) / (MAX_SCALE - MIN_SCALE);
-        RenderUtils.rounded(ctx, tx, ty, tw, 3f, 1.5f, Theme.mulAlpha(0xFF2C2D32, p));
-        RenderUtils.rounded(ctx, tx, ty, Math.max(3f, tw * t), 3f, 1.5f, Theme.mulAlpha(Theme.accent(), p));
-        RenderUtils.dot(ctx, tx + tw * t, ty + 1.5f, sliding ? 4.6f : 4f, Theme.mulAlpha(INK, p));
-
-        float iy = y + SLIDER_H + 4f;
-        List<Setting> shown = shownOptions();
-        // one shared box behind a toggle and the sub-options that belong to it
-        for (int i = 0; i < shown.size(); i++) {
-            int end = i + 1;
-            while (end < shown.size() && shown.get(end).isConditional()) end++;
-            if (end > i + 1) {
-                RenderUtils.rounded(ctx, menuX + 3f, iy + i * rowHeight, MENU_W - 6f, (end - i) * rowHeight, 5f,
-                        Theme.withAlpha(Theme.accent(), .10f * p));
-            }
-            i = end - 1;
-        }
-        for (int i = 0; i < shown.size(); i++, iy += rowHeight) {
-            Setting s = shown.get(i);
-            boolean hv = mx >= menuX + 3f && mx <= menuX + MENU_W - 3f && my >= iy && my <= iy + rowHeight;
-            float v = anim("o" + menuTarget.id + i, hv, dt);
-            RenderUtils.rounded(ctx, menuX + 3f, iy, MENU_W - 6f, rowHeight, 4f, Theme.withAlpha(0xFFFFFFFF, 0.08f * v * p));
-            HudStyle.text(ctx, Msdf.Face.MEDIUM, s.getName(), menuX + 9f, iy + rowHeight / 2f,
-                    Theme.mulAlpha(Theme.mix(MUTED, INK, v), p), 7.5f);
+        menuX = Math.clamp(menuX, 5f, Math.max(5,sw-MENU_W-5));
+        menuY = Math.clamp(menuY, 5f, Math.max(5,sh-h-5));
+        float x = menuX, y = menuY, right = x+MENU_W;
+        int ink = Theme.mulAlpha(0xfffafaff,p), soft = Theme.mulAlpha(0xffc6cad6,p);
+        int accent = Theme.mulAlpha(Theme.accent(),p);
+        ctx.nextStratum();
+        RenderUtils.rounded(ctx,x-2,y+2,MENU_W+4,h+3,16,Theme.withAlpha(0x040611,.32f*p));
+        HudStyle.surface(ctx,x,y,MENU_W,h,14,HudStyle.PANEL,p);
+        RenderUtils.rounded(ctx,x,y,MENU_W,h,14,Theme.withAlpha(0x090b16,.61f*p));
+        RenderUtils.border(ctx,x,y,MENU_W,h,14,Theme.withAlpha(0xffffff,.21f*p));
+        RenderUtils.rounded(ctx,x+9,y+8,20,20,7,Theme.withAlpha(Theme.accent(),.22f*p));
+        RenderUtils.lucide(ctx,icon(menuTarget.name),x+19,y+18,12,ink);
+        label(ctx,menuTarget.name,x+36,y+13,128,10,ink);
+        HudElement owner = scaled();
+        String info = owner != menuTarget ? "Watermark group" :
+                Math.round(owner.sw())+" x "+Math.round(owner.sh())+" px";
+        label(ctx,info,x+36,y+24,130,7,soft);
+        RenderUtils.lucide(ctx,Msdf.MOVE,right-41,y+17,10,soft);
+        RenderUtils.lucide(ctx,Msdf.CROSS,right-17,y+17,11,ink);
+        RenderUtils.rounded(ctx,x+7,y+34,MENU_W-14,29,8,Theme.withAlpha(0xffffff,.075f*p));
+        label(ctx,owner==menuTarget?"Scale":"Group scale",x+14,y+43,88,8,ink);
+        label(ctx,"-",right-82,y+43,10,10,ink);
+        String value = Math.round(owner.scale*100)+"%";
+        label(ctx,value,right-65,y+43,30,8,ink);
+        label(ctx,"+",right-36,y+43,10,10,ink);
+        RenderUtils.lucide(ctx,Msdf.RESET,right-17,y+43,9,soft);
+        float t = Math.clamp((owner.scale-MIN_SCALE)/(MAX_SCALE-MIN_SCALE),0f,1f);
+        float len = MENU_W-30;
+        RenderUtils.rounded(ctx,x+15,y+54,len,3,1.5f,Theme.withAlpha(0xffffff,.18f*p));
+        RenderUtils.rounded(ctx,x+15,y+54,Math.max(3,len*t),3,1.5f,accent);
+        RenderUtils.dot(ctx,x+15+len*t,y+55.5f,sliding?4.7f:3.8f,ink);
+        List<Setting> all = shownOptions();
+        int count = Math.min(capacity,all.size());
+        for (int i=0;i<count;i++) {
+            Setting s = all.get(first+i);
+            float top = y+HEADER+i*ROW, cy = top+ROW/2;
+            boolean over = mx>=x+7 && mx<right-7 && my>=top && my<top+ROW;
+            float v=anim("opt:"+menuTarget.id+s.getName(),over,dt);
+            RenderUtils.rounded(ctx,x+7,top+1,MENU_W-14,ROW-2,6,Theme.withAlpha(0xffffff,(.045f+.08f*v)*p));
+            float indent = s.isConditional()?8:0;
+            if (indent>0) RenderUtils.dot(ctx,x+15,cy,1.5f,accent);
+            label(ctx,s.getName(),x+14+indent,cy,(s instanceof BooleanSetting?145:90)-indent,8,ink);
             if (s instanceof BooleanSetting flag) {
-                float k = anim("switch:"+menuTarget.id+":"+i,flag.get(),dt);
-                float sx=menuX+MENU_W-28f, sy=iy+rowHeight*.5f;
-                RenderUtils.rounded(ctx,sx,sy-4.5f,19f,9f,4.5f,Theme.mulAlpha(Theme.mix(0xff444650,Theme.accent(),k),p));
-                RenderUtils.dot(ctx,sx+4.5f+10f*k,sy,3f,Theme.mulAlpha(Theme.mix(INK,Theme.onAccent(),k),p));
-                continue;
+                float k=anim("flag:"+menuTarget.id+s.getName(),flag.get(),dt);
+                float left=right-39;
+                RenderUtils.rounded(ctx,left,cy-5.5f,25,11,5.5f,Theme.mulAlpha(Theme.mix(0xff595e70,Theme.accent(),k),p));
+                RenderUtils.dot(ctx,left+5.5f+14*k,cy,4,Theme.mulAlpha(Theme.mix(INK,Theme.onAccent(),k),p));
+            } else {
+                String val = s instanceof ModeSetting m ? m.get() : s instanceof NumberSetting n ? n.display() : "";
+                float width = Math.min(62,HudStyle.width(Msdf.Face.MEDIUM,val,7.5f));
+                RenderUtils.rounded(ctx,right-104,cy-8,90,16,5,Theme.withAlpha(Theme.accent(),.14f*p));
+                label(ctx,val,right-59-width/2,cy,62,7.5f,ink);
+                label(ctx,"<",right-100,cy,9,8,soft);
+                label(ctx,">",right-24,cy,9,8,soft);
+                if (s instanceof NumberSetting n)
+                    RenderUtils.rounded(ctx,right-90,cy+6,Math.max(1,62*n.percent()),1,0.5f,accent);
             }
-            String val = optionValue(s);
-            float ow = HudStyle.width(Msdf.Face.MEDIUM, val, 7.5f);
-            RenderUtils.rounded(ctx,menuX+MENU_W-13f-ow,iy+rowHeight/2f-5f,ow+8f,10f,4f,Theme.withAlpha(Theme.accent(),.12f*p));
-            HudStyle.text(ctx, Msdf.Face.MEDIUM, val, menuX + MENU_W - 9f - ow, iy + rowHeight / 2f,
-                    Theme.mulAlpha(Theme.accent(), p), 7.5f);
         }
-        if (!menuOptions.isEmpty() && !menuItems.isEmpty()) {
-            RenderUtils.hLine(ctx, menuX + 9f, iy + 1.5f, MENU_W - 18f, Theme.mulAlpha(0x1AFFFFFF, p));
-            iy += 5f;
+        if (all.size()>count) {
+            float unit = ROW*count/all.size();
+            RenderUtils.rounded(ctx,right-5,y+HEADER+first*unit,2,unit*count,1,accent);
         }
-        for (int i = 0; i < menuItems.size(); i++, iy += rowHeight) {
-            boolean hv = mx >= menuX + 3f && mx <= menuX + MENU_W - 3f && my >= iy && my <= iy + rowHeight;
-            float v = anim("m" + i + menuItems.get(i), hv, dt);
-            RenderUtils.rounded(ctx, menuX + 3f, iy, MENU_W - 6f, rowHeight, 4f, Theme.withAlpha(0xFFFFFFFF, 0.08f * v * p));
-            HudStyle.text(ctx, Msdf.Face.MEDIUM, menuItems.get(i), menuX + 9f, iy + rowHeight / 2f,
-                    Theme.mulAlpha(Theme.mix(MUTED, INK, v), p), 7.5f);
+        float bottom = y+h-FOOT;
+        float slot = (MENU_W-14)/menuItems.size();
+        for (int i=0;i<menuItems.size();i++) {
+            String action = menuItems.get(i);
+            float left=x+7+i*slot;
+            boolean over = mx>=left && mx<left+slot && my>=bottom+4 && my<bottom+26;
+            int color = action.equals("Hide") ? 0xffffa4ab : 0xffeff2ff;
+            RenderUtils.rounded(ctx,left+1,bottom+4,slot-2,22,7,Theme.withAlpha(color,(over?.21f:.09f)*p));
+            int glyph = action.equals("Hide")?Msdf.EYE:action.equals("Detach")?Msdf.MOVE:Msdf.RESET;
+            RenderUtils.lucide(ctx,glyph,left+12,bottom+15,10,Theme.mulAlpha(color,p));
+            label(ctx,action.equals("Reset position")?"Reset":action,left+22,bottom+15,slot-26,8,Theme.mulAlpha(color,p));
         }
     }
 
     private void sliderTo(double mx) {
-        float tx = menuX + 9f, tw = MENU_W - 18f;
-        float t = (float) Math.max(0.0, Math.min(1.0, (mx - tx) / tw));
-        if (menuTarget != null) setScale(menuTarget, MIN_SCALE + t * (MAX_SCALE - MIN_SCALE), 0, 0);
+        if (adjusting != null) {
+            adjusting.setPercent(Math.clamp((float)(mx-menuX-MENU_W+90)/62f,0f,1f));
+            return;
+        }
+        float t = Math.clamp((float)(mx-menuX-15)/(MENU_W-30),0f,1f);
+        setScale(scaled(),MIN_SCALE+t*(MAX_SCALE-MIN_SCALE),0,0);
     }
 
-    private boolean menuClick(double mx, double my, int sw, int sh) {
+    private boolean menuClick(double mx,double my,int sw,int sh,int button) {
         if (adding) {
-            menuOpen = false;
-            for (int i=0; i<menuItems.size(); i++) {
-                if (!overTile(i,mx,my)) continue;
+            closeMenu();
+            if (button==0) for(int i=0;i<menuItems.size();i++) if(overTile(i,mx,my)) {
                 applyMenu(menuItems.get(i),sw,sh);
                 break;
             }
             return true;
         }
-        float h = menuHeight();
-        if (mx >= menuX && mx <= menuX + MENU_W && my >= menuY && my <= menuY + h) {
-            if (my < menuY + 19f) return true;
-            if (my < menuY + SLIDER_H) {
-                sliding = true;
-                sliderTo(mx);
-                return true;
+        resize(sw,sh);
+        float x=(float)mx-menuX, y=(float)my-menuY, h=menuHeight();
+        if(x<0 || x>=MENU_W || y<0 || y>=h) { closeMenu(); return true; }
+        if(y<33 && button==0) {
+            if(x>MENU_W-29) closeMenu();
+            else { moving=true; grabX=x; grabY=y; }
+        } else if(y>=34 && y<50 && button==0) {
+            float r=MENU_W-x;
+            HudElement e=scaled();
+            if(r<25) setScale(e,1,sw,sh);
+            else if(r<43 || r>=70 && r<90) setScale(e,e.scale+(r<43?.05f:-.05f),sw,sh);
+        } else if(y>=50 && y<63 && button==0) {
+            sliding=true;
+            sliderTo(mx);
+        } else if(y>=HEADER && y<h-FOOT && x>=7 && x<MENU_W-7) {
+            Setting s=shownOptions().get(first+(int)((y-HEADER)/ROW));
+            int dir=button==1 || x>=MENU_W-104 && x<MENU_W-90 ? -1 : 1;
+            if(s instanceof BooleanSetting b && button==0) b.toggle();
+            else if(s instanceof ModeSetting m) m.cycle(dir);
+            else if(s instanceof NumberSetting n) {
+                if(button==0 && x>=MENU_W-90 && x<=MENU_W-28) {
+                    adjusting=n;
+                    sliding=true;
+                    sliderTo(mx);
+                } else n.set(n.get()+dir*n.stepValue());
             }
-            float rel = (float) (my - menuY - SLIDER_H - 4f);
-            List<Setting> shown = shownOptions();
-            int optionRows = shown.size();
-            if (rel >= 0f && rel < optionRows * rowHeight) {
-                // options stay open so several can be changed in a row
-                cycleOption(shown.get((int) (rel / rowHeight)));
-                return true;
-            }
-            float actionRel = rel - optionRows * rowHeight - (optionRows > 0 && !menuItems.isEmpty() ? 5f : 0f);
-            int i = (int) Math.floor(actionRel / rowHeight);
-            if (actionRel >= 0f && i >= 0 && i < menuItems.size()) applyMenu(menuItems.get(i), sw, sh);
+            resize(sw,sh);
+            menuY=Math.min(menuY,Math.max(5,sh-menuHeight()-5));
+        } else if(button==0 && y>=h-FOOT+4 && y<h-FOOT+26 && x>=7 && x<MENU_W-7) {
+            int i=(int)((x-7)/((MENU_W-14)/menuItems.size()));
+            if(i<menuItems.size()) { applyMenu(menuItems.get(i),sw,sh); closeMenu(); }
         }
-        menuOpen = false;
         return true;
     }
 
@@ -365,7 +413,7 @@ public final class HudEditing {
 
     /** Returns true when the click was used (so the screen underneath must ignore it). */
     public boolean click(double mx, double my, int button, int sw, int sh) {
-        if (menuOpen) return menuClick(mx, my, sw, sh);
+        if (menuOpen) return menuClick(mx, my, sw, sh, button);
 
         if (button == 0 && hud().island().click((float) mx, (float) my)) return true;
 
@@ -404,9 +452,9 @@ public final class HudEditing {
                 menuItems.sort(String.CASE_INSENSITIVE_ORDER);
                 menuOpen = !menuItems.isEmpty();
                 columns = menuItems.size() > 4 ? 2 : 1;
-                tileWidth = 68f;
+                tileWidth = 92f;
                 for (String name : menuItems)
-                    tileWidth = Math.max(tileWidth, 31f + HudStyle.width(Msdf.Face.MEDIUM, name, 7.5f));
+                    tileWidth = Math.max(tileWidth, 38f + HudStyle.width(Msdf.Face.MEDIUM, name, 7.5f));
                 int rows = (menuItems.size()+columns-1)/columns;
                 menuX = Math.max(4f, Math.min(addX, sw-columns*(tileWidth+GAP)+GAP-4f));
                 menuY = Math.max(4f, Math.min(addY, sh-rows*(TILE+GAP)+GAP-4f));
@@ -427,10 +475,15 @@ public final class HudEditing {
 
     /** True while an element or the scale slider is being dragged. */
     public boolean active() {
-        return drag != null || sliding;
+        return drag != null || sliding || moving;
     }
 
     public boolean dragTo(double mxD, double myD, int sw, int sh) {
+        if (moving) {
+            menuX=Math.clamp((float)mxD-grabX,5f,Math.max(5,sw-MENU_W-5));
+            menuY=Math.clamp((float)myD-grabY,5f,Math.max(5,sh-menuHeight()-5));
+            return true;
+        }
         if (sliding) {
             sliderTo(mxD);
             return true;
@@ -496,7 +549,9 @@ public final class HudEditing {
     }
 
     public boolean release(int sw, int sh) {
+        if (moving) { moving=false; return true; }
         if (sliding) {
+            adjusting=null;
             sliding = false;
             return true;
         }
@@ -514,16 +569,16 @@ public final class HudEditing {
 
     /** Mouse wheel in the options menu: up raises the value under the cursor, down lowers it. */
     private boolean menuScroll(double mx, double my, double amount, int sw, int sh) {
-        if (adding || menuTarget == null || amount == 0) return false;
-        if (mx < menuX || mx > menuX + MENU_W || my < menuY || my > menuY + menuHeight()) return false;
-        float dir = (float) Math.signum(amount);
-        if (my < menuY + SLIDER_H) {
-            setScale(menuTarget, menuTarget.scale + dir * 0.05f, sw, sh);
-            return true;
+        if (adding || menuTarget==null || amount==0 || moving || sliding) return true;
+        if (mx<menuX || mx>=menuX+MENU_W || my<menuY || my>=menuY+menuHeight()) return true;
+        int dir=(int)Math.signum(amount);
+        if(my<menuY+HEADER) setScale(scaled(),scaled().scale+dir*.05f,sw,sh);
+        else {
+            List<Setting> shown=shownOptions();
+            int i=first+(int)((my-menuY-HEADER)/ROW);
+            if(shown.size()>capacity) first=Math.clamp(first-dir,0,shown.size()-capacity);
+            else if(i<shown.size() && shown.get(i) instanceof NumberSetting n) n.set(n.get()+dir*n.stepValue());
         }
-        List<Setting> shown = shownOptions();
-        int i = (int) Math.floor((my - menuY - SLIDER_H - 4f) / rowHeight);
-        if (i >= 0 && i < shown.size() && shown.get(i) instanceof NumberSetting n) n.set(n.get() + dir * stepOf(n));
         return true;
     }
 

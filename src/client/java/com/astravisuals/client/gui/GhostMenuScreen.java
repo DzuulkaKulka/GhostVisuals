@@ -42,7 +42,19 @@ public class GhostMenuScreen extends Screen {
 
     private static final float ITEM = 27f;
     private static final float LEFT = 34f;
-    private static final float TEXT = 1.55f;
+    private static final float TEXT = 1.25f;
+    private static final float NAV = 166f;
+
+    private int symbol(int index) {
+        if (index == entries.size()-1) return Msdf.CROSS;
+        if (index == entries.size()-2) return Msdf.GAUGE;
+        return switch (index) {
+            case 0 -> Msdf.FOLDER;
+            case 1 -> Msdf.GLOBE;
+            case 2 -> Msdf.SPARKLES;
+            default -> Msdf.PANEL;
+        };
+    }
 
     private record Entry(String label, boolean active, Runnable action) {}
 
@@ -203,7 +215,7 @@ public class GhostMenuScreen extends Screen {
         float top = listTop();
         for (int i = 0; i < entries.size(); i++) {
             float y = top + i * ITEM;
-            if (my >= y && my < y + ITEM && mx >= LEFT - 14 && mx < LEFT + Math.max(110f, labelWidth(entries.get(i)) + 24f)) {
+            if (my >= y && my < y + ITEM && mx >= LEFT - 14 && mx < LEFT - 13 + NAV) {
                 return i;
             }
         }
@@ -278,7 +290,7 @@ public class GhostMenuScreen extends Screen {
         int hover = keyboard >= 0 ? keyboard : entryAt(mx, my);
         if (hover >= 0 && entries.get(hover).active()) {
             float ty = top + hover * ITEM + 1.5f;
-            float tw = labelWidth(entries.get(hover)) + 34f;
+            float tw = NAV;
             if (pillY < 0 || pillAlpha < .02f) {
                 pillY = ty;
                 pillW = tw;
@@ -289,14 +301,25 @@ public class GhostMenuScreen extends Screen {
         } else {
             pillAlpha -= pillAlpha * ease;
         }
-        if (pillAlpha > .02f) glass(ctx, LEFT - 13, pillY, pillW, ITEM - 3, (ITEM - 3) / 2f, pillAlpha);
+        float panelH = ITEM * entries.size() + 14;
+        glass(ctx, LEFT-20, top-7, NAV+14, panelH, 19, intro);
+        RenderUtils.rounded(ctx, LEFT-20, top-7, NAV+14, panelH, 19, Theme.withAlpha(0x090B16,.24f*intro));
+        if (pillAlpha > .02f) {
+            RenderUtils.rounded(ctx, LEFT-13, pillY, pillW, ITEM-3, 12, Theme.accent(.18f*pillAlpha));
+            RenderUtils.border(ctx, LEFT-13, pillY, pillW, ITEM-3, 12, Theme.accent(.52f*pillAlpha));
+        }
 
         for (int i = 0; i < entries.size(); i++) {
             Entry e = entries.get(i);
             float in = Math.clamp(intro * 1.8f - i * .12f, 0f, 1f);
             shift[i] += ((i == hover && e.active() ? 4f : 0f) - shift[i]) * ease;
             float alpha = !e.active() ? .28f : i == hover ? 1f : .74f;
-            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, e.label(), LEFT + shift[i] - (1f - in) * 14f,
+            float center = top + i*ITEM + ITEM/2;
+            RenderUtils.lucide(ctx, symbol(i), LEFT+2, center, 12f,
+                    i == entries.size()-1 ? Theme.withAlpha(0xFF999E,alpha*in) : white(alpha*in));
+            if (shift[i] > .1f) RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, "?",
+                    LEFT+NAV-26+shift[i], center, white(in*shift[i]*.25f), 1.18f);
+            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, e.label(), LEFT + 16 + shift[i] - (1f - in) * 8f,
                     top + i * ITEM + ITEM / 2f, white(alpha * in), TEXT);
         }
 
@@ -318,6 +341,8 @@ public class GhostMenuScreen extends Screen {
         LocalDateTime time = LocalDateTime.now();
 
         float right = vw - 30;
+        glass(ctx, right-124, 12, 137, 72, 17, intro);
+        RenderUtils.rounded(ctx,right-124,12,137,72,17,Theme.withAlpha(0x090B16,.24f*intro));
         RenderUtils.textRight(ctx, Msdf.Face.MEDIUM, time.format(MENU_CLOCK), right, 36,
                 white(.96f * intro), 3f);
         RenderUtils.textRight(ctx, Msdf.Face.REGULAR, time.format(polish ? DATE_PL : DATE_EN),
