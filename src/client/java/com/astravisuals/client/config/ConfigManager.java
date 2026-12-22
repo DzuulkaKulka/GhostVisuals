@@ -12,6 +12,7 @@ import com.astravisuals.client.gui.Theme;
 import com.astravisuals.client.module.Module;
 import com.astravisuals.client.module.ModuleManager;
 import com.astravisuals.client.module.setting.BooleanSetting;
+import com.astravisuals.client.module.setting.KeySetting;
 import com.astravisuals.client.module.setting.ModeSetting;
 import com.astravisuals.client.module.setting.NumberSetting;
 import com.astravisuals.client.module.setting.Setting;
@@ -286,6 +287,8 @@ public final class ConfigManager {
                     settings.addProperty(setting.getName(), b.get());
                 } else if (setting instanceof NumberSetting n) {
                     settings.addProperty(setting.getName(), n.get());
+                } else if (setting instanceof KeySetting k) {
+                    settings.addProperty(setting.getName(), k.get());
                 } else if (setting instanceof ModeSetting mode) {
                     settings.addProperty(setting.getName(), mode.getIndex());
                 }
@@ -358,6 +361,7 @@ public final class ConfigManager {
                         JsonElement v = settings.get(setting.getName());
                         if (setting instanceof BooleanSetting b) b.set(v.getAsBoolean());
                         else if (setting instanceof NumberSetting n) n.set(v.getAsFloat());
+                        else if (setting instanceof KeySetting k) k.set(v.getAsInt());
                         else if (setting instanceof ModeSetting mode) mode.setIndex(v.getAsInt());
                     }
                 }

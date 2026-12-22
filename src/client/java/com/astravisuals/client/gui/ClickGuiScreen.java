@@ -23,6 +23,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2fStack;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.lwjgl.glfw.GLFW;
 
 import java.time.Instant;
@@ -92,6 +93,8 @@ public class ClickGuiScreen extends Screen {
     private boolean bindingEmote;
     private Module expandedModule;
     private Module bindingModule;
+    /** The module action key waiting for a press. */
+    private com.astravisuals.client.module.setting.KeySetting bindingKey;
 
     private String searchQuery = "";
     private boolean searchFocused;
@@ -216,6 +219,7 @@ public class ClickGuiScreen extends Screen {
         scrollAnim.set(0f);
         lastFrameNanos = 0L;
         bindingModule = null;
+        bindingKey = null;
         searchFocused = false;
         ctxOpen = false;
         closing = false;
@@ -1581,6 +1585,7 @@ public class ClickGuiScreen extends Screen {
     private void inspect(Module module) {
         expandedModule = module;
         bindingModule = null;
+        bindingKey = null;
         dropdown = null;
         draggedSlider = null;
         if (module != null) {
@@ -1659,6 +1664,19 @@ public class ClickGuiScreen extends Screen {
                     m(Theme.mix(INK, MUTED, sel)), s(11f));
             RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, "Toggle", segX + 2f + half * 1.5f, cy,
                     m(Theme.mix(MUTED, INK, sel)), s(11f));
+            return;
+        }
+
+        if (row.setting instanceof com.astravisuals.client.module.setting.KeySetting keySetting) {
+            float cy = y + row.h / 2f;
+            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, keySetting.getName(), x, cy, m(Theme.mulAlpha(TEXT_2, a)), lab);
+            float keyW = 60f, keyX = x + w - keyW;
+            boolean listening = bindingKey == keySetting;
+            boolean over = hit(mx, my, keyX, cy - 11f, keyW, 22f);
+            RenderUtils.hLine(ctx, keyX + 8f, cy + 10f, keyW - 16f, m(over || listening ? INK : LINE_HI));
+            String keyName = listening ? "..." : keyLabel(keySetting.get());
+            RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, RenderUtils.clip(font, keyName, keyW - 10f, s(11f)),
+                    keyX + keyW / 2f, cy, m(listening ? INK : Theme.mulAlpha(INK, a)), s(11f));
             return;
         }
 
@@ -2184,6 +2202,7 @@ public class ClickGuiScreen extends Screen {
                     else bindingEmote = true;
                     searchFocused = configInputFocused = false;
                     bindingModule = null;
+                    bindingKey = null;
                     return true;
                 }
                 if (i == 2) {
@@ -2320,6 +2339,11 @@ public class ClickGuiScreen extends Screen {
         return h;
     }
 
+    private static String keyLabel(int key) {
+        if (key <= 0) return "None";
+        return InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString();
+    }
+
     private static float rowHeight(Setting setting) {
         return setting instanceof NumberSetting ? 38f : 29f;
     }
@@ -2439,8 +2463,16 @@ public class ClickGuiScreen extends Screen {
             float keyX = segX - 8f - keyW;
             if (mx >= keyX && mx <= keyX + keyW) {
                 bindingModule = bindingModule == module ? null : module;
+                bindingKey = null;
             } else if (mx >= segX && mx <= segX + segW) {
                 module.setBindMode(mx < segX + segW / 2f ? Module.BindMode.HOLD : Module.BindMode.TOGGLE);
+            }
+            return;
+        }
+        if (setting instanceof com.astravisuals.client.module.setting.KeySetting keySetting) {
+            if (mx >= rowX + rowW - 60f) {
+                bindingKey = bindingKey == keySetting ? null : keySetting;
+                bindingModule = null;
             }
             return;
         }
@@ -2558,7 +2590,7 @@ public class ClickGuiScreen extends Screen {
             if (key != GLFW.GLFW_KEY_ESCAPE) com.astravisuals.client.AstraClient.bindGuiKey(event);
             return true;
         }
-        if (!paletteOpen && !searchFocused && !configInputFocused && bindingModule == null
+        if (!paletteOpen && !searchFocused && !configInputFocused && bindingModule == null && bindingKey == null
                 && com.astravisuals.client.AstraClient.matchesGuiKey(event)) {
             onClose();
             return true;
@@ -2568,7 +2600,7 @@ public class ClickGuiScreen extends Screen {
             dropdown = null;
             return true;
         }
-        if (expandedModule != null && bindingModule == null && !searchFocused && key == GLFW.GLFW_KEY_ESCAPE) {
+        if (expandedModule != null && bindingModule == null && bindingKey == null && !searchFocused && key == GLFW.GLFW_KEY_ESCAPE) {
             inspect(null);
             return true;
         }
@@ -2605,6 +2637,12 @@ public class ClickGuiScreen extends Screen {
             return true;
         }
 
+        if (bindingKey != null) {
+            bindingKey.set(key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_BACKSPACE ? GLFW.GLFW_KEY_UNKNOWN : key);
+            bindingKey = null;
+            return true;
+        }
+
         if (bindingModule != null) {
             if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_BACKSPACE) {
                 bindingModule.setKey(GLFW.GLFW_KEY_UNKNOWN);
@@ -2612,6 +2650,7 @@ public class ClickGuiScreen extends Screen {
                 bindingModule.setKey(key);
             }
             bindingModule = null;
+            bindingKey = null;
             return true;
         }
 
