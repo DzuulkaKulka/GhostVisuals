@@ -34,18 +34,21 @@ public class BossBarMixin {
         astravisuals$stash.clear();
         if (!Combat.enabled) astravisuals$previous.clear();
         else {
+            boolean combatBar = false;
             if (!astravisuals$previous.isEmpty()) astravisuals$previous.keySet().retainAll(events.keySet());
             Iterator<Map.Entry<UUID, LerpingBossEvent>> it = events.entrySet().iterator();
             while (it.hasNext()) {
                 Map.Entry<UUID, LerpingBossEvent> e = it.next();
                 String name = e.getValue().getName().getString();
                 if (Combat.matches(name)) {
+                    combatBar = true;
                     if (!name.equals(astravisuals$previous.put(e.getKey(), name)) || Combat.secondsLeft() < 0)
-                        Combat.seen(name, 400L);
+                        Combat.seenBar(name, 400L);
                     astravisuals$stash.put(e.getKey(), e.getValue());
                     it.remove();
                 } else astravisuals$previous.remove(e.getKey());
             }
+            if (!combatBar) Combat.barGone();
         }
         BossBars.count = events.size();
         if (BossBars.mode == BossBars.HIDE_BARS && !events.isEmpty()) {

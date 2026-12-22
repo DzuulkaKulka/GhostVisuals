@@ -273,19 +273,13 @@ public final class GhostSkin {
         glass(ctx, x, y, width, height, 18, intro);
         float middle = screen.width / 2f;
 
-        boolean motion = Theme.guiAnimations();
-        double turn = motion ? System.currentTimeMillis() % 1450L / 1450.0 : 0;
-        ctx.pose().pushMatrix();
-        ctx.pose().translate(middle,y+23);
-        ctx.pose().scale(.62f,.62f);
-        AstraMark.draw(ctx,0,0,1,Theme.accent(),intro,motion);
-        ctx.pose().popMatrix();
+        double turn = System.currentTimeMillis() % 1100L / 1100.0;
         for (int i = 0; i < 10; i++) {
             double angle = Math.PI * 2 * i / 10.0;
             float age = (float) ((turn - i / 10.0 + 1.0) % 1.0);
-            float size = 1.4f + 1.2f * (1f - age);
-            RenderUtils.rounded(ctx, middle + (float) Math.cos(angle) * 14f - size / 2f,
-                    y + 23 + (float) Math.sin(angle) * 14f - size / 2f, size, size, size / 2f,
+            float size = 2.2f + 1.6f * (1f - age);
+            RenderUtils.rounded(ctx, middle + (float) Math.cos(angle) * 10f - size / 2f,
+                    y + 23 + (float) Math.sin(angle) * 10f - size / 2f, size, size, size / 2f,
                     Theme.withAlpha(Theme.accent(), (.18f + .82f * (1f - age)) * intro));
         }
         centred(ctx, Msdf.Face.MEDIUM, title, middle, y + 47, width - 24, 1.1f, white(intro));
@@ -403,7 +397,7 @@ public final class GhostSkin {
         }
         int x = w.getX(), y = w.getY(), width = w.getWidth(), height = w.getHeight();
         boolean over = w.active && (mx >= x && mx < x + width && my >= y && my < y + height || w.isFocused());
-        float radius = Math.min(7f, height / 2f);
+        float radius = height / 2f;
         float dim = w.active ? 1f : .4f;
         if (style == Style.PLAIN) {
             RenderUtils.rounded(ctx, x, y, width, height, radius, white((over ? .18f : .08f) * intro * dim));
@@ -412,7 +406,7 @@ public final class GhostSkin {
             RenderUtils.rounded(ctx, x, y, width, height, radius,
                     Theme.withAlpha(colour, (over ? .92f : .70f) * intro * dim));
         }
-        RenderUtils.border(ctx, x, y, width, height, radius, over ? Theme.accent(.8f * intro) : white(.16f * intro));
+        RenderUtils.border(ctx, x, y, width, height, radius, white((over ? .42f : .12f) * intro));
         // white letters vanish on a pale accent
         boolean pale = style == Style.PRIMARY && luminance(Theme.accent()) > .68f;
         int text = Theme.withAlpha(pale ? 0x101116 : 0xFFFFFF, (over ? 1f : .9f) * intro * dim);

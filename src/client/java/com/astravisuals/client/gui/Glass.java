@@ -73,8 +73,8 @@ public final class Glass {
 
     public static void hud(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius,
                            float alpha) {
-        float bevel = Math.clamp(Math.min(w, h) * 0.30f, 0.5f, 18f);
-        menu(ctx, x, y, w, h, radius, tint(TINT), alpha, BLUR, bevel, 0f);
+        float bevel = Math.clamp(Math.min(w, h) * 0.38f, 0.5f, 22f);
+        menu(ctx, x, y, w, h, radius, tint(.52f), alpha, 14f, bevel, 0f);
     }
 
     /**

@@ -20,7 +20,7 @@ import java.util.List;
 /** A Ghost menu page made of square tiles: an icon and a short name each. */
 public abstract class GhostGridScreen extends Screen {
 
-    private static final float TILE = 82f, GAP = 10f, TOP = 82f, BOTTOM = 44f;
+    private static final float TILE = 82f, GAP = 10f, TOP = 60f, BOTTOM = 44f;
 
     /** One line of a tile's little menu. */
     protected record Action(String label, boolean danger, Runnable run) {}
@@ -51,61 +51,6 @@ public abstract class GhostGridScreen extends Screen {
     private float scroll, scrollTarget;
     private final java.util.Map<String, Float> lift = new java.util.HashMap<>();
     private int keyboard = -1;
-    private String query = "";
-    private boolean searching, alphabetical;
-    private int resultCount;
-
-    private void resetSelection() {
-        keyboard = -1;
-        scroll = scrollTarget = 0;
-        popup = null;
-    }
-
-    private List<Tile> visibleTiles(List<Tile> source) {
-        String needle = query.strip().toLowerCase(java.util.Locale.ROOT);
-        List<Tile> results = new ArrayList<>();
-        Tile add = null;
-        for (Tile tile : source) {
-            if (tile.glyph() == -1) { add = tile; continue; }
-            if (needle.isEmpty() || tile.name().toLowerCase(java.util.Locale.ROOT).contains(needle)
-                    || tile.key().toLowerCase(java.util.Locale.ROOT).contains(needle)) results.add(tile);
-        }
-        if (alphabetical) results.sort(java.util.Comparator.comparing(Tile::name, String.CASE_INSENSITIVE_ORDER));
-        resultCount = results.size();
-        if (add != null && needle.isEmpty()) results.add(add);
-        return results;
-    }
-
-    private void toolbar(GuiGraphicsExtractor ctx, double mx, double my, float a) {
-        float x = vw / 2 - 137;
-        boolean over = inside(mx, my, x, 52, 200, 21);
-        glass(ctx, x, 52, 200, 21, 10.5f, a);
-        RenderUtils.border(ctx, x, 52, 200, 21, 10.5f, searching ? Theme.accent(.85f*a) : white((over?.36f:.13f)*a));
-        RenderUtils.lucide(ctx, Msdf.KEYBOARD, x+13, 62.5f, 11, white(.75f*a));
-        String hint = tr("Wpisz, aby wyszuka?", "Type to search");
-        String label = query.isEmpty() ? hint : fit(query, 141, .78f);
-        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, label, x+25, 62.5f, white((query.isEmpty()?.64f:1f)*a), .78f);
-        if (!query.isEmpty()) RenderUtils.lucide(ctx, Msdf.CROSS, x+188, 62.5f, 10, white(a));
-        else RenderUtils.textRight(ctx, Msdf.Face.MEDIUM, Integer.toString(resultCount), x+189, 62.5f, white(.75f*a), .74f);
-        glass(ctx, x+206, 52, 68, 21, 10.5f, a);
-        if (alphabetical || inside(mx,my,x+206,52,68,21))
-            RenderUtils.border(ctx,x+206,52,68,21,10.5f,Theme.accent(.65f*a));
-        RenderUtils.textCenteredX(ctx,Msdf.Face.MEDIUM,alphabetical ? "A - Z" : tr("Domy?lne","Default"),x+240,62.5f,white(a),.75f);
-        if (tiles.isEmpty() && !query.isBlank())
-            RenderUtils.textCenteredX(ctx,Msdf.Face.MEDIUM,tr("Brak wynik?w","No matches"),vw/2,(TOP+vh-BOTTOM)/2,white(.8f*a),1f);
-    }
-
-    @Override
-    public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
-        if (popup != null || !event.isAllowedChatCharacter()) return false;
-        if (query.length() < 64) {
-            searching = true;
-            query += event.codepointAsString();
-            resetSelection();
-            tiles = visibleTiles(tiles());
-        }
-        return true;
-    }
     private int lastMouseX = -1, lastMouseY = -1;
     private Tile popup;
     private float popupX, popupY;
@@ -224,8 +169,7 @@ public abstract class GhostGridScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         layout();
-        tiles = visibleTiles(tiles());
-        if (keyboard >= tiles.size()) keyboard = -1;
+        tiles = tiles();
         buttons = buttons();
         long now = System.nanoTime();
         float dt = Math.min(.1f, (now - last) / 1e9f);
@@ -269,7 +213,6 @@ public abstract class GhostGridScreen extends Screen {
             }
         }
 
-        toolbar(ctx, mx, my, intro);
         int hover = popup != null ? -1 : keyboard >= 0 ? keyboard : tileAt(mx, my);
         ctx.enableScissor(0, (int) TOP - 2, (int) Math.ceil(vw), (int) (vh - BOTTOM));
         for (int i = 0; i < tiles.size(); i++) {
@@ -313,16 +256,12 @@ public abstract class GhostGridScreen extends Screen {
 
     private void drawTile(GuiGraphicsExtractor ctx, Tile tile, float x, float y, float alpha, float up,
                           double mx, double my) {
-        RenderUtils.rounded(ctx, x, y+2+up, TILE, TILE, 15f, Theme.withAlpha(0x040610, .28f*alpha));
         glass(ctx, x, y, TILE, TILE, 15f, alpha);
-        RenderUtils.rounded(ctx,x,y,TILE,TILE,15f,Theme.withAlpha(0x090B18,.20f*alpha));
-        if (tile.glyph() == -1) RenderUtils.border(ctx,x,y,TILE,TILE,15f,Theme.accent(.42f*alpha));
         if (up > .02f) {
             RenderUtils.rounded(ctx, x, y, TILE, TILE, 15f, white(.07f * up * alpha));
             RenderUtils.border(ctx, x, y, TILE, TILE, 15f, Theme.withAlpha(Theme.accent(), .85f * up * alpha));
         }
-        float size = 40f + 4f*up, ix = x + (TILE - size) / 2f, iy = y + 31f - size/2;
-        RenderUtils.rounded(ctx,ix-1,iy-1,size+2,size+2,11f,Theme.accent((.13f+.18f*up)*alpha));
+        float size = 42f, ix = x + (TILE - size) / 2f, iy = y + 10f;
         float cx = x + TILE / 2f, cy = iy + size / 2f;
         if (tile.icon() != null) {
             ImgSdf.draw(ctx, tile.icon(), ix, iy, size, size, 10f, white(alpha));
@@ -344,10 +283,9 @@ public abstract class GhostGridScreen extends Screen {
                 y + (oneLine ? 67f : 62f), white(alpha), .72f);
         if (!oneLine) {
             RenderUtils.textCenteredX(ctx, Msdf.Face.REGULAR, fit(tile.sub(), TILE - 10f, .58f), cx, y + 72.5f,
-                    white(.82f * alpha), .58f);
+                    white(.55f * alpha), .58f);
         }
         if (tile.dot() != 0) {
-            RenderUtils.rounded(ctx, x + 6f, y + 6f, 9f, 9f, 4.5f, Theme.withAlpha(tile.dot(), .22f*alpha));
             RenderUtils.rounded(ctx, x + 8f, y + 8f, 5f, 5f, 2.5f, Theme.withAlpha(tile.dot(), alpha));
         }
         if (up > .3f && !tile.actions().isEmpty()) {
@@ -390,7 +328,7 @@ public abstract class GhostGridScreen extends Screen {
     private static String fit(String text, float room, float size) {
         if (RenderUtils.stringWidth(Msdf.Face.MEDIUM, text) * size <= room) return text;
         int n = text.length();
-        while (n > 1 && RenderUtils.stringWidth(Msdf.Face.MEDIUM, text.substring(0, n) + "…") * size > room) n = text.offsetByCodePoints(n, -1);
+        while (n > 1 && RenderUtils.stringWidth(Msdf.Face.MEDIUM, text.substring(0, n) + "…") * size > room) n--;
         return text.substring(0, n).stripTrailing() + "…";
     }
 
@@ -410,15 +348,6 @@ public abstract class GhostGridScreen extends Screen {
                 click();
                 tile.actions().get(row).run().run();
             }
-            return true;
-        }
-        float start = vw / 2 - 137;
-        searching = inside(mx, my, start, 52, 200, 21);
-        if (event.button() == 0 && (searching || inside(mx,my,start+206,52,68,21))) {
-            if (!searching) alphabetical = !alphabetical;
-            else if (mx > start+176) query = "";
-            resetSelection();
-            tiles = visibleTiles(tiles());
             return true;
         }
         int index = tileAt(mx, my);
@@ -482,17 +411,6 @@ public abstract class GhostGridScreen extends Screen {
             popup = null;
             return true;
         }
-        if (popup != null) return true;
-        if (key == GLFW.GLFW_KEY_ESCAPE && (searching || !query.isEmpty())
-                || key == GLFW.GLFW_KEY_BACKSPACE && !query.isEmpty()) {
-            query = key == GLFW.GLFW_KEY_ESCAPE ? "" : query.substring(0, query.offsetByCodePoints(query.length(), -1));
-            searching = key != GLFW.GLFW_KEY_ESCAPE;
-            resetSelection();
-            tiles = visibleTiles(tiles());
-            return true;
-        }
-        if (keyboard < 0 && !query.isBlank() && resultCount == 1
-                && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)) keyboard = 0;
         int step = switch (key) {
             case GLFW.GLFW_KEY_RIGHT, GLFW.GLFW_KEY_TAB -> 1;
             case GLFW.GLFW_KEY_LEFT -> -1;
