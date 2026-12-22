@@ -34,6 +34,7 @@ public class ModuleManager {
         register(new com.astravisuals.client.module.modules.player.FakePlayer());
         register(new com.astravisuals.client.module.modules.visuals.KillEffects());
         register(new com.astravisuals.client.module.modules.visuals.TargetEffects());
+        register(new com.astravisuals.client.module.modules.visuals.HandChams());
         register(new com.astravisuals.client.module.modules.visuals.ChinaHat());
         register(new com.astravisuals.client.module.modules.visuals.Trails());
         register(new com.astravisuals.client.module.modules.visuals.JumpCircles());
