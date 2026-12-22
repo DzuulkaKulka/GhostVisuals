@@ -16,8 +16,26 @@ float roundedBoxSDF(vec2 p, vec2 b, float r) {
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
 }
 
+float shape(vec2 p) {
+#ifdef HUMP
+    // Same outline as the glass shader: a panel with a soft hill under it.
+    int data = int(cornerRadius * 16.0 + 0.5);
+    float depth = float(data & 127) / 8.0;
+    float bumpHalf = float(data >> 7) / 2.0;
+    float pillH = halfSize.y * 2.0 - depth;
+    float bumpH = (depth + pillH * 0.5) * 0.5;
+    float a = roundedBoxSDF(p + vec2(0.0, depth * 0.5), vec2(halfSize.x, pillH * 0.5), min(pillH * 0.5, 18.0));
+    float b = roundedBoxSDF(p - vec2(0.0, halfSize.y - bumpH), vec2(bumpHalf, bumpH), min(8.0, bumpHalf));
+    float k = max(min(7.0, depth), 0.001);
+    float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+    return mix(b, a, h) - k * h * (1.0 - h);
+#else
+    return roundedBoxSDF(p, halfSize, cornerRadius);
+#endif
+}
+
 void main() {
-    float dist = roundedBoxSDF(localPos, halfSize, cornerRadius);
+    float dist = shape(localPos);
     float aa = max(0.5 * fwidth(dist), 0.0001);
 
     float coverage;

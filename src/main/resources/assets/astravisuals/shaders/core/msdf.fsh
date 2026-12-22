@@ -30,16 +30,12 @@ void main() {
 
     vec3 ink = textColor.rgb;
 #ifdef LYRIC_CONTRAST
-    // Glassy lettering: bright rim inside the edge and a soft tinted glow outside (no black outline).
+    // Clean lettering with a faint bloom of its own colour: no dark outline or shadow.
     float d = px * sd;
-    float fill = smoothstep(-0.55, 0.45, d);
-    float rim = (1.0 - smoothstep(0.0, min(2.2, px * 0.28), d)) * fill;
-    float reach = min(3.2, px * 0.5);
+    float fill = smoothstep(-0.5, 0.5, d);
+    float reach = min(3.0, px * 0.45);
     float glow = smoothstep(-reach, 0.0, d) * (1.0 - fill);
-    vec3 body = mix(ink, vec3(1.0), 0.42 * rim);
-    vec3 halo = ink * 0.55 + vec3(0.06);
-    ink = mix(halo, body, fill);
-    a = max(fill, glow * 0.42);
+    a = max(fill, glow * glow * 0.16);
 #endif
     float alpha = textColor.a * a;
     if (alpha < 0.002) {

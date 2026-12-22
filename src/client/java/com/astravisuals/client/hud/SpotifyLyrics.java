@@ -32,6 +32,13 @@ final class SpotifyLyrics extends HudElement {
     }
 
     @Override public void measure(Minecraft mc, boolean editor) {
+        // Attached to the island: it draws the line there instead.
+        Island island = HudManager.get().island();
+        if (island.isShown() && island.lyricsMode() != Island.LYRICS_OFF) {
+            w = h = 0;
+            last = null;
+            return;
+        }
         MediaBridge media = MediaBridge.get();
         Lyrics lyrics = Lyrics.get();
         lyrics.enabled = Theme.lyrics();
