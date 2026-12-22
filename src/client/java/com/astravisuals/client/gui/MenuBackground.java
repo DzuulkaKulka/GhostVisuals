@@ -51,7 +51,7 @@ final class MenuBackground {
     /** The planet's current displacement, only while the main menu draws. */
     private static PlanetPoke pushed;
 
-    /** @param choice index into {@code MainMenu.BACKGROUNDS} */
+    /** @param choice index into {@code MenuOptions.BACKGROUNDS} */
     static void draw(GuiGraphicsExtractor ctx, int width, int height, int choice) {
         draw(ctx, width, height, choice, true);
     }

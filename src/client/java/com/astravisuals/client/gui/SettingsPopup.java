@@ -23,11 +23,11 @@ public class SettingsPopup {
     private static final float SEG_Y = 206f, SEG_H = 30f;
     private static final float SCALE_Y = 270f;
     private static final float VOL_Y = 318f;
-    private static final float ROW_Y = 340f, ROW_H = 34f;
+    private static final float ROW_Y = 340f, ROW_H = 28f;
     private static final float RESET_Y = 482f, RESET_H = 34f;
 
     private static final String[] BACKGROUNDS = {"Solid", "Blur", "Liquid Glass", "Liquid Glass 2.0"};
-    private static final String[] ROWS = {"Animations", "Toggle sound", "Song lyrics", "Discord status"};
+    private static final String[] ROWS = {"Animations", "Toggle sound", "Song lyrics", "Discord status", "Main menu"};
 
     private float progress;
     private long frameNanos;
@@ -41,7 +41,7 @@ public class SettingsPopup {
     private final Animation segment = new Animation(EDGES[Theme.background()]);
     private final Animation selectionWidth = new Animation(EDGES[Theme.background()+1]-EDGES[Theme.background()]);
     private float opticsX() { return x - W - 12; }
-    private final Animation[] knobs = {new Animation(0f), new Animation(0f), new Animation(0f), new Animation(0f)};
+    private final Animation[] knobs = {new Animation(0f), new Animation(0f), new Animation(0f), new Animation(0f), new Animation(0f)};
     private final Animation[] swatches = new Animation[Theme.PRESETS.length];
     private final Animation closeHover = new Animation(0f);
     private final Animation resetHover = new Animation(0f);
@@ -222,7 +222,7 @@ public class SettingsPopup {
         slider(ctx, y + VOL_Y, volume, ox, al);
 
         // ── switches ──
-        boolean[] on = {Theme.guiAnimations(), Theme.toggleSounds(), Theme.lyrics(), Theme.discordStatus()};
+        boolean[] on = {Theme.guiAnimations(), Theme.toggleSounds(), Theme.lyrics(), Theme.discordStatus(), MenuOptions.enabled()};
         for (int i = 0; i < ROWS.length; i++) {
             e = entrance(4 + i);
             al = a * e;
@@ -241,7 +241,7 @@ public class SettingsPopup {
             RenderUtils.dot(ctx, tx + 10f + 16f * t, mid, 7.5f, col(dot, al));
         }
 
-        e = entrance(8);
+        e = entrance(9);
         al = a * e;
         ox = (1f - e) * 26f;
         float rv = resetHover.update(over(mx, my, x + PAD, y + RESET_Y, trackW(), RESET_H) ? 1f : 0f, dt, 22f);
@@ -355,7 +355,8 @@ public class SettingsPopup {
                 if (i == 0) Theme.setGuiAnimations(!Theme.guiAnimations());
                 else if (i == 1) Theme.setToggleSounds(!Theme.toggleSounds());
                 else if (i == 2) Theme.setLyrics(!Theme.lyrics());
-                else Theme.setDiscordStatus(!Theme.discordStatus());
+                else if (i == 3) Theme.setDiscordStatus(!Theme.discordStatus());
+                else MenuOptions.setEnabled(!MenuOptions.enabled());
                 return true;
             }
         }
@@ -368,6 +369,7 @@ public class SettingsPopup {
             Theme.setToggleSounds(true);
             Theme.setLyrics(true);
             Theme.setDiscordStatus(true);
+            MenuOptions.setEnabled(true);
         }
         return true;
     }

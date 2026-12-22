@@ -3,9 +3,6 @@ package com.astravisuals.client.gui;
 import com.astravisuals.client.Version;
 import com.astravisuals.client.hud.Lyrics;
 import com.astravisuals.client.hud.MediaBridge;
-import com.astravisuals.client.module.Module;
-import com.astravisuals.client.module.ModuleManager;
-import com.astravisuals.client.module.modules.visuals.MainMenu;
 import com.mojang.realmsclient.RealmsMainScreen;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
@@ -64,16 +61,8 @@ public class GhostMenuScreen extends Screen {
         super(Component.literal("GhostVisuals"));
     }
 
-    private static MainMenu module() {
-        for (Module m : ModuleManager.getInstance().getModules()) {
-            if (m instanceof MainMenu menu) return menu;
-        }
-        return null;
-    }
-
     static boolean wanted() {
-        MainMenu menu = module();
-        return !classic && menu != null && menu.isEnabled() && !Minecraft.getInstance().isDemo();
+        return !classic && MenuOptions.enabled() && !Minecraft.getInstance().isDemo();
     }
 
     /** Called for every screen change. */
@@ -100,8 +89,7 @@ public class GhostMenuScreen extends Screen {
     private static final float BACK_X = 8f, BACK_Y = 5f, BACK_H = 20f;
 
     private static boolean offersReturn(Screen screen) {
-        MainMenu menu = module();
-        return classic && menu != null && menu.isEnabled() && screen.getClass() == TitleScreen.class
+        return classic && MenuOptions.enabled() && screen.getClass() == TitleScreen.class
                 && !Minecraft.getInstance().isDemo();
     }
 
@@ -216,8 +204,7 @@ public class GhostMenuScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
-        MainMenu menu = module();
-        MenuBackground.draw(ctx, width, height, menu == null ? 0 : menu.background().getIndex(), planet);
+        MenuBackground.draw(ctx, width, height, MenuOptions.background().getIndex(), planet);
         // soft shade behind the words
         for (int i = 0; i < 40; i++) {
             int x0 = Math.round(width * .55f * i / 40f), x1 = Math.round(width * .55f * (i + 1) / 40f);
@@ -329,12 +316,10 @@ public class GhostMenuScreen extends Screen {
     private String backgroundName(int i) {
         if (i == 0) return "Auto";
         if (i == 1) return tr("Kolor motywu", "Accent color");
-        return MainMenu.BACKGROUNDS[i];
+        return MenuOptions.BACKGROUNDS[i];
     }
 
     private void switcher(GuiGraphicsExtractor ctx, double mx, double my, float intro) {
-        MainMenu menu = module();
-        if (menu == null) return;
         float x = LEFT - 13, y = vh - 34, w = 150, h = 21;
         glass(ctx, x, y, w, h, h / 2f, intro);
         boolean over = inside(mx, my, x, y, w, h);
@@ -343,7 +328,7 @@ public class GhostMenuScreen extends Screen {
         RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, "›", x + w - 12, y + h / 2f - .5f,
                 white((over && mx >= x + w / 2f ? 1f : .5f) * intro), 1.2f);
         RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, tr("Tło: ", "Background: ")
-                + backgroundName(menu.background().getIndex()), x + w / 2f, y + h / 2f, white(.9f * intro), .82f);
+                + backgroundName(MenuOptions.background().getIndex()), x + w / 2f, y + h / 2f, white(.9f * intro), .82f);
         boolean overClassic = inside(mx, my, x + w + 8, y, classicWidth(), h);
         RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, classicLabel(), x + w + 12, y + h / 2f,
                 white((overClassic ? .95f : .42f) * intro), .76f);
@@ -484,8 +469,7 @@ public class GhostMenuScreen extends Screen {
     }
 
     private boolean planetShown() {
-        MainMenu menu = module();
-        return menu != null && MenuBackground.hasPlanet(menu.background().getIndex());
+        return MenuBackground.hasPlanet(MenuOptions.background().getIndex());
     }
 
     @Override
@@ -522,10 +506,9 @@ public class GhostMenuScreen extends Screen {
             run(entry);
             return true;
         }
-        MainMenu menu = module();
         float x = LEFT - 13, y = vh - 34;
-        if (menu != null && inside(mx, my, x, y, 150, 21)) {
-            menu.background().cycle(mx < x + 75 ? -1 : 1);
+        if (inside(mx, my, x, y, 150, 21)) {
+            MenuOptions.background().cycle(mx < x + 75 ? -1 : 1);
             click();
             return true;
         }
