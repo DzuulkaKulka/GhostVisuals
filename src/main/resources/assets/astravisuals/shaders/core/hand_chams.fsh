@@ -40,6 +40,24 @@ float hand(vec2 uv) {
     return step(1e-7, texture(DepthSampler, uv).r);
 }
 
+// One layer of twinkling stars: a round core with a halo, optionally with four thin rays.
+vec3 stars(vec2 p, float t, float scale, float amount, float size, float rays) {
+    vec2 g = p * scale;
+    vec2 cell = floor(g);
+    if (hash(cell) > amount) return vec3(0.0);
+    vec2 d = fract(g) - 0.5 - (vec2(hash(cell + 3.1), hash(cell + 5.7)) - 0.5) * 0.3;
+    float seed = hash(cell + 9.4);
+    float twinkle = 0.25 + 0.75 * pow(0.5 + 0.5 * sin(t * (1.3 + 2.2 * seed) + seed * 40.0), 2.0);
+    float r = length(d) / size;
+    float light = exp(-r * r) + 0.35 * exp(-r * 0.9) * smoothstep(0.34, 0.1, length(d));
+    vec2 ad = abs(d);
+    float len = 0.34 * (0.55 + 0.45 * twinkle);
+    float cross_ = exp(-ad.x * 55.0) * pow(max(1.0 - ad.y / len, 0.0), 2.0)
+                 + exp(-ad.y * 55.0) * pow(max(1.0 - ad.x / len, 0.0), 2.0);
+    vec3 tint = seed < 0.5 ? vec3(0.80, 0.90, 1.0) : (seed < 0.8 ? vec3(1.0, 0.80, 1.0) : vec3(1.0, 0.95, 0.80));
+    return mix(tint, vec3(1.0), clamp(1.0 - r * 0.6, 0.0, 1.0)) * (light + cross_ * rays) * twinkle;
+}
+
 vec3 material(int style, vec2 p, float t) {
     if (style == 1) { // liquid metal
         vec2 q = vec2(fbm(p * 3.0 + vec2(t * 0.25, 0.0)), fbm(p * 3.0 + vec2(5.2, -t * 0.21)));
@@ -74,9 +92,7 @@ vec3 material(int style, vec2 p, float t) {
     float cloud = fbm(p * 3.0 + fbm(p * 2.0 - t * 0.05) * 2.0 + vec2(t * 0.04, 0.0));
     vec3 c = mix(vec3(0.03, 0.01, 0.10), vec3(0.45, 0.10, 0.70), smoothstep(0.3, 0.75, cloud));
     c = mix(c, vec3(0.10, 0.55, 0.95), smoothstep(0.55, 0.9, fbm(p * 4.0 - vec2(t * 0.06, 3.0))));
-    vec2 cell = floor((p + vec2(t * 0.01, 0.0)) * 90.0);
-    float star = step(0.975, hash(cell)) * (0.5 + 0.5 * sin(t * 3.0 + hash(cell + 7.0) * 40.0));
-    return c + vec3(star);
+    return c;
 }
 
 void main() {
@@ -93,6 +109,12 @@ void main() {
             float light = dot(c, vec3(0.299, 0.587, 0.114));
             vec3 paint = material(style, p, t) * (0.62 + 0.75 * light);
             c = mix(c, clamp(paint, 0.0, 1.0), Look.z);
+            if (style == 5) { // stars keep their full brightness on dark sides of the hand
+                vec3 sky = stars(p + vec2(t * 0.006, t * 0.003), t, 13.0, 0.45, 0.055, 1.0)
+                         + stars(p + vec2(t * 0.011, 0.0) + 3.7, t, 29.0, 0.30, 0.075, 0.0) * 0.85
+                         + stars(p + vec2(t * 0.017, 0.0) + 8.2, t, 70.0, 0.14, 0.12, 0.0) * 0.55;
+                c = 1.0 - (1.0 - c) * (1.0 - clamp(sky * Look.z, 0.0, 1.0));
+            }
         } else {
             c = mix(c, c * 0.5 + Tint.rgb * 0.35, Look.z);
         }
