@@ -1732,7 +1732,7 @@ public class ClickGuiScreen extends Screen {
         }
     }
 
-    private static final float SWATCH_STEP = 17f, HUE_AT = SWATCH_STEP * 4f + 4f;
+    private static final float SWATCH_STEP = 18f, HUE_AT = SWATCH_STEP * 4f + 6f;
 
     /** Name and picked colour on top; below: automatic, rainbow, white, black and a hue bar. */
     private void drawColorRow(GuiGraphicsExtractor ctx, ColorSetting color, float x, float y, float w, float a, float lab) {
@@ -1746,31 +1746,41 @@ public class ClickGuiScreen extends Screen {
 
         int[] choices = {ColorSetting.AUTO, ColorSetting.RAINBOW, 0xFFFFFF, 0};
         for (int i = 0; i < choices.length; i++) {
-            float cx = x + 7f + i * SWATCH_STEP;
-            RenderUtils.dot(ctx, cx, cy, value == choices[i] ? 7.5f : 6f, m(value == choices[i] ? INK : LINE_HI));
+            float cx = x + 8f + i * SWATCH_STEP;
+            // the picked one gets a thin ring with a gap around it
+            if (value == choices[i]) RenderUtils.border(ctx, cx - 8f, cy - 8f, 16f, 16f, 8f, m(INK), 1.3f);
             if (choices[i] == ColorSetting.RAINBOW) {
-                RenderUtils.roundedGradient(ctx, cx - 5f, cy - 5f, 5f, 10f, 2.5f, m(0xFFFF4D5E), m(0xFFFFD24A));
-                RenderUtils.roundedGradient(ctx, cx, cy - 5f, 5f, 10f, 2.5f, m(0xFF4DE88A), m(0xFF5A8CFF));
+                Sdf.drawStops(ctx, cx - 5.5f, cy - 5.5f, 11f, 11f, 5.5f, hueStops());
             } else {
-                RenderUtils.dot(ctx, cx, cy, 5f, m(0xFF000000 | (choices[i] == ColorSetting.AUTO ? auto : choices[i])));
+                RenderUtils.dot(ctx, cx, cy, 5.5f, m(0xFF000000 | (choices[i] == ColorSetting.AUTO ? auto : choices[i])));
                 if (choices[i] == ColorSetting.AUTO) {
-                    RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, "A", cx, cy, m(0xFF101216), s(8f));
+                    RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, "A", cx, cy,
+                            m(luminance(auto) > 150 ? 0xFF101216 : 0xFFFFFFFF), s(8f));
                 }
             }
+            if (choices[i] == 0) RenderUtils.border(ctx, cx - 5.5f, cy - 5.5f, 11f, 11f, 5.5f, m(0x73FFFFFF), 1f);
         }
 
         float bx = x + HUE_AT, bw = w - HUE_AT;
-        int parts = 36;
-        for (int i = 0; i < parts; i++) {
-            RenderUtils.rounded(ctx, bx + bw * i / parts, cy - 4f, bw / parts + 0.6f, 8f, 0f,
-                    m(0xFF000000 | ColorSetting.hueColor(i / (float) parts)));
-        }
+        Sdf.drawStops(ctx, bx, cy - 4f, bw, 8f, 4f, hueStops());
         if (value > 0 && value != 0xFFFFFF) {
             float[] hsb = java.awt.Color.RGBtoHSB(value >> 16 & 255, value >> 8 & 255, value & 255, null);
             float kx = bx + bw * clamp01(hsb[0]);
+            RenderUtils.shadow(ctx, kx - 7f, cy - 7f, 14f, 14f, 7f, 3, 0x000000, 0.4f * a);
             RenderUtils.dot(ctx, kx, cy, 7f, m(INK));
             RenderUtils.dot(ctx, kx, cy, 5f, m(0xFF000000 | value));
         }
+    }
+
+    private static int luminance(int rgb) {
+        return ((rgb >> 16 & 255) * 3 + (rgb >> 8 & 255) * 6 + (rgb & 255)) / 10;
+    }
+
+    /** The six corners of the colour circle and red again; in between them the hues change linearly. */
+    private int[] hueStops() {
+        int[] stops = new int[7];
+        for (int i = 0; i < stops.length; i++) stops[i] = m(0xFF000000 | ColorSetting.hueColor(i / 6f));
+        return stops;
     }
 
     // ═════════════════════════════════════════════════════════════════
