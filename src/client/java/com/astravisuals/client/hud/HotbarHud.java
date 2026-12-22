@@ -1,6 +1,5 @@
 package com.astravisuals.client.hud;
 
-import com.astravisuals.client.gui.Msdf;
 import com.astravisuals.client.gui.RenderUtils;
 import com.astravisuals.client.module.setting.BooleanSetting;
 import net.minecraft.client.AttackIndicatorStatus;
@@ -13,6 +12,9 @@ import net.minecraft.world.item.ItemStack;
 /** The nine item slots on a glass panel; hearts, food and experience follow it (see HotbarMixin). */
 final class HotbarHud extends HudElement {
     private static final int SLOT = 20, WIDTH = 182, HEIGHT = 22;
+
+    /** Raises the stack counts so they stay clear of the white bar under the selected slot. */
+    private static final int COUNT_LIFT = 2;
 
     private float selected = -1f;
 
@@ -53,16 +55,16 @@ final class HotbarHud extends HudElement {
         if (!off.isEmpty()) {
             int left = rightHanded ? -HEIGHT - 5 : WIDTH + 5;
             HudStyle.panel(ctx, left, 0, HEIGHT, HEIGHT, alpha);
-            item(ctx, mc, player, off, left + 3, 3, 10);
+            item(ctx, mc, player, off, left + 3, 3, 10, COUNT_LIFT);
         }
         for (int i = 0; i < 9; i++)
-            item(ctx, mc, player, player.getInventory().getItem(i), 3 + i * SLOT, 3, i + 1);
+            item(ctx, mc, player, player.getInventory().getItem(i), 3 + i * SLOT, 3, i + 1, COUNT_LIFT);
         attackCharge(ctx, mc, rightHanded ? WIDTH + 4 : -8, alpha);
         pose.popMatrix();
     }
 
-    /** Same pop when an item is picked up, durability bar as the game, with a compact count. */
-    static void item(GuiGraphicsExtractor ctx, Minecraft mc, Player player, ItemStack stack, int x, int y, int seed) {
+    /** Same pop when an item is picked up, durability bar and count in the game's own font. */
+    static void item(GuiGraphicsExtractor ctx, Minecraft mc, Player player, ItemStack stack, int x, int y, int seed, int lift) {
         if (stack.isEmpty()) return;
         float pop = stack.getPopTime() - mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         var pose = ctx.pose();
@@ -75,15 +77,12 @@ final class HotbarHud extends HudElement {
         }
         ctx.item(player, stack, x, y, seed);
         if (pop > 0f) pose.popMatrix();
-        // durability and cooldown stay the game's; the count is ours, small enough to stay inside the slot
+        // durability and cooldown are drawn by the game; the count is placed here so it can be lifted
         ctx.itemDecorations(mc.font, stack, x, y, "");
-        if (stack.getCount() > 1) count(ctx, Integer.toString(stack.getCount()), x + 16.5f, y + 13.5f);
-    }
-
-    private static void count(GuiGraphicsExtractor ctx, String text, float right, float cy) {
-        float em = 6.5f, left = right - HudStyle.width(Msdf.Face.MEDIUM, text, em);
-        HudStyle.text(ctx, Msdf.Face.MEDIUM, text, left + .5f, cy + .5f, 0xC0000000, em);
-        HudStyle.text(ctx, Msdf.Face.MEDIUM, text, left, cy, HudStyle.INK, em);
+        if (stack.getCount() > 1) {
+            String count = Integer.toString(stack.getCount());
+            ctx.text(mc.font, count, x + 17 - mc.font.width(count), y + 9 - lift, 0xFFFFFFFF, true);
+        }
     }
 
     /** Only for players who put the game's attack indicator on the hotbar. */

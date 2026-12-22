@@ -1,6 +1,5 @@
 package com.astravisuals.client.hud;
 
-import com.astravisuals.client.gui.Msdf;
 import com.astravisuals.client.gui.RenderUtils;
 import com.astravisuals.client.module.setting.BooleanSetting;
 import net.minecraft.client.Minecraft;
@@ -90,10 +89,11 @@ final class ArmorHud extends HudElement {
             pose.popMatrix();
             if (item.getCount() > 1) {
                 String count = Integer.toString(item.getCount());
-                float em = 6.5f, tw = HudStyle.width(Msdf.Face.MEDIUM, count, em);
-                float tx = cx + size / 2 - tw + 1f;
-                HudStyle.text(ctx, Msdf.Face.MEDIUM, count, tx + .6f, 15.1f, HudStyle.a(0xff000000, alpha), em);
-                HudStyle.text(ctx, Msdf.Face.MEDIUM, count, tx, 14.5f, HudStyle.a(0xffffffff, alpha), em);
+                var font = net.minecraft.client.Minecraft.getInstance().font;
+                pose.pushMatrix();
+                pose.translate(cx + size / 2 - font.width(count) + 1f, 10f);
+                ctx.text(font, count, 0, 0, HudStyle.a(0xffffffff, alpha), true);
+                pose.popMatrix();
             }
             if (!damaged(item)) continue;
             int max = item.getMaxDamage();

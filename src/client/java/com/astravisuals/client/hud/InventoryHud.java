@@ -36,7 +36,7 @@ final class InventoryHud extends HudElement {
         for (int i = 0; i < 27; i++) {
             int sx = PAD + i % 9 * SLOT, sy = PAD + i / 9 * SLOT;
             RenderUtils.rounded(ctx, sx + .5f, sy + .5f, SLOT - 1f, SLOT - 1f, 4f, HudStyle.a(0x16FFFFFF, alpha));
-            HotbarHud.item(ctx, mc, player, player.getInventory().getItem(9 + i), sx + 1, sy + 1, i + 10);
+            HotbarHud.item(ctx, mc, player, player.getInventory().getItem(9 + i), sx + 1, sy + 1, i + 10, 0);
         }
         pose.popMatrix();
     }
