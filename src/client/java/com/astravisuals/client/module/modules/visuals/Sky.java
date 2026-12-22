@@ -52,8 +52,13 @@ public final class Sky extends Module {
     private final NumberSetting fog = add(new NumberSetting("Fog", 1f, 0f, 3f, 0.05f));
     private final ColorSetting fogColor = add(new ColorSetting("Fog color"));
     private final NumberSetting darkness = add(new NumberSetting("Darkness", 0f, 0f, 1f, 0.05f));
+    private final BooleanSetting tint = add(new BooleanSetting("Tint", false));
+    private final ColorSetting tintColor = add(new ColorSetting("Tint color"));
+    private final NumberSetting tintStrength = add(new NumberSetting("Tint strength", 0.35f, 0.05f, 1f, 0.05f));
     private final ModeSetting weather = add(new ModeSetting("Weather",
             new String[]{"Game", "Clear", "Rain", "Snow", "Thunder"}, 0));
+    private final BooleanSetting prettyRain = add(new BooleanSetting("Pretty rain", true));
+    private final BooleanSetting screenDrops = add(new BooleanSetting("Screen drops", true));
     private final ModeSetting time = add(new ModeSetting("Time",
             new String[]{"Game", "Sunrise", "Noon", "Sunset", "Night", "Midnight"}, 0));
     // Use the game's own day cycle so vanilla sky colours and light match the chosen time.
@@ -78,8 +83,24 @@ public final class Sky extends Module {
     }
 
     public Sky() {
-        super("Ambience", "Sky, fog, darkness, weather and time of day", Category.VISUALS);
+        super("Ambience", "Sky, fog, tint, darkness, weather and time of day", Category.VISUALS);
         instance = this;
+        net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(RainFx::render);
+    }
+
+    /** Colour filter over the whole world: RGB in 0..1 and strength, or null while off. Automatic is the client colour. */
+    public static float[] tint() {
+        if (instance == null || !instance.isEnabled() || !instance.tint.get()) return null;
+        int rgb = instance.tintColor.rgb(com.astravisuals.client.gui.Theme.accent(), 0);
+        return new float[]{(rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, instance.tintStrength.get()};
+    }
+
+    public static boolean prettyRain() {
+        return instance != null && instance.isEnabled() && instance.prettyRain.get();
+    }
+
+    public static boolean screenDrops() {
+        return instance != null && instance.isEnabled() && instance.screenDrops.get();
     }
 
     public static boolean active() {
