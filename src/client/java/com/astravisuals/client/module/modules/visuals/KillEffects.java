@@ -3,7 +3,9 @@ package com.astravisuals.client.module.modules.visuals;
 import com.astravisuals.client.module.Category;
 import com.astravisuals.client.module.Module;
 import com.astravisuals.client.module.modules.player.FakePlayer;
+import com.astravisuals.client.gui.Theme;
 import com.astravisuals.client.module.setting.BooleanSetting;
+import com.astravisuals.client.module.setting.ModeSetting;
 import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -36,8 +38,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * A farewell for a player you see die. Client side only: a copy of the body stays standing, turns
- * white and glows, wings unfold on its back and carry it up until it fades away.
+ * A farewell for a player you see die. Client side only, in one of several kinds: an angel carries
+ * the body away, lightning strikes it, a ghost leaves it, or it goes limp and flies (see Ragdoll).
  */
 public class KillEffects extends Module {
 
@@ -51,7 +53,18 @@ public class KillEffects extends Module {
     private static final Identifier WING = Identifier.fromNamespaceAndPath("astravisuals", "angel/wing.png");
     private static final Identifier GLOW = Identifier.fromNamespaceAndPath("astravisuals", "angel/glow.png");
 
+    private static final Identifier ECHO = logo("echo"), GHOST = logo("body"), SHADE = logo("shade"), FACE = logo("face");
+    private static final int ANGEL = 0, LIGHTNING = 1, SPIRIT = 2, RAGDOLL = 3, RANDOM = 4;
+    private static final int STRIKE_AT = 3, LIGHTNING_END = 30, SPIRIT_AT = 6, SPIRIT_END = 75, LIMP_FADE = 100, LIMP_END = 120;
+
     private static KillEffects instance;
+
+    private final ModeSetting effect = new ModeSetting("Effect",
+            new String[]{"Angel", "Lightning", "Ghost", "Ragdoll", "Random"}, ANGEL);
+
+    private static Identifier logo(String name) {
+        return Identifier.fromNamespaceAndPath("astravisuals", "textures/logo/" + name + ".png");
+    }
 
     private final BooleanSetting sounds = new BooleanSetting("Sounds", true);
 
@@ -67,11 +80,15 @@ public class KillEffects extends Module {
         Vec3 at;
         float yaw;
         int age;
+        int kind;
+        Ragdoll ragdoll;
+        long seed;
     }
 
     public KillEffects() {
-        super("KillEffects", "Players you see die turn into angels", Category.VISUALS);
+        super("KillEffects", "Effects when a player you see dies", Category.VISUALS);
         instance = this;
+        add(effect);
         add(sounds);
         LevelRenderEvents.COLLECT_SUBMITS.register(this::render);
     }
@@ -149,7 +166,22 @@ public class KillEffects extends Module {
         level = mc.level;
 
         Show show = new Show();
-        Body body = new Body(level, new GameProfile(UUID.randomUUID(), victim.getGameProfile().name()), ((net.minecraft.client.player.AbstractClientPlayer) victim).getSkin());
+        show.kind = effect.getIndex() == RANDOM ? (int) (Math.random() * RANDOM) : effect.getIndex();
+        show.at = victim.position();
+        show.yaw = victim.yBodyRot;
+        show.seed = (long) (Math.random() * Long.MAX_VALUE);
+        var skin = ((net.minecraft.client.player.AbstractClientPlayer) victim).getSkin();
+        if (show.kind == RAGDOLL) {
+            Vec3 away = victim.position().subtract(mc.player.position()).multiply(1, 0, 1);
+            away = away.lengthSqr() < 1e-4 ? Vec3.ZERO : away.normalize();
+            show.ragdoll = new Ragdoll(show.at, show.yaw, skin,
+                    victim.getItemBySlot(EquipmentSlot.HEAD).copy(), victim.getItemBySlot(EquipmentSlot.CHEST).copy(),
+                    victim.getItemBySlot(EquipmentSlot.LEGS).copy(), victim.getItemBySlot(EquipmentSlot.FEET).copy(), away);
+            shows.add(show);
+            sound(show.at, SoundEvents.WIND_CHARGE_BURST.value(), 1f, 0.9f);
+            return true;
+        }
+        Body body = new Body(level, new GameProfile(UUID.randomUUID(), victim.getGameProfile().name()), skin);
         body.setId(nextId--);
         body.snapTo(victim.getX(), victim.getY(), victim.getZ(), victim.yBodyRot, 0);
         body.setYHeadRot(victim.yBodyRot);
@@ -159,10 +191,8 @@ public class KillEffects extends Module {
         body.blocksBuilding = false;
         level.addEntity(body);
         show.body = body;
-        show.at = body.position();
-        show.yaw = victim.yBodyRot;
         shows.add(show);
-        sound(show.at, SoundEvents.BEACON_ACTIVATE, 0.8f, 1.6f);
+        if (show.kind == ANGEL) sound(show.at, SoundEvents.BEACON_ACTIVATE, 0.8f, 1.6f);
         return true;
     }
 
@@ -189,9 +219,71 @@ public class KillEffects extends Module {
         }
     }
 
+    private void burst(net.minecraft.core.particles.SimpleParticleType type, Vec3 at, int count, double spread, double speed) {
+        for (int i = 0; i < count; i++) {
+            level.addParticle(type,
+                    at.x + (Math.random() - 0.5) * spread, at.y + (Math.random() - 0.5) * spread, at.z + (Math.random() - 0.5) * spread,
+                    (Math.random() - 0.5) * speed, (Math.random() - 0.5) * speed, (Math.random() - 0.5) * speed);
+        }
+    }
+
+    private boolean tickLightning(Show show, int age) {
+        Vec3 middle = show.at.add(0, 1, 0);
+        if (age == STRIKE_AT) {
+            sound(show.at, SoundEvents.LIGHTNING_BOLT_THUNDER, 3f, 1f);
+            sound(show.at, SoundEvents.LIGHTNING_BOLT_IMPACT, 2f, 1f);
+            burst(ParticleTypes.ELECTRIC_SPARK, middle, 60, 0.8, 1.4);
+        }
+        if (age > STRIKE_AT && age < 14) burst(ParticleTypes.ELECTRIC_SPARK, middle, 6, 1.0, 0.3);
+        if (age == 14) {
+            remove(show.body);
+            burst(ParticleTypes.LARGE_SMOKE, middle, 30, 0.9, 0.05);
+            burst(ParticleTypes.POOF, middle, 15, 0.7, 0.1);
+        }
+        return age >= LIGHTNING_END;
+    }
+
+    private boolean tickSpirit(Show show, int age) {
+        if (age == SPIRIT_AT) {
+            sound(show.at, SoundEvents.SOUL_ESCAPE.value(), 2f, 1f);
+            sound(show.at, SoundEvents.ALLAY_AMBIENT_WITHOUT_ITEM, 1.5f, 0.8f);
+        }
+        if (age == 18) {
+            remove(show.body);
+            burst(ParticleTypes.POOF, show.at.add(0, 0.9, 0), 25, 0.9, 0.08);
+        }
+        Vec3 ghost = show.at.add(0, ghostHeight(age), 0);
+        if (age > SPIRIT_AT && age < SPIRIT_END - 12 && age % 3 == 0) burst(ParticleTypes.SOUL, ghost.add(0, -0.5, 0), 1, 0.4, 0.02);
+        if (age == SPIRIT_END - 4) burst(ParticleTypes.END_ROD, ghost, 24, 0.5, 0.25);
+        return age >= SPIRIT_END;
+    }
+
+    private static double ghostHeight(float age) {
+        double f = Math.max(0, (age - SPIRIT_AT) / (double) (SPIRIT_END - SPIRIT_AT));
+        return 1.1 + 0.9 * smooth(SPIRIT_AT, 22, age) + 3.2 * Math.pow(f, 1.8);
+    }
+
+    private boolean tickRagdoll(Show show, int age) {
+        if (show.ragdoll.tick(level)) sound(show.ragdoll.middle(), SoundEvents.PLAYER_BIG_FALL, 1.5f, 0.8f);
+        if (age < LIMP_END) return false;
+        burst(ParticleTypes.POOF, show.ragdoll.middle(), 25, 1.2, 0.06);
+        return true;
+    }
+
     /** @return true once the show is over */
     private boolean tick(Show show) {
         int age = ++show.age;
+        if (show.kind == RAGDOLL) return tickRagdoll(show, age);
+        if (show.kind == LIGHTNING) {
+            boolean over = tickLightning(show, age);
+            if (over) remove(show.body);
+            return over;
+        }
+        if (show.kind == SPIRIT) {
+            boolean over = tickSpirit(show, age);
+            if (over) remove(show.body);
+            return over;
+        }
         Vec3 middle = show.at.add(0, 1 + lift(age), 0);
         if (age == WHITE_TICKS) remove(show.body);
         if (age == WINGS_AT) sound(show.at, SoundEvents.AMETHYST_BLOCK_CHIME, 2f, 0.8f);
@@ -215,6 +307,18 @@ public class KillEffects extends Module {
         Vec3 camera = mc.gameRenderer.mainCamera().position();
         for (Show show : shows) {
             float age = show.age + partial;
+            if (show.kind == RAGDOLL) {
+                show.ragdoll.render(ctx, partial, 1 - smooth(LIMP_FADE, LIMP_END, age));
+                continue;
+            }
+            if (show.kind == LIGHTNING) {
+                lightning(ctx, show, age, camera);
+                continue;
+            }
+            if (show.kind == SPIRIT) {
+                spirit(ctx, show, age, camera);
+                continue;
+            }
             float white = smooth(1, WHITE_TICKS, age);
             float fade = 1 - smooth(FADE_AT, END_TICK, age);
             float open = smooth(WINGS_AT, RISE_AT, age);
@@ -261,6 +365,101 @@ public class KillEffects extends Module {
             }
             pose.popPose();
         }
+    }
+
+    /** A jagged bolt from high above: a white core inside two blue shells, flickering, plus a flash at the feet. */
+    private static void lightning(LevelRenderContext ctx, Show show, float age, Vec3 camera) {
+        if (age < STRIKE_AT || age > 16) return;
+        float fade = 1 - smooth(10, 16, age);
+        // a new shape every two ticks makes it flicker
+        java.util.Random random = new java.util.Random(show.seed + (int) age / 2);
+        List<float[]> segments = new ArrayList<>();
+        float x = 0, z = 0, y = 0;
+        for (int i = 0; i < 16; i++) {
+            float ny = y + 1.6f + random.nextFloat() * 0.8f;
+            float nx = x + (random.nextFloat() - 0.5f) * 1.5f, nz = z + (random.nextFloat() - 0.5f) * 1.5f;
+            segments.add(new float[]{x, y, z, nx, ny, nz, 1f});
+            if (i > 1 && random.nextInt(3) == 0) {
+                float bx = nx, by = ny, bz = nz;
+                float dx = (random.nextFloat() - 0.5f) * 2.4f, dz = (random.nextFloat() - 0.5f) * 2.4f;
+                for (int k = 0; k < 3; k++) {
+                    float cx = bx + dx + (random.nextFloat() - 0.5f), cy = by - random.nextFloat(), cz = bz + dz + (random.nextFloat() - 0.5f);
+                    segments.add(new float[]{bx, by, bz, cx, cy, cz, 0.45f - 0.1f * k});
+                    bx = cx;
+                    by = cy;
+                    bz = cz;
+                }
+            }
+            x = nx;
+            y = ny;
+            z = nz;
+        }
+        var pose = ctx.poseStack();
+        pose.pushPose();
+        pose.translate(show.at.x - camera.x, show.at.y - camera.y, show.at.z - camera.z);
+        ctx.submitNodeCollector().submitCustomGeometry(pose, RenderTypes.lightning(), (m, vc) -> {
+            float[][] layers = {{0.05f, 1f, 0xFFFFFF}, {0.14f, 0.45f, 0x9CC4FF}, {0.32f, 0.16f, 0x5A78FF}};
+            for (float[] layer : layers) {
+                int color = argb(layer[1] * fade, (int) layer[2]);
+                for (float[] s : segments) {
+                    float r = layer[0] * s[6];
+                    float[][] c = {{-r, -r}, {r, -r}, {r, r}, {-r, r}};
+                    for (int i = 0; i < 4; i++) {
+                        float[] a = c[i], b = c[(i + 1) % 4];
+                        float[][] q = {{s[0] + a[0], s[1], s[2] + a[1]}, {s[0] + b[0], s[1], s[2] + b[1]},
+                                {s[3] + b[0], s[4], s[5] + b[1]}, {s[3] + a[0], s[4], s[5] + a[1]}};
+                        for (int k : new int[]{0, 1, 2, 3, 3, 2, 1, 0}) vc.addVertex(m, q[k][0], q[k][1], q[k][2]).setColor(color);
+                    }
+                }
+            }
+        });
+        float flash = 1 - smooth(STRIKE_AT, 14, age);
+        billboard(ctx, pose, 0, 1, 0, 3.2f, 3.2f, GLOW, argb(0.85f * flash, 0xBBD4FF));
+        pose.popPose();
+    }
+
+    /** The Ghost mark rising out of the body, swaying, in the theme colour. */
+    private static void spirit(LevelRenderContext ctx, Show show, float age, Vec3 camera) {
+        if (age < SPIRIT_AT) return;
+        float alpha = smooth(SPIRIT_AT, SPIRIT_AT + 8, age) * (1 - smooth(SPIRIT_END - 14, SPIRIT_END, age));
+        float size = 0.45f + 0.75f * smooth(SPIRIT_AT, 22, age);
+        float sway = (float) Math.sin(age * 0.17f);
+        var right = Minecraft.getInstance().gameRenderer.mainCamera().leftVector();
+        float side = sway * 0.35f * smooth(16, 30, age);
+        var pose = ctx.poseStack();
+        pose.pushPose();
+        pose.translate(show.at.x - camera.x + right.x() * side, show.at.y + ghostHeight(age) - camera.y,
+                show.at.z - camera.z + right.z() * side);
+        int accent = Theme.highlight() & 0xFFFFFF;
+        billboard(ctx, pose, 0, 0, 0, size * 1.6f, size * 1.6f, GLOW, argb(0.45f * alpha, accent));
+        pose.mulPose(Minecraft.getInstance().gameRenderer.mainCamera().rotation());
+        pose.mulPose(Axis.ZP.rotationDegrees(sway * 9));
+        // each layer a hair closer to the camera, so they do not fight
+        quad(ctx, pose, (float) Math.sin((age - 6) * 0.17f) * 0.12f - 0.05f, -0.16f, -0.02f, size, size, ECHO, argb(alpha * 0.7f, accent));
+        quad(ctx, pose, 0, 0, 0, size, size, GHOST, argb(alpha, 0xFFFFFF));
+        quad(ctx, pose, 0, 0, 0.004f, size, size, SHADE, argb(alpha, accent));
+        quad(ctx, pose, 0, 0, 0.008f, size, size, FACE, argb(alpha, 0xFFFFFF));
+        pose.popPose();
+    }
+
+    private static void billboard(LevelRenderContext ctx, PoseStack pose, float x, float y, float z, float w, float h,
+                                  Identifier texture, int color) {
+        pose.pushPose();
+        pose.translate(x, y, z);
+        pose.mulPose(Minecraft.getInstance().gameRenderer.mainCamera().rotation());
+        quad(ctx, pose, 0, 0, 0, w, h, texture, color);
+        pose.popPose();
+    }
+
+    /** A textured rectangle of half size w by h around (x, y, z). */
+    private static void quad(LevelRenderContext ctx, PoseStack pose, float x, float y, float z, float w, float h,
+                             Identifier texture, int color) {
+        ctx.submitNodeCollector().submitCustomGeometry(pose, RenderTypes.entityTranslucentEmissive(texture), (m, vc) -> {
+            vertex(vc, m, x - w, y - h, z, 0, 1, color);
+            vertex(vc, m, x + w, y - h, z, 1, 1, color);
+            vertex(vc, m, x + w, y + h, z, 1, 0, color);
+            vertex(vc, m, x - w, y + h, z, 0, 0, color);
+        });
     }
 
     /**
