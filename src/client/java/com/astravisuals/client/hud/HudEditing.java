@@ -92,7 +92,8 @@ public final class HudEditing {
                     Theme.mulAlpha(color, open), dropTarget ? 1.4f : 1f);
 
             if (active || dropTarget) {
-                String label = dropTarget ? "Release to merge"
+                String label = dropTarget ? (drag.dockHorizontal == null ? "Release to merge"
+                        : drag.dockHorizontal ? "Release: left to right" : "Release: top to bottom")
                         : e.name + (Math.abs(e.scale - 1f) > 0.005f ? "  " + Math.round(e.scale * 100f) + "%" : "");
                 float lw = HudStyle.width(Msdf.Face.MEDIUM, label, 7f);
                 float ly = e.dy - 14f < 4f ? e.dy + e.sh() + 5f : e.dy - 12f;
@@ -341,7 +342,8 @@ public final class HudEditing {
                         if (rr.row() == r) ry = rr.y() - HudStyle.PAD_Y * hud().host().scale;
                     }
                     hud().detach(r, hud().host().dx, ry, sw, sh);
-                    r.setFromPosition(hud().host().dx + hud().host().sw() + 10f, ry, sw, sh);
+                    if (hud().host().horizontal()) r.setFromPosition(hud().host().dx, hud().host().dy + hud().host().sh() + 6f, sw, sh);
+                    else r.setFromPosition(hud().host().dx + hud().host().sw() + 10f, ry, sw, sh);
                 }
             }
             case "Hide" -> {
@@ -474,13 +476,19 @@ public final class HudEditing {
         drag.y = Math.max(0f, Math.min(sh - eh, y));
 
         drag.dockTarget = null;
+        drag.dockHorizontal = null;
         if (e.dockable()) {
             InfoHost host = hud().host();
             if (host.isShown()) {
                 float mx = (float) mxD, my = (float) myD;
-                if (mx >= host.dx - 6f && mx <= host.dx + host.sw() + 6f
-                        && my >= host.dy - 6f && my <= host.dy + host.sh() + 6f) {
+                float r = host.dx + host.sw(), b = host.dy + host.sh();
+                // dropping beside the panel lines the values up left to right, dropping under it stacks them
+                boolean beside = mx > r - 6f && mx <= r + 36f && my >= host.dy - 6f && my <= b + 4f;
+                boolean under = !beside && my > b && my <= b + 16f && mx >= host.dx - 6f && mx <= r;
+                if (beside || under || mx >= host.dx - 6f && mx <= r && my >= host.dy - 6f && my <= b) {
                     drag.dockTarget = host;
+                    if (beside) drag.dockHorizontal = true;
+                    else if (under) drag.dockHorizontal = false;
                 }
             }
         }
@@ -496,6 +504,7 @@ public final class HudEditing {
         HudElement e = drag.element;
         if (drag.dockTarget != null && e instanceof RowElement row) {
             hud().dock(row, drag.dockTarget.id);
+            if (drag.dockHorizontal != null) hud().host().setHorizontal(drag.dockHorizontal);
         } else {
             e.setFromPosition(drag.x, drag.y, sw, sh);
         }

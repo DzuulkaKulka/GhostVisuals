@@ -46,6 +46,25 @@ public final class Rows {
         }
     }
 
+    /** Latency to the server as the player list reports it. */
+    public static final class Ping extends RowElement {
+        public Ping(BooleanSetting vis) {
+            super("ping", "Ping", vis, H.LEFT, V.TOP, 6f, 96f, "watermark");
+        }
+
+        @Override
+        protected String label(Minecraft mc, boolean editor) {
+            return "Ping";
+        }
+
+        @Override
+        protected String value(Minecraft mc, boolean editor) {
+            var connection = mc.getConnection();
+            var info = connection == null || mc.player == null ? null : connection.getPlayerInfo(mc.player.getUUID());
+            return info == null ? "-" : Math.max(0, info.getLatency()) + " ms";
+        }
+    }
+
     /** Horizontal speed in blocks per second. */
     public static final class Bps extends RowElement {
         private final ModeSetting unit = option(new ModeSetting("Unit", new String[]{"blocks/s", "km/h"}, 0));
