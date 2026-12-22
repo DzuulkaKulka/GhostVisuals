@@ -19,6 +19,20 @@ public class GuiPassMixin {
         com.astravisuals.client.gui.HandFx.apply();
     }
 
+    @Inject(method = "renderLevel(Lnet/minecraft/client/DeltaTracker;)V", at = @At("HEAD"))
+    private void astravisuals$beforeLevel(DeltaTracker deltaTracker, CallbackInfo ci) {
+        com.astravisuals.client.gui.PlayerMarks.begin();
+    }
+
+    // before the game clears the world's depth for the hand
+    @Inject(method = "renderLevel(Lnet/minecraft/client/DeltaTracker;)V",
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/LevelRenderer;render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lorg/joml/Matrix4fc;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;Z)V",
+                    shift = At.Shift.AFTER))
+    private void astravisuals$afterLevel(DeltaTracker deltaTracker, CallbackInfo ci) {
+        com.astravisuals.client.gui.HandFx.applyPlayers();
+    }
+
     @Inject(method = "render(Lnet/minecraft/client/DeltaTracker;Z)V",
             at = @At(value = "INVOKE",
                     target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V",

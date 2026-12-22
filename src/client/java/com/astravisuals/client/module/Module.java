@@ -122,6 +122,11 @@ public abstract class Module {
         }
     }
 
+    /** For modules that start switched on: no toast, sound or onEnable. */
+    protected void enableSilently() {
+        enabled = true;
+    }
+
     protected void onEnable() {}
 
     protected void onDisable() {}

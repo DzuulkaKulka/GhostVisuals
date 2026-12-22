@@ -33,7 +33,11 @@
     "TabSkinMixin",
     "FakePlayerHitMixin","KillEffectHideMixin","HitSoundMuteMixin","NameTextMixin","NameSplitMixin","CapeCutoutMixin",
     "ScreenSkinMixin",
-    "ConnectAddressMixin", "HitboxColorMixin", "TotemScaleMixin", "TotemVolumeMixin", "AspectRatioMixin", "EmoteModelMixin", "EmoteBodyMixin", "KnifeHandMixin", "KnifeItemModelMixin", "SpecialModelRenderersAccessor", "WindowTitleMixin", "WindowIconMixin"
+    "ConnectAddressMixin", "HitboxColorMixin", "TotemScaleMixin", "TotemVolumeMixin", "AspectRatioMixin", "EmoteModelMixin", "EmoteBodyMixin", "KnifeHandMixin", "KnifeItemModelMixin", "SpecialModelRenderersAccessor", "WindowTitleMixin", "WindowIconMixin",
+    "RenderTypeAccessor",
+    "RenderSetupAccessor",
+    "PlayerMarkStateMixin",
+    "PlayerMarkSubmitMixin"
   ],
   "injectors": {
     "defaultRequire": 1

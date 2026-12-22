@@ -2,6 +2,9 @@
 
 // Remembers where the hands were, so the glow can lag behind and rise like smoke.
 uniform sampler2D DepthSampler;
+#ifdef PLAYERS
+uniform sampler2D SceneSampler;
+#endif
 uniform sampler2D PrevSampler;
 
 layout(std140) uniform ChamsConfig {
@@ -14,8 +17,18 @@ layout(std140) uniform ChamsConfig {
 in vec2 texCoord;
 out vec4 fragColor;
 
+// Hands: anything with depth after the hand pass. Players: their own depth, where the world is not in front.
+float body(vec2 uv) {
+    float d = texture(DepthSampler, uv).r;
+#ifdef PLAYERS
+    return step(1e-7, d) * step(texture(SceneSampler, uv).r, d * 1.002 + 1e-7);
+#else
+    return step(1e-7, d);
+#endif
+}
+
 void main() {
-    float hand = step(1e-7, texture(DepthSampler, texCoord).r);
+    float hand = body(texCoord);
     float kept = 0.0;
     if (Misc.y > 0.5) {
         float wobble = sin(texCoord.y * 38.0 - Look.x * 5.0 + sin(texCoord.x * 21.0 + Look.x * 2.0)) * 0.0022;
