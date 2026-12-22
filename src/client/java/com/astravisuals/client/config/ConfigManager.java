@@ -1,5 +1,6 @@
 package com.astravisuals.client.config;
 
+import com.astravisuals.client.gui.MenuOptions;
 import com.astravisuals.client.module.modules.visuals.GlassOptics;
 
 import com.google.gson.Gson;
@@ -271,6 +272,8 @@ public final class ConfigManager {
         appearance.addProperty("guiScale", Math.round(Theme.guiScale() * 100f) / 100f);
         appearance.addProperty("lyrics", Theme.lyrics());
         appearance.addProperty("discord", Theme.discordStatus());
+        appearance.addProperty("mainMenu", MenuOptions.enabled());
+        appearance.addProperty("menuBackground", MenuOptions.background().getIndex());
         JsonObject optics = new JsonObject();
         for (NumberSetting n : GlassOptics.current.controls) optics.addProperty(n.getName(), n.get());
         appearance.add("glass2", optics);
@@ -340,6 +343,14 @@ public final class ConfigManager {
             if (appearance.has("lyrics")) Theme.setLyrics(appearance.get("lyrics").getAsBoolean());
             if (appearance.has("discord")) Theme.setDiscordStatus(appearance.get("discord").getAsBoolean());
             if (appearance.has("guiScale")) Theme.setGuiScale(appearance.get("guiScale").getAsFloat());
+            // the main menu used to be a module: keep what older configs chose
+            JsonObject oldModules = root.getAsJsonObject("modules");
+            JsonObject oldMenu = oldModules == null ? null : oldModules.getAsJsonObject("MainMenu");
+            if (appearance.has("mainMenu")) MenuOptions.setEnabled(appearance.get("mainMenu").getAsBoolean());
+            else if (oldMenu != null && oldMenu.has("enabled")) MenuOptions.setEnabled(oldMenu.get("enabled").getAsBoolean());
+            if (appearance.has("menuBackground")) MenuOptions.background().setIndex(appearance.get("menuBackground").getAsInt());
+            else if (oldMenu != null && oldMenu.has("settings") && oldMenu.getAsJsonObject("settings").has("Background"))
+                MenuOptions.background().setIndex(oldMenu.getAsJsonObject("settings").get("Background").getAsInt());
         }
 
         if (root.has("hud") && com.astravisuals.client.hud.HudManager.get() != null) {

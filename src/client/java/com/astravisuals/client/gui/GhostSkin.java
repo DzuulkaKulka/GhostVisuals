@@ -1,8 +1,5 @@
 package com.astravisuals.client.gui;
 
-import com.astravisuals.client.module.Module;
-import com.astravisuals.client.module.ModuleManager;
-import com.astravisuals.client.module.modules.visuals.MainMenu;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -93,10 +90,7 @@ public final class GhostSkin {
     }
 
     private static void background(GuiGraphicsExtractor ctx, int width, int height) {
-        int choice = 0;
-        for (Module m : ModuleManager.getInstance().getModules()) {
-            if (m instanceof MainMenu menu) choice = menu.background().getIndex();
-        }
+        int choice = MenuOptions.background().getIndex();
         MenuBackground.draw(ctx, width, height, choice, false);
         ctx.fill(0, 0, width, height, 0x5C000000);
         ctx.nextStratum();

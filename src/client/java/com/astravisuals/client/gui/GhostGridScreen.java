@@ -1,8 +1,5 @@
 package com.astravisuals.client.gui;
 
-import com.astravisuals.client.module.Module;
-import com.astravisuals.client.module.ModuleManager;
-import com.astravisuals.client.module.modules.visuals.MainMenu;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -142,10 +139,7 @@ public abstract class GhostGridScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
-        int choice = 0;
-        for (Module m : ModuleManager.getInstance().getModules()) {
-            if (m instanceof MainMenu menu) choice = menu.background().getIndex();
-        }
+        int choice = MenuOptions.background().getIndex();
         MenuBackground.draw(ctx, width, height, choice, false);
         ctx.fill(0, 0, width, height, 0x42000000);
         ctx.nextStratum();
