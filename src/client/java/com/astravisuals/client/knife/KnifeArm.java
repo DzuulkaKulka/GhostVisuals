@@ -24,7 +24,7 @@ final class KnifeArm {
 	private static final float FIST_X = -1.0F;
 	private static final float FIST_Y = 8.0F;
 	/** SIZE of src/arm.py: the empty hand is nearer to the eye, this makes up for it. The animations keep the knife out of an arm of this size. */
-	private static final float SIZE = 1.5F;
+	private static final float SIZE = 1.2F;
 	/** The palm and the back of the arm part. They touch the knife, so the arm grows away from them. */
 	private static final float PALM_X = 1.0F;
 	private static final float BACK_Z = 2.0F;
