@@ -12,6 +12,7 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class ButterflyModule {
 	private static boolean enabled;
+	private static KnifeStyle style = KnifeStyle.DEFAULT;
 
 	private ButterflyModule() {
 	}
@@ -22,6 +23,15 @@ public final class ButterflyModule {
 
 	public static void setEnabled(boolean value) {
 		enabled = value;
+	}
+
+	public static KnifeStyle style() {
+		return style;
+	}
+
+	/** Changes the look at once, in the hand and in the inventory. */
+	public static void setStyle(KnifeStyle value) {
+		style = value;
 	}
 
 	/** Bind this to the key that should play the inspect animation. */
@@ -38,9 +48,14 @@ public final class ButterflyModule {
 		}
 	}
 
+	/** 0 is silent, 1 is normal. The players volume in the game's sound options applies on top of it. */
+	public static void setSoundVolume(float volume) {
+		KnifeSounds.volume = Math.clamp(volume, 0.0F, 1.0F);
+	}
+
 	private static boolean holding() {
 		Minecraft client = Minecraft.getInstance();
-		return client.player != null && looksLikeKnife(client.player.getMainHandItem());
+		return client.player != null && client.options.getCameraType().isFirstPerson() && looksLikeKnife(client.player.getMainHandItem());
 	}
 
 	/** True for any sword while the module is on. */

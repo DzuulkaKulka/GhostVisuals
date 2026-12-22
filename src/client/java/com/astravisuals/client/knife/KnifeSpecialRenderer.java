@@ -4,19 +4,25 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.serialization.MapCodec;
 import java.util.function.Consumer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.special.NoDataSpecialModelRenderer;
 import net.minecraft.client.renderer.special.SpecialModelRenderer;
+import net.minecraft.world.item.ItemStack;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
 /** The open knife everywhere except first person: inventory, other players, item frames, dropped items. */
-public final class KnifeSpecialRenderer implements NoDataSpecialModelRenderer {
+public final class KnifeSpecialRenderer implements SpecialModelRenderer<KnifeStyle> {
+	/** The game keeps finished inventory icons and draws them again when this value changes. */
 	@Override
-	public void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, int overlay, boolean foil, int outlineColor) {
+	public KnifeStyle extractArgument(ItemStack stack) {
+		return ButterflyModule.style();
+	}
+
+	@Override
+	public void submit(KnifeStyle style, PoseStack poseStack, SubmitNodeCollector collector, int light, int overlay, boolean foil, int outlineColor) {
 		poseStack.pushPose();
 		poseStack.translate(0.5F, 0.5F, 0.5F);
 		poseStack.scale(1 / 16.0F, 1 / 16.0F, 1 / 16.0F);
-		KnifeRenderer.submitModel(poseStack, collector, KnifeAnimator.still(), false, false, light, overlay, foil);
+		KnifeRenderer.submitModel(poseStack, collector, style == null ? KnifeStyle.DEFAULT : style, KnifeAnimator.still(), false, false, light, overlay, foil);
 		poseStack.popPose();
 	}
 
@@ -30,7 +36,7 @@ public final class KnifeSpecialRenderer implements NoDataSpecialModelRenderer {
 		}
 	}
 
-	public record Unbaked() implements NoDataSpecialModelRenderer.Unbaked {
+	public record Unbaked() implements SpecialModelRenderer.Unbaked<KnifeStyle> {
 		public static final MapCodec<Unbaked> MAP_CODEC = MapCodec.unit(new Unbaked());
 
 		@Override

@@ -13,6 +13,9 @@ import org.joml.Matrix4f;
 final class KnifeModel {
 	/** Per vertex: x y z u v nx ny nz, four vertices per face, model pixels. */
 	record Bone(String name, int parent, float px, float py, float pz, float[] vertices) {
+		float[] pivot() {
+			return new float[] {px, py, pz};
+		}
 	}
 
 	record Animation(String name, float length, int rate, float[][] frames) {

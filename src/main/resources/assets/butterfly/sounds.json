@@ -1,0 +1,98 @@
+{
+ "draw": {
+  "sounds": [
+   {
+    "name": "butterfly:draw1",
+    "preload": true
+   },
+   {
+    "name": "butterfly:draw2",
+    "preload": true
+   },
+   {
+    "name": "butterfly:draw3",
+    "preload": true
+   }
+  ]
+ },
+ "inspect": {
+  "sounds": [
+   {
+    "name": "butterfly:inspect1",
+    "preload": true
+   },
+   {
+    "name": "butterfly:inspect2",
+    "preload": true
+   },
+   {
+    "name": "butterfly:inspect3",
+    "preload": true
+   }
+  ]
+ },
+ "attack_light": {
+  "sounds": [
+   {
+    "name": "butterfly:attack_light1",
+    "preload": true
+   },
+   {
+    "name": "butterfly:attack_light2",
+    "preload": true
+   },
+   {
+    "name": "butterfly:attack_light3",
+    "preload": true
+   }
+  ]
+ },
+ "attack_heavy": {
+  "sounds": [
+   {
+    "name": "butterfly:attack_heavy1",
+    "preload": true
+   },
+   {
+    "name": "butterfly:attack_heavy2",
+    "preload": true
+   },
+   {
+    "name": "butterfly:attack_heavy3",
+    "preload": true
+   }
+  ]
+ },
+ "close": {
+  "sounds": [
+   {
+    "name": "butterfly:close1",
+    "preload": true
+   },
+   {
+    "name": "butterfly:close2",
+    "preload": true
+   },
+   {
+    "name": "butterfly:close3",
+    "preload": true
+   }
+  ]
+ },
+ "open": {
+  "sounds": [
+   {
+    "name": "butterfly:open1",
+    "preload": true
+   },
+   {
+    "name": "butterfly:open2",
+    "preload": true
+   },
+   {
+    "name": "butterfly:open3",
+    "preload": true
+   }
+  ]
+ }
+}

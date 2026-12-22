@@ -6,32 +6,30 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 final class KnifeRenderer {
-	private static final Identifier TEXTURE = Knife.id("textures/item/butterfly.png");
-
 	private KnifeRenderer() {
 	}
 
 	static void submit(AbstractClientPlayer player, PoseStack poseStack, SubmitNodeCollector collector, float[] channels, boolean leftHand, float drop, int light, boolean foil) {
+		Matrix4f view = view(poseStack, leftHand, drop);
+		KnifeArm.submit(player, view, channels, collector, leftHand, light);
 		poseStack.pushPose();
-		poseStack.translate(0.0F, -0.6F * drop, 0.0F);
-		if (leftHand) {
-			poseStack.last().pose().scale(-1.0F, 1.0F, 1.0F);
-		}
-		poseStack.last().pose().mul(KnifeModel.FIRST_PERSON);
-		KnifeArm.submit(player, new Matrix4f(poseStack.last().pose()), channels, collector, leftHand, light);
-		submitModel(poseStack, collector, channels, leftHand, true, light, OverlayTexture.NO_OVERLAY, foil);
+		poseStack.last().pose().set(view);
+		submitModel(poseStack, collector, ButterflyModule.style(), channels, leftHand, true, light, OverlayTexture.NO_OVERLAY, foil);
 		poseStack.popPose();
 	}
 
+	private static Matrix4f view(PoseStack poseStack, boolean leftHand, float drop) {
+		return new Matrix4f(poseStack.last().pose()).translate(0.0F, -0.6F * drop, 0.0F).scale(leftHand ? -1.0F : 1.0F, 1.0F, 1.0F).mul(KnifeModel.FIRST_PERSON);
+	}
+
 	/** Draws in model pixels. */
-	static void submitModel(PoseStack poseStack, SubmitNodeCollector collector, float[] channels, boolean mirrored, boolean firstPerson, int light, int overlay, boolean foil) {
+	static void submitModel(PoseStack poseStack, SubmitNodeCollector collector, KnifeStyle style, float[] channels, boolean mirrored, boolean firstPerson, int light, int overlay, boolean foil) {
 		Matrix4f[] bones = KnifeModel.pose(channels);
-		collector.submitCustomGeometry(poseStack, RenderTypes.itemCutout(TEXTURE), (pose, buffer) -> draw(pose, buffer, bones, mirrored, firstPerson, light, overlay));
+		collector.submitCustomGeometry(poseStack, RenderTypes.itemCutout(style.texture), (pose, buffer) -> draw(pose, buffer, bones, mirrored, firstPerson, light, overlay));
 		if (foil) {
 			collector.order(1).submitCustomGeometry(poseStack, RenderTypes.entityGlint(), (pose, buffer) -> draw(pose, buffer, bones, mirrored, firstPerson, light, overlay));
 		}

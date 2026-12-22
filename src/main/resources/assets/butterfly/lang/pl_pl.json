@@ -3,5 +3,17 @@
   "key.category.butterfly.main": "Nóż motylkowy",
   "key.butterfly.inspect": "Oglądanie noża",
   "key.butterfly.toggle": "Zamknij / otwórz",
-  "key.butterfly.module": "Miecze jako nóż motylkowy"
+  "key.butterfly.module": "Miecze jako nóż motylkowy",
+  "key.butterfly.style": "Zmień styl",
+  "style.butterfly.default": "Zwykły",
+  "style.butterfly.fade": "Fade",
+  "style.butterfly.ruby": "Ruby",
+  "style.butterfly.sapphire": "Sapphire",
+  "style.butterfly.emerald": "Emerald",
+  "style.butterfly.black_pearl": "Black Pearl",
+  "style.butterfly.white": "Biały",
+  "style.butterfly.purple": "Fioletowy",
+  "style.butterfly.pink": "Różowy",
+  "style.butterfly.black": "Czarny",
+  "style.butterfly.gold": "Złoty"
 }
