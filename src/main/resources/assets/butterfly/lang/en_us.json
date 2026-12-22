@@ -3,5 +3,17 @@
   "key.category.butterfly.main": "Butterfly Knife",
   "key.butterfly.inspect": "Inspect",
   "key.butterfly.toggle": "Close / open",
-  "key.butterfly.module": "Swords look like the knife"
+  "key.butterfly.module": "Swords look like the knife",
+  "key.butterfly.style": "Change style",
+  "style.butterfly.default": "Default",
+  "style.butterfly.fade": "Fade",
+  "style.butterfly.ruby": "Ruby",
+  "style.butterfly.sapphire": "Sapphire",
+  "style.butterfly.emerald": "Emerald",
+  "style.butterfly.black_pearl": "Black Pearl",
+  "style.butterfly.white": "White",
+  "style.butterfly.purple": "Purple",
+  "style.butterfly.pink": "Pink",
+  "style.butterfly.black": "Black",
+  "style.butterfly.gold": "Gold"
 }

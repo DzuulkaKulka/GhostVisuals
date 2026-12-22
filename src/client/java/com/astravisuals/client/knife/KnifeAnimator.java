@@ -6,6 +6,8 @@ import org.joml.Vector3f;
 /** Decides which animation the held knife plays. Time runs on client ticks, so it stops when the game is paused. */
 public final class KnifeAnimator {
 	private static final float BLEND_SECONDS = 0.09F;
+	/** Poses that differ by more than this (degrees) are cut: a blend between them could pull the knife through the arm. */
+	private static final float MAX_BLEND = 40.0F;
 	private static long ticks;
 	private static String current = "idle";
 	private static double startedAt;
@@ -21,6 +23,30 @@ public final class KnifeAnimator {
 
 	static void tick() {
 		ticks++;
+		if (visible) {      // in third person no frames are asked for, but attacks still have to end
+			lastTime = Math.max(lastTime, ticks / 20.0);
+			finish();
+		}
+	}
+
+	/** Goes back to idle when the current animation is over. */
+	private static void finish() {
+		float length = KnifeModel.ANIMATIONS.get(current).length();
+		float time = elapsed();
+		if (time < length || current.equals("close")) {
+			return;
+		}
+		if (current.equals("idle")) {
+			startedAt += length * Math.floor(time / length);
+		} else {
+			startedAt += length;
+			current = "idle";
+			blendFrom = null;
+		}
+	}
+
+	public static String sound() {
+		return KnifeSounds.last;
 	}
 
 	public static String current() {
@@ -32,6 +58,7 @@ public final class KnifeAnimator {
 		blend = blendSeconds;
 		current = name;
 		startedAt = now;
+		KnifeSounds.play(name);
 	}
 
 	private static float elapsed() {
@@ -88,6 +115,9 @@ public final class KnifeAnimator {
 	}
 
 	static void hidden() {
+		if (visible) {
+			KnifeSounds.stop();
+		}
 		visible = false;
 	}
 
@@ -99,35 +129,23 @@ public final class KnifeAnimator {
 			closed = false;
 			play("draw", lastTime, 0);
 		}
+		finish();
 		KnifeModel.Animation animation = KnifeModel.ANIMATIONS.get(current);
 		float time = elapsed();
-		if (time >= animation.length() && !current.equals("close")) {
-			if (current.equals("idle")) {
-				startedAt += animation.length() * Math.floor(time / animation.length());
-			} else {
-				double end = startedAt + animation.length();
-				current = "idle";
-				startedAt = end;
-				blendFrom = null;
-				animation = KnifeModel.ANIMATIONS.get(current);
-			}
-			time = elapsed();
-		}
 		float[] pose = new float[KnifeModel.channels];
 		animation.sample(time, pose);
+		if (blendFrom != null && !blendable(blendFrom, pose)) {
+			blendFrom = null;
+		}
 		if (blendFrom != null) {
 			float a = Math.clamp(time / blend, 0.0F, 1.0F);
 			a = a * a * (3 - 2 * a);
-			int arm = KnifeModel.index("arm") * 6;
-			for (int i = 0; i < pose.length; i += 6) {
-				if (i == 0 || i == arm) {
-					blendTurn(blendFrom, pose, i, a, i == arm);
+			blendHold(blendFrom, pose, a);
+			for (int i = 6; i < pose.length; i += 6) {
+				if (i == KnifeModel.index("arm") * 6) {
 					continue;
 				}
-				for (int k = i; k < i + 3; k++) {   // hinges must not pass their stops, so they blend by angle
-					pose[k] = blendFrom[k] + (pose[k] - blendFrom[k]) * a;
-				}
-				for (int k = i + 3; k < i + 6; k++) {
+				for (int k = i; k < i + 6; k++) {   // hinges must not pass their stops, so they blend by angle
 					pose[k] = blendFrom[k] + (pose[k] - blendFrom[k]) * a;
 				}
 			}
@@ -139,22 +157,58 @@ public final class KnifeAnimator {
 		return pose;
 	}
 
-	/** The whole knife and the arm take the shortest turn. An arm that changes sides swings around the handle instead of through it. */
-	private static void blendTurn(float[] from, float[] to, int i, float a, boolean arm) {
-		float d = (float) (Math.PI / 180.0);
-		Quaternionf q0 = new Quaternionf().rotationZYX(from[i + 2] * d, from[i + 1] * d, from[i] * d);
-		Quaternionf q1 = new Quaternionf().rotationZYX(to[i + 2] * d, to[i + 1] * d, to[i] * d);
-		Vector3f away0 = q0.transform(new Vector3f(0, 0, 1));
-		Vector3f away1 = q1.transform(new Vector3f(0, 0, 1));
-		Quaternionf q = q0.slerp(q1, a);
-		Vector3f e = q.getEulerAnglesZYX(new Vector3f());
-		to[i] = e.x / d;
-		to[i + 1] = e.y / d;
-		to[i + 2] = e.z / d;
-		Vector3f away = q.transform(new Vector3f(0, 0, 1)).mul(arm ? 3.0F * (1 - away0.dot(away1)) * 2 * a * (1 - a) : 0);
-		for (int k = 0; k < 3; k++) {
-			to[i + 3 + k] = from[i + 3 + k] + (to[i + 3 + k] - from[i + 3 + k]) * a + away.get(k);
+	/** Is the knife held the same way in both poses: same side of the hand, hinges about as far open? */
+	private static boolean blendable(float[] from, float[] to) {
+		int arm = KnifeModel.index("arm") * 6;
+		for (int i = 6; i < to.length; i += 6) {
+			for (int k = i; i != arm && k < i + 3; k++) {
+				if (Math.abs(from[k] - to[k]) > MAX_BLEND) {
+					return false;
+				}
+			}
 		}
+		float angle = rotation(from, arm).difference(rotation(to, arm), new Quaternionf()).normalize().angle();
+		return Math.toDegrees(Math.min(angle, 2 * Math.PI - angle)) < MAX_BLEND;
+	}
+
+	/** The handle and the fist go straight from one place to the other; the knife and the forearm each take the shortest turn around them. */
+	private static void blendHold(float[] from, float[] to, float a) {
+		int arm = KnifeModel.index("arm") * 6;
+		float[] pivot = KnifeModel.bones[arm / 6].pivot();
+		Vector3f grip = new Vector3f(pivot[0], pivot[1], pivot[2]);
+		Quaternionf knife0 = rotation(from, 0);
+		Quaternionf knife1 = rotation(to, 0);
+		Quaternionf arm0 = knife0.mul(rotation(from, arm), new Quaternionf());
+		Quaternionf arm1 = knife1.mul(rotation(to, arm), new Quaternionf());
+		Vector3f handle0 = knife0.transform(grip, new Vector3f()).add(from[3], from[4], from[5]);
+		Vector3f handle = knife1.transform(grip, new Vector3f()).add(to[3], to[4], to[5]);
+		Vector3f fist0 = knife0.transform(new Vector3f(from[arm + 3], from[arm + 4], from[arm + 5])).add(handle0);
+		Vector3f fist = knife1.transform(new Vector3f(to[arm + 3], to[arm + 4], to[arm + 5])).add(handle);
+		fist0.lerp(fist, a, fist);
+		handle0.lerp(handle, a, handle);
+		Quaternionf knife = knife0.slerp(knife1, a, new Quaternionf());
+		Vector3f offset = knife.transformInverse(fist.sub(handle));
+		to[arm + 3] = offset.x;
+		to[arm + 4] = offset.y;
+		to[arm + 5] = offset.z;
+		Vector3f moved = handle.sub(knife.transform(grip, new Vector3f()));
+		to[3] = moved.x;
+		to[4] = moved.y;
+		to[5] = moved.z;
+		store(knife, to, 0);
+		store(knife.conjugate(new Quaternionf()).mul(arm0.slerp(arm1, a, new Quaternionf())), to, arm);
+	}
+
+	private static Quaternionf rotation(float[] pose, int i) {
+		float d = (float) (Math.PI / 180.0);
+		return new Quaternionf().rotationZYX(pose[i + 2] * d, pose[i + 1] * d, pose[i] * d);
+	}
+
+	private static void store(Quaternionf q, float[] pose, int i) {
+		Vector3f e = q.getEulerAnglesZYX(new Vector3f());
+		pose[i] = (float) Math.toDegrees(e.x);
+		pose[i + 1] = (float) Math.toDegrees(e.y);
+		pose[i + 2] = (float) Math.toDegrees(e.z);
 	}
 
 	static float[] still() {
