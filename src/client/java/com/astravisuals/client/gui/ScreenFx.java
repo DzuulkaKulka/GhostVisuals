@@ -2,6 +2,8 @@ package com.astravisuals.client.gui;
 
 import com.astravisuals.client.module.modules.visuals.ColorSaturation;
 import com.astravisuals.client.module.modules.visuals.MotionBlur;
+import com.astravisuals.client.module.modules.visuals.RainFx;
+import com.astravisuals.client.module.modules.visuals.Sky;
 import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.pipeline.BindGroupLayout;
@@ -22,7 +24,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Optional;
 
-/** Colour grading and motion blur over the finished world, before menus and the HUD are drawn. */
+/** Colour grading, tint and motion blur over the finished world, before menus and the HUD are drawn. */
 public final class ScreenFx {
 
     private static final RenderPipeline PIPELINE = RenderPipeline.builder()
@@ -40,7 +42,7 @@ public final class ScreenFx {
     private static GpuTextureView currentView;
     private static GpuTextureView previousView;
     private static GpuBuffer config;
-    private static final ByteBuffer DATA = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder());
+    private static final ByteBuffer DATA = ByteBuffer.allocateDirect(144).order(ByteOrder.nativeOrder());
     private static long lastNanos;
     private static boolean history;
     private static boolean failed;
@@ -52,7 +54,9 @@ public final class ScreenFx {
         Minecraft mc = Minecraft.getInstance();
         ColorSaturation grade = ColorSaturation.active();
         MotionBlur blur = MotionBlur.active();
-        if (mc.level == null || (grade == null && blur == null)) {
+        float[] tint = Sky.tint();
+        float[] rain = RainFx.lensDrops();
+        if (mc.level == null || (grade == null && blur == null && tint == null && rain == null)) {
             history = false;
             return;
         }
@@ -72,7 +76,9 @@ public final class ScreenFx {
             DATA.clear();
             DATA.putFloat(grade == null ? 1f : grade.saturation()).putFloat(grade == null ? 1f : grade.contrast())
                     .putFloat(grade == null ? 1f : grade.brightness()).putFloat(grade == null ? 0f : grade.warmth());
-            DATA.putFloat(weight).putFloat(grade == null ? 0f : grade.vibrance()).putFloat(0f).putFloat(0f);
+            DATA.putFloat(weight).putFloat(grade == null ? 0f : grade.vibrance()).putFloat((float) w / h).putFloat(0f);
+            for (int i = 0; i < 4; i++) DATA.putFloat(tint == null ? 0f : tint[i]);
+            for (int i = 0; i < 24; i++) DATA.putFloat(rain == null ? 0f : rain[i]);
             DATA.flip();
 
             CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
@@ -109,7 +115,7 @@ public final class ScreenFx {
         previousView = RenderSystem.getDevice().createTextureView(previous);
         if (config == null) {
             config = RenderSystem.getDevice().createBuffer(() -> "ghostvisuals fx config",
-                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 32L);
+                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 144L);
         }
         history = false;
     }
