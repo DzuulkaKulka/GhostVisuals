@@ -28,6 +28,7 @@ public class ModuleManager {
         register(new com.astravisuals.client.module.modules.visuals.Sky());
         register(new com.astravisuals.client.module.modules.visuals.ViewModel());
         register(new com.astravisuals.client.module.modules.visuals.Swing());
+        register(new com.astravisuals.client.module.modules.visuals.ButterflyKnife());
         register(new com.astravisuals.client.module.modules.visuals.Particles());
         register(new com.astravisuals.client.module.modules.visuals.SkinChanger());
         register(new com.astravisuals.client.module.modules.player.FakePlayer());

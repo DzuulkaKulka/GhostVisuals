@@ -69,6 +69,7 @@ public class AstraClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING
                 .register(c -> com.astravisuals.client.config.ConfigManager.onShutdown());
 
+        com.astravisuals.client.knife.Knife.init();
         registerChatControls();
         com.astravisuals.client.discord.DiscordPresence.start();
 
