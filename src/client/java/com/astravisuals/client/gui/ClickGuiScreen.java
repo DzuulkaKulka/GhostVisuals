@@ -827,7 +827,9 @@ public class ClickGuiScreen extends Screen {
         float beat = Theme.guiAnimations() && session ? clamp01(media.level()) : 0f;
         float grow = -5f * (1f - playing) + 2.5f * anim("beat", beat > 0.35f, dt);
         float cx = coverX - grow, cy = coverY - grow, size = COVER + grow * 2f;
-        RenderUtils.shadow(ctx, cx, cy, size, size, 22f, 26, session ? accent & 0xFFFFFF : 0, al * (session ? 0.22f : 0.3f));
+        if (!solidMode()) {
+            RenderUtils.shadow(ctx, cx, cy, size, size, 22f, 26, session ? accent & 0xFFFFFF : 0, al * (session ? 0.22f : 0.3f));
+        }
         if (art != null) {
             ImgSdf.draw(ctx, art, cx, cy, size, size, 22f, m(0xFFFFFFFF));
         } else {
@@ -1527,7 +1529,18 @@ public class ClickGuiScreen extends Screen {
         }
     }
 
+    private boolean solidMode() {
+        return !glassOn() && !Theme.isBlur();
+    }
+
     private void moduleShadow(GuiGraphicsExtractor ctx, float x, float y, float w, float h) {
+        if (solidMode()) {
+            // Solid has nothing to see through, so a feathered edge only looks smeared.
+            float r = Math.min(14f, h * 0.30f);
+            RenderUtils.rounded(ctx, x + 3f, y + 3f, w - 6f, h - 6f, r, m(0x0DFFFFFF));
+            RenderUtils.border(ctx, x + 3f, y + 3f, w - 6f, h - 6f, r, m(0x17FFFFFF));
+            return;
+        }
         // Feathered recess: no perimeter stroke or hover-dependent fill.
         float feather = Math.min(12f, h * 0.24f);
         int top = m(glassOn() ? 0x28000000 : 0x0BFFFFFF);
@@ -1559,7 +1572,8 @@ public class ClickGuiScreen extends Screen {
         moduleShadow(ctx, x, y, w, CARD_H);
         boolean blocked = module.isRisky() && com.astravisuals.client.module.SafeMode.isOn();
         if (blocked) {
-            RenderUtils.rounded(ctx, x, y, w, CARD_H, 14f, m(0xB93C2B10));
+            float edge = solidMode() ? 3f : 0f;
+            RenderUtils.rounded(ctx, x + edge, y + edge, w - edge * 2f, CARD_H - edge * 2f, 14f, m(0xB93C2B10));
             RenderUtils.rounded(ctx, x + 7f, y + 15f, 2f, CARD_H - 30f, 1f, m(0xFFFFCF51));
         }
         float midY = y + CARD_H / 2f;
