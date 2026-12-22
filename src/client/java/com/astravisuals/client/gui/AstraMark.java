@@ -32,6 +32,17 @@ public final class AstraMark {
         ImgSdf.draw(g,FACE,left,top+eyes*(1-open),SIZE,SIZE*open,0,Theme.mulAlpha(0xffffffff,a));
     }
 
+    /** The animated mark at HUD size; {@code size} is the edge of the square it is drawn in. */
+    public static void small(GuiGraphicsExtractor g, float cx, float cy, float size, float alpha) {
+        if (alpha <= .02f) return;
+        var pose = g.pose();
+        pose.pushMatrix();
+        pose.translate(cx, cy);
+        pose.scale(size / SIZE, size / SIZE);
+        draw(g, -1f, 1f, 1f, Theme.highlight(), alpha, Theme.guiAnimations());
+        pose.popMatrix();
+    }
+
     public static void title(GuiGraphicsExtractor g,int width,float opacity) {
         float y = g.guiHeight()/4f+8;
         draw(g,width/2f,y-20,1,Theme.accent(),opacity,Theme.guiAnimations());

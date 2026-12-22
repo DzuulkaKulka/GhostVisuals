@@ -32,6 +32,8 @@ public final class Island extends HudElement {
     /** Height of the small states; the status bar is centred on it. */
     private static final float PILL_H = 16f;
     private static final float IDLE_W = 56f;
+    private static final String BRAND = "GhostVisuals";
+    private static final float MARK = 12f, MARK_GAP = 2.5f;
     private static final float COMPACT_W = 92f;
     private static final float EXPANDED_W = 168f;
     private static final float BUBBLE_GAP = 4f;
@@ -50,7 +52,7 @@ public final class Island extends HudElement {
     private boolean init;
 
     private String lastTitle = "";
-    private String compactLabel = "Ghost";
+    private String compactLabel = BRAND;
     private float compactWidth = COMPACT_W;
     private float expandedWidth = EXPANDED_W;
     private String cardTitle = "", cardArtist = "";
@@ -134,7 +136,7 @@ public final class Island extends HudElement {
         float dt = lastNanos == 0L ? 1f / 60f : Math.min(0.1f, (now - lastNanos) / 1_000_000_000f);
         lastNanos = now;
 
-        String song = media.hasSession() ? media.title().strip() : "Ghost";
+        String song = media.hasSession() ? media.title().strip() : BRAND;
         String artistName = media.hasSession() ? media.artist().strip() : "Nothing playing";
         if (!song.equals(cardTitle) || !artistName.equals(cardArtist)) {
             cardTitle = song;
@@ -147,7 +149,7 @@ public final class Island extends HudElement {
         // A new track opens the card for a moment.
         boolean session = media.hasSession() && nowPlaying.get();
         String title = session ? media.title() : "";
-        if (session && title.isBlank() && (labelWidth == 0f || !lastTitle.isBlank())) fitLabel("Ghost");
+        if (session && title.isBlank() && (labelWidth == 0f || !lastTitle.isBlank())) fitLabel(BRAND);
         if (!title.equals(lastTitle)) {
             if (init && !title.isEmpty() && trackPopup.get()) expandUntil = now + 3_200_000_000L;
             lastTitle = title;
@@ -245,7 +247,7 @@ public final class Island extends HudElement {
 
     private float width(Mode m) {
         return switch (m) {
-            case IDLE -> IDLE_W;
+            case IDLE -> Math.max(IDLE_W, MARK + MARK_GAP + HudStyle.width(Msdf.Face.MEDIUM, BRAND, 7f) + 16f);
             case COMPACT -> compactWidth;
             case NOTIFICATION -> notifW;
             case EXPANDED -> expandedWidth;
@@ -365,8 +367,10 @@ public final class Island extends HudElement {
             float a = alpha * v;
             switch (m) {
                 case IDLE -> {
-                    float tw = HudStyle.width(Msdf.Face.MEDIUM, "Ghost", 7f);
-                    HudStyle.text(ctx, Msdf.Face.MEDIUM, "Ghost", (cw - tw) / 2f, ch / 2f, HudStyle.a(HudStyle.INK, a), 7f);
+                    float tw = HudStyle.width(Msdf.Face.MEDIUM, BRAND, 7f);
+                    float start = (cw - tw - MARK - MARK_GAP) / 2f;
+                    com.astravisuals.client.gui.AstraMark.small(ctx, start + MARK / 2f, ch / 2f, MARK, a);
+                    HudStyle.text(ctx, Msdf.Face.MEDIUM, BRAND, start + MARK + MARK_GAP, ch / 2f, HudStyle.a(HudStyle.INK, a), 7f);
                 }
                 case COMPACT -> {
                     cover(ctx, 3f, 2.5f, 11f, 3.5f, a);

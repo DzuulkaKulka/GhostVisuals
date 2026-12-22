@@ -22,6 +22,8 @@ public final class HudManager {
         public float grabX;
         public float grabY;
         public HudElement dockTarget;
+        /** Layout the panel switches to on release; null keeps the current one. */
+        public Boolean dockHorizontal;
         public boolean guideX;
         public boolean guideY;
         public float guideXPos;
@@ -45,7 +47,8 @@ public final class HudManager {
                       BooleanSetting speed, BooleanSetting keystrokes, BooleanSetting effects, BooleanSetting cooldowns,
                       BooleanSetting moduleList, BooleanSetting islandVis, BooleanSetting lyrics,
                       BooleanSetting enemy, BooleanSetting armor, BooleanSetting music,
-                      BooleanSetting scoreboard, BooleanSetting hotbar, BooleanSetting inventory) {
+                      BooleanSetting scoreboard, BooleanSetting hotbar, BooleanSetting inventory,
+                      BooleanSetting ping) {
         instance = this;
         host = new InfoHost(watermark);
         island = new Island(islandVis);
@@ -53,6 +56,7 @@ public final class HudManager {
         elements.add(new Rows.Fps(fps));
         elements.add(new Rows.Xyz(coords));
         elements.add(new Rows.Bps(speed));
+        elements.add(new Rows.Ping(ping));
         elements.add(new Timers(effects, true));
         elements.add(new Timers(cooldowns, false));
         elements.add(new ListElements.Keystrokes(keystrokes));
