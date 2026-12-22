@@ -30,6 +30,41 @@ public final class Sdf {
             .withPrimitiveTopology(PrimitiveTopology.QUADS)
             .build();
 
+    private static final RenderPipeline HUMP = RenderPipeline.builder()
+            .withShaderDefine("HUMP", 1)
+            .withLocation(Identifier.fromNamespaceAndPath("astravisuals", "pipeline/sdf_hump"))
+            .withBindGroupLayout(BindGroupLayouts.MATRICES_PROJECTION)
+            .withVertexShader(Identifier.fromNamespaceAndPath("astravisuals", "core/sdf"))
+            .withFragmentShader(Identifier.fromNamespaceAndPath("astravisuals", "core/sdf"))
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+            .withVertexBinding(0, DefaultVertexFormat.ENTITY)
+            .withPrimitiveTopology(PrimitiveTopology.QUADS)
+            .build();
+
+    /** Packs the hill under a panel into the radius value the HUMP shaders read. */
+    static int humpData(float bumpHalf, float depth) {
+        return (Math.clamp(Math.round(bumpHalf * 2f), 0, 255) << 7) | Math.clamp(Math.round(depth * 8f), 0, 127);
+    }
+
+    /** A panel of height {@code h} (hill included) with a soft bump of the given depth centred under it. */
+    public static void hump(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float bumpHalf,
+                            float depth, float border, float blur, int color) {
+        if (w <= 0f || h <= depth || (color >>> 24) < 6) return;
+        if (border > 0f) border = Math.max(border, px(ctx));
+        float pad = blur + 2f;
+        float x0 = x - pad, y0 = y - pad, x1 = x + w + pad, y1 = y + h + pad;
+        float cx = x + w / 2f, cy = y + h / 2f;
+        Matrix3x2f pose = new Matrix3x2f(ctx.pose());
+        ScreenRectangle bounds = clip(ctx, pose, x0, y0, x1 - x0, y1 - y0);
+        if (bounds == null) return;
+        float[] px = {x0, x0, x1, x1};
+        float[] py = {y0, y1, y1, y0};
+        float[] lx = {x0 - cx, x0 - cx, x1 - cx, x1 - cx};
+        float[] ly = {y0 - cy, y1 - cy, y1 - cy, y0 - cy};
+        submit(ctx, new State(HUMP, pose, px, py, lx, ly, new int[]{color, color, color, color}, w / 2f, h / 2f,
+                humpData(bumpHalf, depth) / 16f, border, blur, ctx.scissorStack.peek(), bounds));
+    }
+
     /** Size of one physical screen pixel in the current local (design) units. */
     public static float px(GuiGraphicsExtractor ctx) {
         float scale = Math.max(0.01f, Math.abs(ctx.pose().m00()));
@@ -105,7 +140,7 @@ public final class Sdf {
             float[] py = {y - pad, y + h + pad, y + h + pad, y - pad};
             float[] lx = {a - cx, a - cx, b - cx, b - cx};
             float[] ly = {py[0] - cy, py[1] - cy, py[2] - cy, py[3] - cy};
-            submit(ctx, new State(pose, px, py, lx, ly, new int[]{from, from, to, to}, w / 2f, h / 2f, r, 0f, 0f,
+            submit(ctx, new State(PIPELINE, pose, px, py, lx, ly, new int[]{from, from, to, to}, w / 2f, h / 2f, r, 0f, 0f,
                     ctx.scissorStack.peek(), bounds));
         }
     }
@@ -143,7 +178,7 @@ public final class Sdf {
         float[] py = {y0, y1, y1, y0};
         float[] lx = {x0 - cx, x0 - cx, x1 - cx, x1 - cx};
         float[] ly = {y0 - cy, y1 - cy, y1 - cy, y0 - cy};
-        submit(ctx, new State(pose, px, py, lx, ly, col, w / 2f, h / 2f, r, border, blur,
+        submit(ctx, new State(PIPELINE, pose, px, py, lx, ly, col, w / 2f, h / 2f, r, border, blur,
                 ctx.scissorStack.peek(), bounds));
     }
 
@@ -182,14 +217,14 @@ public final class Sdf {
         if (bounds == null) return;
 
         int[] col = {color, color, color, color};
-        submit(ctx, new State(pose, px, py, lx, ly, col, hl, hw, hw, 0f, 0f, ctx.scissorStack.peek(), bounds));
+        submit(ctx, new State(PIPELINE, pose, px, py, lx, ly, col, hl, hw, hw, 0f, 0f, ctx.scissorStack.peek(), bounds));
     }
 
     private static void submit(GuiGraphicsExtractor ctx, State state) {
         ctx.guiRenderState.addGuiElement(state);
     }
 
-    private record State(Matrix3x2fc pose, float[] px, float[] py, float[] lx, float[] ly, int[] col,
+    private record State(RenderPipeline pipeline, Matrix3x2fc pose, float[] px, float[] py, float[] lx, float[] ly, int[] col,
                          float halfW, float halfH, float radius, float border, float blur,
                          ScreenRectangle scissorArea, ScreenRectangle bounds)
             implements GuiElementRenderState {
@@ -210,11 +245,6 @@ public final class Sdf {
                         .setUv2(rr, bw)
                         .setNormal(bl, 0f, 0f);
             }
-        }
-
-        @Override
-        public RenderPipeline pipeline() {
-            return PIPELINE;
         }
 
         @Override

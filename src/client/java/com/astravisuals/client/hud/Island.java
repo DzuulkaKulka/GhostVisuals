@@ -104,6 +104,26 @@ public final class Island extends HudElement {
             new String[]{"Below bossbar", "Hide bossbar", "Hide island", "Ignore"}, 0));
     private float bossShift;
 
+    public static final int LYRICS_OFF = 0, LYRICS_BELOW = 1, LYRICS_TITLE = 2;
+    private final ModeSetting lyricsMode = option(new ModeSetting("Lyrics", new String[]{"Off", "Below", "Song title"}, 0));
+    private final LyricTicker ticker = new LyricTicker();
+    private static final float HUMP = 10.5f, LYRIC_EM = 6.5f, LYRIC_MAX = 150f;
+    private float pillH = PILL_H, hump, humpW = 40f;
+
+    public int lyricsMode() {
+        return lyricsMode.getIndex();
+    }
+
+    public void setLyricsMode(int mode) {
+        lyricsMode.setIndex(mode);
+    }
+
+    /** Capsule box on screen as x, y, width, height (without the status bar), for dropping the lyrics onto it. */
+    float[] capsule() {
+        float s = drawScale();
+        return new float[]{dx + sideW * s, dy, centerW * s, h * s};
+    }
+
     @Override
     public float anchorY(int sh) {
         return super.anchorY(sh) + bossShift;
@@ -156,6 +176,10 @@ public final class Island extends HudElement {
             if (!title.isBlank()) fitLabel(title.strip());
         }
 
+        ticker.update(lyricsMode.getIndex() != LYRICS_OFF, editor, now);
+        boolean lyricTitle = lyricsMode.getIndex() == LYRICS_TITLE && ticker.has();
+        boolean lyricBelow = lyricsMode.getIndex() == LYRICS_BELOW && ticker.has();
+
         if (!editor) checkDurability(mc);
         Notifications.Note active = notifications.get() ? Notifications.active() : null;
         if (active != null) {
@@ -165,7 +189,9 @@ public final class Island extends HudElement {
         }
 
         Mode next;
-        if (editor || held(mc, now)) next = Mode.EXPANDED;
+        // With lyrics attached the editor shows the small capsule, so the preview matches the game.
+        if (editor && lyricsMode.getIndex() != LYRICS_OFF) next = Mode.COMPACT;
+        else if (editor || held(mc, now)) next = Mode.EXPANDED;
         else if (active != null) next = Mode.NOTIFICATION;
         else if (now < expandUntil) next = Mode.EXPANDED;
         else next = session ? Mode.COMPACT : Mode.IDLE;
@@ -194,6 +220,8 @@ public final class Island extends HudElement {
         }
         expandedH = media.hasSession() && media.duration() > 0f ? 64f : 54f;
         float targetH = mode == Mode.EXPANDED ? expandedH : PILL_H;
+        if (lyricBelow) humpW = Math.min(LYRIC_MAX, ticker.width(LYRIC_EM)) + 16f;
+        lyricCompactW = lyricTitle ? Math.clamp(ticker.width(7f), 40f, LYRIC_MAX) + 38f : 0f;
         if (!init) {
             sw.set(width(mode));
             sh.set(targetH);
@@ -201,7 +229,9 @@ public final class Island extends HudElement {
             init = true;
         }
         centerW = Math.max(24f, sw.update(width(mode), dt));
-        float centerH = Math.max(12f, sh.update(targetH, dt));
+        pillH = Math.max(12f, sh.update(targetH, dt));
+        hump += ((lyricBelow ? HUMP : 0f) - hump) * (1f - (float) Math.exp(-11f * dt));
+        bumpShownW += (humpW - bumpShownW) * (1f - (float) Math.exp(-12f * dt));
         split.update(mode == Mode.NOTIFICATION && session ? 1f : 0f, dt);
 
         for (Mode m : MODES) {
@@ -212,7 +242,7 @@ public final class Island extends HudElement {
 
         sideW = SIDE_W * (1f - shown[Mode.EXPANDED.ordinal()]);
         w = centerW + sideW * 2f;
-        h = centerH;
+        h = pillH + (hump > .2f ? hump : 0f);
 
         float raw = media.isAvailable() ? media.level() : 0f;
         float lvl = media.isPlaying() ? Math.min(1f, (float) Math.pow(Math.max(0f, raw), 0.55) * 1.6f) : 0f;
@@ -245,7 +275,17 @@ public final class Island extends HudElement {
         }
     }
 
+    private float lyricCompactW, bumpShownW = 40f;
+
     private float width(Mode m) {
+        float base = baseWidth(m);
+        if (m == Mode.COMPACT && lyricCompactW > 0f) base = Math.max(COMPACT_W, lyricCompactW);
+        // the capsule always stays wider than the hill under it
+        if (lyricsMode.getIndex() == LYRICS_BELOW && ticker.has()) base = Math.max(base, humpW + 26f);
+        return base;
+    }
+
+    private float baseWidth(Mode m) {
         return switch (m) {
             case IDLE -> Math.max(IDLE_W, MARK + MARK_GAP + HudStyle.width(Msdf.Face.MEDIUM, BRAND, 7f) + 16f);
             case COMPACT -> compactWidth;
@@ -348,9 +388,20 @@ public final class Island extends HudElement {
             combat(ctx, right + out * (PILL_H + BUBBLE_GAP) + bars + 5f, y, alpha * combatShown);
         }
 
-        float r = Math.min(h / 2f, 18f);
-        RenderUtils.shadow(ctx, left, y, centerW, h, r, 6, 0x000000, 0.22f * alpha);
-        HudStyle.surface(ctx, left, y, centerW, h, r, HudStyle.PANEL, alpha);
+        float r = Math.min(pillH / 2f, 18f);
+        float depth = h - pillH;
+        if (depth > 0f) {
+            float half = Math.max(8f, Math.min(bumpShownW / 2f, centerW / 2f - r * .5f));
+            com.astravisuals.client.gui.Sdf.hump(ctx, left, y, centerW, h, half, depth, 0f, 6f,
+                    HudStyle.a(0x38000000, alpha));
+            HudStyle.hump(ctx, left, y, centerW, h, half, depth, alpha);
+            if (ticker.has() && lyricsMode.getIndex() == LYRICS_BELOW)
+                ticker.draw(ctx, mid, y + pillH + depth / 2f - 1.2f, half * 2f - 10f, LYRIC_EM, true,
+                        alpha * Math.clamp(depth / HUMP * 1.6f - .6f, 0f, 1f));
+        } else {
+            RenderUtils.shadow(ctx, left, y, centerW, pillH, r, 6, 0x000000, 0.22f * alpha);
+            HudStyle.surface(ctx, left, y, centerW, pillH, r, HudStyle.PANEL, alpha);
+        }
 
         for (Mode m : MODES) {
             float v = shown[m.ordinal()];
@@ -358,10 +409,10 @@ public final class Island extends HudElement {
             float cw = width(m);
             float ch = m == Mode.EXPANDED ? expandedH : PILL_H;
             // content is laid out at the final size and scaled with the shape, so it never spills out
-            float k = Math.min(1f, Math.min(centerW / cw, h / ch)) * (0.85f + 0.15f * v);
+            float k = Math.min(1f, Math.min(centerW / cw, pillH / ch)) * (0.85f + 0.15f * v);
             var pose = ctx.pose();
             pose.pushMatrix();
-            pose.translate(mid, y + h / 2f);
+            pose.translate(mid, y + pillH / 2f);
             pose.scale(k, k);
             pose.translate(-cw / 2f, -ch / 2f);
             float a = alpha * v;
@@ -374,14 +425,16 @@ public final class Island extends HudElement {
                 }
                 case COMPACT -> {
                     cover(ctx, 3f, 2.5f, 11f, 3.5f, a);
-                    HudStyle.text(ctx, Msdf.Face.MEDIUM, compactLabel, 17f,
+                    if (lyricsMode.getIndex() == LYRICS_TITLE && ticker.has())
+                        ticker.draw(ctx, 17f, ch / 2f, cw - 38f, 7f, false, a);
+                    else HudStyle.text(ctx, Msdf.Face.MEDIUM, compactLabel, 17f,
                             ch / 2f, HudStyle.a(HudStyle.INK, a), 7f);
                     waveform(ctx, cw - 6f, ch / 2f, 8f, a);
                 }
                 case NOTIFICATION -> notification(ctx, cw, ch / 2f, a);
                 case EXPANDED -> {
                     card(ctx, cw, ch, a);
-                    if (v > 0.5f) hitBoxes(mid, y + h / 2f, k, cw, ch);
+                    if (v > 0.5f) hitBoxes(mid, y + pillH / 2f, k, cw, ch);
                 }
             }
             pose.popMatrix();
@@ -466,7 +519,8 @@ public final class Island extends HudElement {
         float tx = 39f, maxW = cw - tx - 30f;
         String title = cardTitle;
         String artist = cardArtist;
-        HudStyle.text(ctx, Msdf.Face.MEDIUM, RenderUtils.clip(mc.font, title, maxW, HudStyle.s(7.5f)), tx, 15f,
+        if (lyricsMode.getIndex() == LYRICS_TITLE && ticker.has()) ticker.draw(ctx, tx, 15f, maxW, 7.5f, false, a);
+        else HudStyle.text(ctx, Msdf.Face.MEDIUM, RenderUtils.clip(mc.font, title, maxW, HudStyle.s(7.5f)), tx, 15f,
                 HudStyle.a(HudStyle.INK, a), 7.5f);
         HudStyle.text(ctx, Msdf.Face.REGULAR, RenderUtils.clip(mc.font, artist, maxW, HudStyle.s(6.5f)), tx, 25f,
                 HudStyle.a(HudStyle.MUTED, a), 6.5f);

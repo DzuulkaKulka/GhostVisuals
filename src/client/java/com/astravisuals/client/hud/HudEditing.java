@@ -122,7 +122,9 @@ public final class HudEditing {
                     Theme.mulAlpha(color, open), dropTarget ? 1.4f : 1f);
 
             if (active || dropTarget) {
-                String label = dropTarget ? (drag.dockHorizontal == null ? "Release to merge"
+                String label = dropTarget && e instanceof Island ? (drag.lyricsMode == Island.LYRICS_TITLE
+                        ? "Release: in place of song title" : "Release: under the island")
+                        : dropTarget ? (drag.dockHorizontal == null ? "Release to merge"
                         : drag.dockHorizontal ? "Release: left to right" : "Release: top to bottom")
                         : e.name + (Math.abs(e.scale - 1f) > 0.005f ? "  " + Math.round(e.scale * 100f) + "%" : "");
                 float lw = HudStyle.width(Msdf.Face.MEDIUM, label, 7f);
@@ -159,6 +161,7 @@ public final class HudEditing {
         menuOptions.clear();
         menuOptions.addAll(e.options);
         if (e instanceof RowElement r && r.dock != null) menuItems.add("Detach");
+        if (e instanceof Island i && i.lyricsMode() != Island.LYRICS_OFF) menuItems.add("Detach");
         menuItems.add("Hide");
         menuItems.add("Reset position");
         first = 0;
@@ -445,6 +448,14 @@ public final class HudEditing {
         }
         switch (item) {
             case "Detach" -> {
+                if (e instanceof Island i) {
+                    i.setLyricsMode(Island.LYRICS_OFF);
+                    HudElement lyrics = hud().find("spotifyLyrics");
+                    if (lyrics != null) {
+                        lyrics.visible.set(true);
+                        lyrics.placed = false;
+                    }
+                }
                 if (e instanceof RowElement r) {
                     float ry = hud().host().dy;
                     for (InfoHost.RowRect rr : hud().host().rects) {
@@ -591,6 +602,15 @@ public final class HudEditing {
 
         drag.dockTarget = null;
         drag.dockHorizontal = null;
+        Island island = hud().island();
+        if (e instanceof SpotifyLyrics && island.isShown()) {
+            float[] box = island.capsule();
+            float mx = (float) mxD, my = (float) myD;
+            if (mx >= box[0] - 8f && mx <= box[0] + box[2] + 8f && my >= box[1] - 4f && my <= box[1] + box[3] + 24f) {
+                drag.dockTarget = island;
+                drag.lyricsMode = my <= box[1] + box[3] ? Island.LYRICS_TITLE : Island.LYRICS_BELOW;
+            }
+        }
         if (e.dockable()) {
             InfoHost host = hud().host();
             if (host.isShown()) {
@@ -618,7 +638,9 @@ public final class HudEditing {
         }
         if (drag == null) return false;
         HudElement e = drag.element;
-        if (drag.dockTarget != null && e instanceof RowElement row) {
+        if (drag.dockTarget != null && e instanceof SpotifyLyrics) {
+            hud().island().setLyricsMode(drag.lyricsMode);
+        } else if (drag.dockTarget != null && e instanceof RowElement row) {
             hud().dock(row, drag.dockTarget.id);
             if (drag.dockHorizontal != null) hud().host().setHorizontal(drag.dockHorizontal);
         } else {

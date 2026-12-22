@@ -26,9 +26,7 @@ public final class Lyrics3D extends Module {
     private final ModeSetting anim = add(new ModeSetting("Animation", new String[]{"Off", "Float", "Pop", "Float + Pop"}, 3));
     private final ModeSetting exit = add(new ModeSetting("Exit", new String[]{"Fade", "Letters fall"}, 1));
     private final NumberSetting motion = add(new NumberSetting("Motion", 100, 20, 200, 10, "%"));
-    private final BooleanSetting shadow = add(new BooleanSetting("Shadow", true));
-    private final BooleanSetting dynamic = add(new BooleanSetting("Dynamic color", true));
-    private final BooleanSetting accent = add(new BooleanSetting("Accent color", false));
+    private final BooleanSetting accentWords = add(new BooleanSetting("Accent words", true));
 
     private static final float[] SLOT_AZ = {-13f, 11f, -3f};
     private static final float[] SLOT_EL = {13f, 4f, -4f};
@@ -56,20 +54,22 @@ public final class Lyrics3D extends Module {
         return deg;
     }
 
-    private static int hsv(float h, float s, float v) {
-        h = (h - (float)Math.floor(h)) * 6f;
-        int i = (int)h;
-        float f = h - i, p = v * (1 - s), q = v * (1 - s * f), t = v * (1 - s * (1 - f));
-        float r, g, b;
-        switch (i) {
-            case 0 -> { r = v; g = t; b = p; }
-            case 1 -> { r = q; g = v; b = p; }
-            case 2 -> { r = p; g = v; b = t; }
-            case 3 -> { r = p; g = q; b = v; }
-            case 4 -> { r = t; g = p; b = v; }
-            default -> { r = v; g = p; b = q; }
-        }
-        return (Math.round(r * 255) << 16) | (Math.round(g * 255) << 8) | Math.round(b * 255);
+    /** The player's accent colour; only very dark ones are lifted so they stay readable without an outline. */
+    private static int accentInk() {
+        int rgb = Theme.accent() & 0xffffff;
+        float lum = (.2126f * (rgb >> 16 & 255) + .7152f * (rgb >> 8 & 255) + .0722f * (rgb & 255)) / 255f;
+        return lum < .45f ? Theme.mix(rgb | 0xff000000, 0xffffffff, (.45f - lum) / (1f - lum)) & 0xffffff : rgb;
+    }
+
+    /** Which word of the line gets the accent colour; most lines get one, some stay fully white. */
+    private static int accentWord(String line) {
+        Random r = new Random(line.hashCode() * 131L + 5);
+        if (r.nextFloat() > .65f) return -1;
+        String[] words = line.trim().split("\\s+");
+        List<Integer> long4 = new ArrayList<>();
+        for (int i = 0; i < words.length; i++)
+            if (words[i].codePoints().filter(Character::isLetter).count() >= 4) long4.add(i);
+        return long4.isEmpty() ? -1 : long4.get(r.nextInt(long4.size()));
     }
 
     /** Split a line into at most three phrases of similar length. */
@@ -118,11 +118,12 @@ public final class Lyrics3D extends Module {
         total = Math.max(1L, total);
         float fadeMs = Math.max(1f, fade.get());
         float spreadK = spread.get() / 100f;
-        float baseEm = .1f * size.get() / 100f;
+        float baseEm = .11f * size.get() / 100f;
 
         Random rnd = new Random(verse.text().hashCode() * 31L + 7);
         // Read from top to bottom, with small deterministic offsets.
-        float hue0 = (media.position() * .035f) % 1f;
+        int accented = accentWords.get() ? accentWord(verse.text()) : -1;
+        int accentRgb = accentInk();
 
         long[] starts = lyrics.wordStarts();
         int wordIdx = 0;
@@ -196,54 +197,44 @@ public final class Lyrics3D extends Module {
             float us = unit * scale;
             float prx = (rx * ct + fx * st) * us, pry = (ry * ct + fy * st) * us, prz = (rz * ct + fz * st) * us;
 
-            int rgb;
-            if (dynamic.get()) rgb = hsv(hue0 + i * .13f + slot * .05f, .5f, 1f);
-            else rgb = accent.get() ? Theme.accent() & 0xffffff : 0xffffff;
-            // Lift dark accents while preserving the chosen hue.
-            float luminance = (.2126f * (rgb >> 16 & 255) + .7152f * (rgb >> 8 & 255) + .0722f * (rgb & 255)) / 255f;
-            if (luminance < .80f) rgb = Theme.mix(rgb | 0xff000000, 0xffffffff,
-                    (.80f - luminance) / (1f - luminance)) & 0xffffff;
-            if (shine.get() && (!fall || outT >= 1f)) {
+            int totalInLine = verse.text().trim().split("\\s+").length;
+            if (!fall || outT >= 1f) {
                 int pos = 0;
                 for (String word : text.split(" ")) {
-                    long start = starts.length >= totalWords ? starts[firstWord]
-                            : Math.round(total * .85f * firstWord / totalWords);
-                    long end = firstWord + 1 >= totalWords ? total : starts.length >= totalWords
-                            ? starts[firstWord + 1] : Math.round(total * .85f * (firstWord + 1) / totalWords);
-                    float progress = Math.clamp((verse.elapsed() - start) / (float)Math.max(1, end - start), 0f, 1f);
-                    float pulse = (float)Math.sin(Math.PI * progress);
+                    // Karaoke reveal: a word waits faintly, then lights up and settles when it is sung.
+                    long start = starts.length >= totalInLine && firstWord < starts.length ? starts[firstWord]
+                            : Math.round(total * .85f * firstWord / totalInLine);
+                    float q = shine.get() ? Math.clamp((verse.elapsed() - start) / 220f, 0f, 1f) : 1f;
+                    q = q * q * (3 - 2 * q);
                     float off = Msdf.textWidth(text.substring(0, pos)) + (Msdf.textWidth(word) - wUnits) * .5f;
-                    float lift = mode == 0 ? 0f : pulse * .075f * k * us;
-                    int tint = Theme.mix(rgb | 0xff000000, 0xffffffff, .68f * pulse) & 0xffffff;
-                    float opacity = alpha * (.97f + .03f * pulse);
+                    float lift = mode == 0 || !shine.get() ? 0f : (float)Math.sin(Math.PI * q) * .12f * k * us;
+                    float opacity = alpha * (.38f + .62f * q);
                     Msdf.billboardText(ctx, word, cx + prx * off + ux * lift, cy + pry * off + uy * lift,
                             cz + prz * off + uz * lift, prx, pry, prz, ux * us, uy * us, uz * us,
-                            (Math.round(255 * opacity) << 24) | tint, shadow.get());
+                            (Math.round(255 * opacity) << 24) | (firstWord == accented ? accentRgb : 0xffffff), false);
                     firstWord++;
                     pos += word.length() + 1;
                 }
-            } else if (fall && outT < 1f) {
+            } else {
                 // Letters drop one by one: random order, accelerating fall, small sideways drift, fading out.
                 float p = 1f - outT, whole = Msdf.textWidth(text);
                 Random lr = new Random(text.hashCode() * 17L + i);
+                int wordAt = firstWord;
                 for (int c = 0; c < text.length(); c++) {
                     char ch = text.charAt(c);
                     float d = lr.nextFloat() * .55f, drift = (lr.nextFloat() - .5f) * 1.2f * k;
-                    if (ch == ' ') continue;
+                    if (ch == ' ') { wordAt++; continue; }
                     float q = Math.min(1f, Math.max(0f, (p - d * .6f) / .67f));
                     float pre = Msdf.textWidth(text.substring(0, c)), wc = Msdf.textWidth(String.valueOf(ch));
                     float off = pre + wc * .5f - whole * .5f + drift * q;
                     float drop = q * q * 7f * k;
-                    float a = alpha * (shine.get() ? .97f : 1f) * (1f - q * q);
+                    float a = alpha * (1f - q * q);
                     if (a < .02f) continue;
                     Msdf.billboardText(ctx, String.valueOf(ch), cx + prx * off - ux * us * drop,
                             cy + pry * off - uy * us * drop, cz + prz * off - uz * us * drop,
                             prx, pry, prz, ux * us, uy * us, uz * us,
-                            (Math.round(255 * a) << 24) | rgb, shadow.get());
+                            (Math.round(255 * a) << 24) | (wordAt == accented ? accentRgb : 0xffffff), false);
                 }
-            } else {
-                Msdf.billboardText(ctx, text, cx, cy, cz, prx, pry, prz, ux * us, uy * us, uz * us,
-                        (Math.round(255 * alpha) << 24) | rgb, shadow.get());
             }
         }
     }

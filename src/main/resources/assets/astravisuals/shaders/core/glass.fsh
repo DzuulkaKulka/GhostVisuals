@@ -30,6 +30,24 @@ vec3 sdgBox(vec2 p, vec2 b, float r) {
     return vec3(dist, s * n);
 }
 
+vec3 shape(vec2 p) {
+#ifdef HUMP
+    // A panel with a soft hill under it. Radius slot: bump half width * 2 (high), depth * 8 (low 7 bits).
+    int data = int(cornerRadius * 16.0 + 0.5);
+    float depth = float(data & 127) / 8.0;
+    float bumpHalf = float(data >> 7) / 2.0;
+    float pillH = halfSize.y * 2.0 - depth;
+    float bumpH = (depth + pillH * 0.5) * 0.5;
+    vec3 a = sdgBox(p + vec2(0.0, depth * 0.5), vec2(halfSize.x, pillH * 0.5), min(pillH * 0.5, 18.0));
+    vec3 b = sdgBox(p - vec2(0.0, halfSize.y - bumpH), vec2(bumpHalf, bumpH), min(8.0, bumpHalf));
+    float k = max(min(7.0, depth), 0.001);
+    float h = clamp(0.5 + 0.5 * (b.x - a.x) / k, 0.0, 1.0);
+    return vec3(mix(b.x, a.x, h) - k * h * (1.0 - h), mix(b.yz, a.yz, h));
+#else
+    return sdgBox(p, halfSize, cornerRadius);
+#endif
+}
+
 vec3 blurred(vec2 uv, vec2 texel, float radiusPx, vec3 disp) {
     if (radiusPx < 0.5) {
         return vec3(texture(Sampler0, uv + disp.x * texel).r,
@@ -60,7 +78,7 @@ vec3 blurred(vec2 uv, vec2 texel, float radiusPx, vec3 disp) {
 }
 
 void main() {
-    vec3 g = sdgBox(localPos, halfSize, cornerRadius);
+    vec3 g = shape(localPos);
     float dist = g.x;
     float aa = max(fwidth(dist), 0.0001);
     // Derivatives require the full fragment quad, including pixels outside the lens.

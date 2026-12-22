@@ -22,6 +22,8 @@ public final class HudManager {
         public float grabX;
         public float grabY;
         public HudElement dockTarget;
+        /** Island lyrics mode applied on release when the lyrics are dropped onto the island. */
+        public int lyricsMode;
         /** Layout the panel switches to on release; null keeps the current one. */
         public Boolean dockHorizontal;
         public boolean guideX;

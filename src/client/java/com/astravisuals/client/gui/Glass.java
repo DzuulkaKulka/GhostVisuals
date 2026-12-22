@@ -30,6 +30,12 @@ public final class Glass {
     private static final RenderPipeline MENU = pipeline("menu_glass").withShaderDefine("ZOOM_MENU", 1).build();
     private static final RenderPipeline FROST = pipeline("frost_glass").withShaderDefine("FROST", 1).build();
     private static final RenderPipeline LIQUID = pipeline("liquid_v2").withShaderDefine("LIQUID_V2", 1).build();
+    private static final RenderPipeline MENU_HUMP = pipeline("menu_glass_hump").withShaderDefine("ZOOM_MENU", 1)
+            .withShaderDefine("HUMP", 1).build();
+    private static final RenderPipeline FROST_HUMP = pipeline("frost_glass_hump").withShaderDefine("FROST", 1)
+            .withShaderDefine("HUMP", 1).build();
+    private static final RenderPipeline LIQUID_HUMP = pipeline("liquid_v2_hump").withShaderDefine("LIQUID_V2", 1)
+            .withShaderDefine("HUMP", 1).build();
     static final float BLUR = 24f, TINT = 0.61f;
 
     static int tint(float strength) {
@@ -77,6 +83,30 @@ public final class Glass {
         menu(ctx, x, y, w, h, radius, tint(.52f), alpha, 14f, bevel, 0f);
     }
 
+    /** {@link #hud} with a soft hill under the panel; {@code h} includes the hill. */
+    public static void hudHump(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float bumpHalf,
+                               float depth, float alpha) {
+        float bevel = Math.clamp(Math.min(w, h - depth) * 0.38f, 0.5f, 22f);
+        draw(ctx, x, y, w, h, Sdf.humpData(bumpHalf, depth) / 16f, tint(.52f), alpha, 14f, bevel, 0f, MENU_HUMP);
+    }
+
+    public static void frostHump(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float bumpHalf,
+                                 float depth, float alpha, float strength) {
+        if (!GlassBackdrop.ready()) {
+            Sdf.hump(ctx, x, y, w, h, bumpHalf, depth, 0f, 0f, Theme.withAlpha(0xFF101014, .80f * alpha));
+            return;
+        }
+        draw(ctx, x, y, w, h, Sdf.humpData(bumpHalf, depth) / 16f, tint(strength), alpha, 32f, 1f, 0f, FROST_HUMP);
+        Sdf.hump(ctx, x, y, w, h, bumpHalf, depth, .5f, 0f, Theme.withAlpha(0xFFFFFFFF, .11f * alpha));
+    }
+
+    public static void solidHump(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float bumpHalf,
+                                 float depth, float alpha) {
+        Sdf.hump(ctx, x, y, w, h, bumpHalf, depth, 0f, 0f, Theme.mulAlpha(solidEdge(), alpha));
+        Sdf.hump(ctx, x + .7f, y + .7f, w - 1.4f, h - 1.4f, bumpHalf - .7f, depth, 0f, 0f,
+                Theme.mulAlpha(solidFill(), alpha));
+    }
+
     /**
      * The "Blur" background: flat frosted glass, a wide even blur under a dark tint. No refraction,
      * which is what sets it apart from liquid glass.
@@ -118,9 +148,10 @@ public final class Glass {
     private static void draw(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius,
                             int tint, float alpha, float blur, float thickness, float lens, RenderPipeline pipeline) {
         if (!available() || alpha <= 0.004f) return;
-        if (pipeline == MENU && GlassOptics.active()) {
+        boolean hump = pipeline == MENU_HUMP;
+        if ((pipeline == MENU || hump) && GlassOptics.active()) {
             GlassOptics optics = GlassOptics.current;
-            pipeline = LIQUID;
+            pipeline = hump ? LIQUID_HUMP : LIQUID;
             thickness = Math.min(Math.min(w, h) * .46f, thickness * optics.thickness.get() * .01f);
             blur *= optics.blur.get() * .01f;
             lens = optics.refraction.get() * .01f;

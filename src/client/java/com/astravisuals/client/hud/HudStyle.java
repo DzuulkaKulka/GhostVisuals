@@ -65,6 +65,18 @@ public final class HudStyle {
         }
     }
 
+    /** {@link #surface} with a soft hill under the panel; {@code h} includes the hill of the given depth. */
+    public static void hump(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float bumpHalf,
+                            float depth, float alpha) {
+        if (glass()) {
+            com.astravisuals.client.gui.Glass.hudHump(ctx, x, y, w, h, bumpHalf, depth, alpha);
+        } else if (Theme.isBlur()) {
+            com.astravisuals.client.gui.Glass.frostHump(ctx, x, y, w, h, bumpHalf, depth, alpha, .50f);
+        } else {
+            com.astravisuals.client.gui.Glass.solidHump(ctx, x, y, w, h, bumpHalf, depth, alpha);
+        }
+    }
+
     public static int a(int color, float alpha) {
         return Theme.mulAlpha(color, alpha);
     }
