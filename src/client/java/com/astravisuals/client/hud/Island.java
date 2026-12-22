@@ -427,8 +427,13 @@ public final class Island extends HudElement {
                     cover(ctx, 3f, 2.5f, 11f, 3.5f, a);
                     if (lyricsMode.getIndex() == LYRICS_TITLE && ticker.has())
                         ticker.draw(ctx, 17f, ch / 2f, cw - 38f, 7f, false, a);
-                    else HudStyle.text(ctx, Msdf.Face.MEDIUM, compactLabel, 17f,
-                            ch / 2f, HudStyle.a(HudStyle.INK, a), 7f);
+                    else {
+                        // A wider capsule (lyrics under it) centres the title, clear of the cover and the bars.
+                        float tw = HudStyle.width(Msdf.Face.MEDIUM, compactLabel, 7f);
+                        HudStyle.text(ctx, Msdf.Face.MEDIUM, compactLabel,
+                                Math.max(17f, Math.min((cw - tw) / 2f, cw - 22f - tw)),
+                                ch / 2f, HudStyle.a(HudStyle.INK, a), 7f);
+                    }
                     waveform(ctx, cw - 6f, ch / 2f, 8f, a);
                 }
                 case NOTIFICATION -> notification(ctx, cw, ch / 2f, a);
