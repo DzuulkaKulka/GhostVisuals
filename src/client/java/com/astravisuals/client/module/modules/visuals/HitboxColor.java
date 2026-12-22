@@ -2,6 +2,7 @@ package com.astravisuals.client.module.modules.visuals;
 
 import com.astravisuals.client.module.Category;
 import com.astravisuals.client.module.Module;
+import com.astravisuals.client.module.setting.ColorSetting;
 import com.astravisuals.client.module.setting.BooleanSetting;
 import com.astravisuals.client.module.setting.ModeSetting;
 import com.astravisuals.client.module.setting.NumberSetting;
@@ -17,7 +18,7 @@ import org.joml.Vector3f;
 /** Coloured hitboxes: its own outlines, and the same colour for the vanilla F3+B ones. */
 public final class HitboxColor extends Module {
     private static HitboxColor instance;
-    private final ModeSetting color = add(new ModeSetting("Color", WorldDraw.COLORS, 3));
+    private final ColorSetting color = add(new ColorSetting("Color", 0xFF4455));
     private final ModeSetting who = add(new ModeSetting("Show on", new String[]{"Players", "All mobs", "Only F3+B"}, 0));
     private final NumberSetting thickness = add(new NumberSetting("Thickness", 2f, 1f, 6f, 0.5f));
     private final BooleanSetting redOnHit = add(new BooleanSetting("Red on hit", true));
@@ -31,7 +32,7 @@ public final class HitboxColor extends Module {
     /** Colour of the vanilla F3+B box. */
     public static int vanilla(int original) {
         if (instance == null || !instance.isEnabled() || original != 0xFF00FF00) return original;
-        return 0xFF000000 | WorldDraw.color(instance.color.getIndex(), 0);
+        return 0xFF000000 | WorldDraw.color(instance.color, 0);
     }
 
     private void render(LevelRenderContext ctx) {
@@ -48,7 +49,7 @@ public final class HitboxColor extends Module {
             Vector3f min = WorldDraw.relative(new Vec3(box.minX, box.minY, box.minZ));
             Vector3f max = WorldDraw.relative(new Vec3(box.maxX, box.maxY, box.maxZ));
             boolean hurt = redOnHit.get() && entity instanceof LivingEntity living && living.hurtTime > 0;
-            int rgb = hurt ? 0xFF2233 : WorldDraw.color(color.getIndex(), 0);
+            int rgb = hurt ? 0xFF2233 : WorldDraw.color(color, 0);
             // a constant width on screen, so far boxes stay visible
             float half = thickness.get() * 0.0011f * Math.max(2f, new Vector3f(min).add(max).mul(0.5f).length());
             WorldDraw.submit(ctx, WorldDraw.WHITE, (m, vc) -> {

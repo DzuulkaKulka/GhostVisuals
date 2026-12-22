@@ -2,8 +2,8 @@ package com.astravisuals.client.module.modules.visuals;
 
 import com.astravisuals.client.module.Category;
 import com.astravisuals.client.module.Module;
+import com.astravisuals.client.module.setting.ColorSetting;
 import com.astravisuals.client.module.setting.BooleanSetting;
-import com.astravisuals.client.module.setting.ModeSetting;
 import com.astravisuals.client.module.setting.NumberSetting;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
@@ -15,7 +15,7 @@ import org.joml.Vector3f;
 
 /** A see-through cone hat that sits on the head and follows it. */
 public final class ChinaHat extends Module {
-    private final ModeSetting color = add(new ModeSetting("Color", WorldDraw.COLORS, 0));
+    private final ColorSetting color = add(new ColorSetting("Color"));
     private final NumberSetting radius = add(new NumberSetting("Width", 0.62f, 0.35f, 1.1f, 0.01f));
     private final NumberSetting height = add(new NumberSetting("Height", 0.28f, 0.08f, 0.6f, 0.01f));
     private final NumberSetting opacity = add(new NumberSetting("Opacity", 0.55f, 0.15f, 1f, 0.05f));
@@ -57,8 +57,8 @@ public final class ChinaHat extends Module {
                 float a = WorldDraw.TAU * i / steps, b = WorldDraw.TAU * (i + 1) / steps;
                 Vector3f pa = head(neck, (float) Math.cos(a) * r, brim, (float) Math.sin(a) * r, yaw, pitch);
                 Vector3f pb = head(neck, (float) Math.cos(b) * r, brim, (float) Math.sin(b) * r, yaw, pitch);
-                int ca = WorldDraw.color(color.getIndex(), i / (float) steps);
-                int cb = WorldDraw.color(color.getIndex(), (i + 1) / (float) steps);
+                int ca = WorldDraw.color(color, i / (float) steps);
+                int cb = WorldDraw.color(color, (i + 1) / (float) steps);
                 // bright at the tip, deeper at the brim; drawn from both sides
                 WorldDraw.quad(vc, m, tip, tip, pb, pa, WorldDraw.argb(alpha, WorldDraw.mix(ca, 0xFFFFFF, 0.45f)),
                         WorldDraw.argb(alpha * 0.8f, ca));

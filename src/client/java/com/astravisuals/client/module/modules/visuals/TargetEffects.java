@@ -5,6 +5,7 @@ import com.astravisuals.client.hud.EnemyTargets;
 import com.astravisuals.client.module.Category;
 import com.astravisuals.client.module.Module;
 import com.astravisuals.client.module.setting.BooleanSetting;
+import com.astravisuals.client.module.setting.ColorSetting;
 import com.astravisuals.client.module.setting.ModeSetting;
 import com.astravisuals.client.module.setting.NumberSetting;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -31,6 +32,7 @@ public class TargetEffects extends Module {
 
     private final ModeSetting mode = new ModeSetting("Mode",
             new String[]{"Rings", "Orbits", "Litecoin", "Squares", "Crystals", "Souls", "Marker"}, RINGS);
+    private final ColorSetting tint = new ColorSetting("Color");
     private final NumberSetting size = new NumberSetting("Size", 1f, 0.6f, 1.8f, 0.1f, "x");
     private final NumberSetting speed = new NumberSetting("Speed", 1f, 0.2f, 3f, 0.1f, "x");
     private final BooleanSetting redOnHit = new BooleanSetting("Red on hit", true);
@@ -38,6 +40,7 @@ public class TargetEffects extends Module {
     public TargetEffects() {
         super("TargetEffects", "Rings, coins and shapes around the player shown by Enemy HUD", Category.VISUALS);
         add(mode);
+        add(tint);
         add(size);
         add(speed);
         add(redOnHit);
@@ -73,7 +76,7 @@ public class TargetEffects extends Module {
             Player target = targets.get(i);
             Vec3 at = target.getPosition(partial);
             Vector3f toCamera = new Vector3f((float) (camera.x - at.x), (float) (camera.y - at.y), (float) (camera.z - at.z));
-            int color = Theme.highlight() & 0xFFFFFF;
+            int color = tint.rgb(Theme.highlight(), i * 0.13f);
             if (redOnHit.get() && target.hurtTime > 0) color = mix(color, 0xFF3344, Math.min(1, target.hurtTime / 6f));
             Frame frame = new Frame(time, (target.getBbWidth() * 0.5f + 0.42f) * size.get(), target.getBbHeight(),
                     color, right, up, toCamera);

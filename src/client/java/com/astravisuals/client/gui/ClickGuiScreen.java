@@ -10,6 +10,7 @@ import com.astravisuals.client.module.ModuleManager;
 import com.astravisuals.client.module.setting.ActionSetting;
 import com.astravisuals.client.module.setting.BindSetting;
 import com.astravisuals.client.module.setting.BooleanSetting;
+import com.astravisuals.client.module.setting.ColorSetting;
 import com.astravisuals.client.module.setting.ModeSetting;
 import com.astravisuals.client.module.modules.visuals.Sky;
 import com.astravisuals.client.module.setting.NumberSetting;
@@ -115,6 +116,8 @@ public class ClickGuiScreen extends Screen {
     private final List<CardLayout> cards = new ArrayList<>();
 
     private NumberSetting draggedSlider;
+    /** The colour setting whose hue bar is being dragged. */
+    private ColorSetting draggedHue;
     private float sliderX;
     private float sliderW;
 
@@ -1588,6 +1591,7 @@ public class ClickGuiScreen extends Screen {
         bindingKey = null;
         dropdown = null;
         draggedSlider = null;
+        draggedHue = null;
         if (module != null) {
             searchFocused = configInputFocused = false;
             if (module != sheetModule) sheetA.set(0f);
@@ -1635,6 +1639,11 @@ public class ClickGuiScreen extends Screen {
             RenderUtils.rounded(ctx, x, ty + 1f, w, 2f, 1f, m(TRACK_OFF));
             RenderUtils.rounded(ctx, x, ty + 1f, Math.max(2f, w * p), 2f, 1f, m(Theme.highlight()));
             RenderUtils.dot(ctx, x + w * p, ty + 2f, 5f, m(INK));
+            return;
+        }
+
+        if (row.setting instanceof ColorSetting color) {
+            drawColorRow(ctx, color, x, y, w, a, lab);
             return;
         }
 
@@ -1706,6 +1715,47 @@ public class ClickGuiScreen extends Screen {
             float dir = openNow ? -1f : 1f;
             RenderUtils.line(ctx, cxr - 3.5f, cy - 1.5f * dir, cxr, cy + 1.8f * dir, m(over ? INK : TEXT_2));
             RenderUtils.line(ctx, cxr, cy + 1.8f * dir, cxr + 3.5f, cy - 1.5f * dir, m(over ? INK : TEXT_2));
+        }
+    }
+
+    private static final float SWATCH_STEP = 17f, HUE_AT = SWATCH_STEP * 4f + 4f;
+
+    /** Name and picked colour on top; below: automatic, rainbow, white, black and a hue bar. */
+    private void drawColorRow(GuiGraphicsExtractor ctx, ColorSetting color, float x, float y, float w, float a, float lab) {
+        float top = y + 10f, cy = y + 29f;
+        int value = color.get();
+        int auto = Theme.highlight();
+        String text = value == ColorSetting.AUTO ? "Default" : value == ColorSetting.RAINBOW ? "Rainbow"
+                : value == 0xFFFFFF ? "White" : value == 0 ? "Black" : "Custom";
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, color.getName(), x, top, m(Theme.mulAlpha(TEXT_2, a)), lab);
+        RenderUtils.textRight(ctx, Msdf.Face.MEDIUM, text, x + w, top, m(Theme.mulAlpha(INK, a)), lab);
+
+        int[] choices = {ColorSetting.AUTO, ColorSetting.RAINBOW, 0xFFFFFF, 0};
+        for (int i = 0; i < choices.length; i++) {
+            float cx = x + 7f + i * SWATCH_STEP;
+            RenderUtils.dot(ctx, cx, cy, value == choices[i] ? 7.5f : 6f, m(value == choices[i] ? INK : LINE_HI));
+            if (choices[i] == ColorSetting.RAINBOW) {
+                RenderUtils.roundedGradient(ctx, cx - 5f, cy - 5f, 5f, 10f, 2.5f, m(0xFFFF4D5E), m(0xFFFFD24A));
+                RenderUtils.roundedGradient(ctx, cx, cy - 5f, 5f, 10f, 2.5f, m(0xFF4DE88A), m(0xFF5A8CFF));
+            } else {
+                RenderUtils.dot(ctx, cx, cy, 5f, m(0xFF000000 | (choices[i] == ColorSetting.AUTO ? auto : choices[i])));
+                if (choices[i] == ColorSetting.AUTO) {
+                    RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, "A", cx, cy, m(0xFF101216), s(8f));
+                }
+            }
+        }
+
+        float bx = x + HUE_AT, bw = w - HUE_AT;
+        int parts = 36;
+        for (int i = 0; i < parts; i++) {
+            RenderUtils.rounded(ctx, bx + bw * i / parts, cy - 4f, bw / parts + 0.6f, 8f, 0f,
+                    m(0xFF000000 | ColorSetting.hueColor(i / (float) parts)));
+        }
+        if (value > 0 && value != 0xFFFFFF) {
+            float[] hsb = java.awt.Color.RGBtoHSB(value >> 16 & 255, value >> 8 & 255, value & 255, null);
+            float kx = bx + bw * clamp01(hsb[0]);
+            RenderUtils.dot(ctx, kx, cy, 7f, m(INK));
+            RenderUtils.dot(ctx, kx, cy, 5f, m(0xFF000000 | value));
         }
     }
 
@@ -2345,7 +2395,7 @@ public class ClickGuiScreen extends Screen {
     }
 
     private static float rowHeight(Setting setting) {
-        return setting instanceof NumberSetting ? 38f : 29f;
+        return setting instanceof ColorSetting ? 40f : setting instanceof NumberSetting ? 38f : 29f;
     }
 
     // ═════════════════════════════════════════════════════════════════
@@ -2476,7 +2526,18 @@ public class ClickGuiScreen extends Screen {
             }
             return;
         }
-        if (setting instanceof BooleanSetting bool) {
+        if (setting instanceof ColorSetting color) {
+            float at = mx - rowX;
+            if (at >= HUE_AT - 2f) {
+                draggedHue = color;
+                sliderX = rowX + HUE_AT;
+                sliderW = rowW - HUE_AT;
+                color.setHue((mx - sliderX) / sliderW);
+            } else if (at >= -2f) {
+                int i = Math.min(3, (int) (Math.max(0f, at) / SWATCH_STEP));
+                color.set(new int[]{ColorSetting.AUTO, ColorSetting.RAINBOW, 0xFFFFFF, 0}[i]);
+            }
+        } else if (setting instanceof BooleanSetting bool) {
             bool.toggle();
         } else if (setting instanceof NumberSetting number) {
             draggedSlider = number;
@@ -2520,6 +2581,10 @@ public class ClickGuiScreen extends Screen {
             draggedSlider.setPercent((mx - sliderX) / sliderW);
             return true;
         }
+        if (draggedHue != null && sliderW > 0f) {
+            draggedHue.setHue((mx - sliderX) / sliderW);
+            return true;
+        }
         return super.mouseDragged(event, dx, dy);
     }
 
@@ -2527,6 +2592,7 @@ public class ClickGuiScreen extends Screen {
     public boolean mouseReleased(MouseButtonEvent event) {
         popup.mouseReleased();
         draggedSlider = null;
+        draggedHue = null;
         draggingWindow = false;
         return super.mouseReleased(event);
     }

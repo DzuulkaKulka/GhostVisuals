@@ -4,6 +4,7 @@ import com.astravisuals.client.gui.Msdf;
 import com.astravisuals.client.gui.Theme;
 import com.astravisuals.client.module.Category;
 import com.astravisuals.client.module.Module;
+import com.astravisuals.client.module.setting.ColorSetting;
 import com.astravisuals.client.module.setting.ModeSetting;
 import com.astravisuals.client.module.setting.NumberSetting;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
@@ -18,7 +19,7 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Extra particles drawn as real shapes (star, heart, snowflake...) in the accent colour of the GUI.
+ * Extra particles drawn as real shapes (star, heart, snowflake...) in a picked colour (the GUI accent by default).
  * They are visual only and exist only on this client.
  */
 public final class Particles extends Module {
@@ -37,6 +38,7 @@ public final class Particles extends Module {
     }
     private static final int MAX = 300;
 
+    private final ColorSetting color = add(new ColorSetting("Color"));
     private final ModeSetting ambientType = add(new ModeSetting("Map type", TYPES, 2));
     private final NumberSetting ambient = add(new NumberSetting("Map amount", 12, 0, 100, 1, "/s"));
     private final NumberSetting radius = add(new NumberSetting("Map radius", 12, 4, 24, 1, " blocks"));
@@ -161,7 +163,7 @@ public final class Particles extends Module {
         float fx = (float)(-Math.sin(yr) * Math.cos(pr)), fy = (float)-Math.sin(pr), fz = (float)(Math.cos(yr) * Math.cos(pr));
         float rx = (float)-Math.cos(yr), ry = 0f, rz = (float)-Math.sin(yr);
         float ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
-        int rgb = Theme.accent() & 0xffffff;
+        int accent = Theme.accent();
 
         for (P p : list) {
             float fade = Math.min(1f, Math.min((p.age + pt) / 8f, (p.life - p.age - pt) / 14f));
@@ -179,7 +181,7 @@ public final class Particles extends Module {
             float uX = ux * c - rx * sn, uY = uy * c - ry * sn, uZ = uz * c - rz * sn;
             String g = GLYPHS[p.type];
             // one flat colour; drawn a few times with tiny offsets so the shape comes out chubby
-            int col = (a8 << 24) | rgb;
+            int col = (a8 << 24) | color.rgb(accent, p.life * .017f);
             float t = (p.type == 1 || p.type == 2 || p.type == 8 || p.type == 10) ? .014f : .03f;
             for (int q = 0; q < 5; q++) {
                 float dx = q == 4 ? 0 : ((q & 1) == 0 ? -t : t), dy = q == 4 ? 0 : ((q & 2) == 0 ? -t : t);
