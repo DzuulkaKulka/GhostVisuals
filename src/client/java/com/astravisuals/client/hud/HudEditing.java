@@ -53,6 +53,9 @@ public final class HudEditing {
     private final List<Setting> menuOptions = new ArrayList<>();
     private final Animation menuA = new Animation(0f);
     private boolean menuOpen;
+    /** Seconds since the menu was opened; drives the pop-in animation. */
+    private float openTime;
+    private float anchorX, anchorY;
 
     private final Map<String, Animation> anims = new HashMap<>();
 
@@ -165,6 +168,36 @@ public final class HudEditing {
         menuX = Math.clamp(x, 6f, Math.max(6f, sw-MENU_W-6f));
         menuY = Math.clamp(y, 6f, Math.max(6f, sh-menuHeight()-6f));
         menuOpen = true;
+        // Replay the pop-in from the cursor every time the menu opens.
+        anchorX = x;
+        anchorY = y;
+        openTime = 0f;
+        menuA.set(0f);
+    }
+
+    /** 0..1 progress of a part of the opening animation. */
+    private float stage(float delay, float length) {
+        return Theme.guiAnimations() ? Math.clamp((openTime - delay) / length, 0f, 1f) : 1f;
+    }
+
+    /** Parts of the menu slide up one after another. */
+    private float slideIn(GuiGraphicsExtractor ctx, int index, float alpha) {
+        float k = Animation.easeOutCubic(stage(.04f + index * .03f, .2f));
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(0f, (1f - k) * 7f);
+        return alpha * k;
+    }
+
+    /** Accent ring that ripples out of the element that was right-clicked. */
+    private void drawPulse(GuiGraphicsExtractor ctx) {
+        float t = stage(0f, .45f);
+        if (!menuOpen || adding || t >= 1f) return;
+        HudElement e = scaled();
+        float grow = 1f + 7f * Animation.easeOutCubic(t), fade = (1f - t) * (1f - t);
+        float x = e.dx - grow, y = e.dy - grow, w = e.sw() + grow * 2f, h = e.sh() + grow * 2f;
+        float r = HudStyle.radius(e.sh()) + grow;
+        RenderUtils.rounded(ctx, x, y, w, h, r, Theme.withAlpha(Theme.accent(), .16f * fade));
+        RenderUtils.border(ctx, x, y, w, h, r, Theme.withAlpha(Theme.accent(), .95f * fade), 1.4f);
     }
 
     /** Options visible right now; hidden sub-options take no space. */
@@ -220,21 +253,38 @@ public final class HudEditing {
             float hover = anim("pick:"+name, menuOpen && overTile(i,mx,my), dt);
             float x = tileX(i), y = tileY(i);
             int icon = icon(name);
+            float a = slideIn(ctx, i, p);
+            float shared = p;
+            p = a;
             HudStyle.surface(ctx,x,y,tileWidth,TILE,7f,HudStyle.PANEL,p);
             RenderUtils.rounded(ctx,x,y,tileWidth,TILE,7f,Theme.withAlpha(Theme.accent(),.16f*hover*p));
             RenderUtils.lucide(ctx,icon,x+11,y+10,9f+hover,Theme.mulAlpha(Theme.mix(INK,Theme.accent(),hover),p));
             label(ctx,name,x+21+hover,y+11,tileWidth-36,7.8f,Theme.mulAlpha(INK,p));
             label(ctx,"+",x+tileWidth-12,y+11,10,10,Theme.mulAlpha(INK,p));
+            ctx.pose().popMatrix();
+            p = shared;
         }
     }
 
     private void drawMenu(GuiGraphicsExtractor ctx, int sw, int sh, int mx, int my, float dt) {
         float p = menuA.update(menuOpen ? 1f : 0f, dt, 28f);
+        if (!Theme.guiAnimations()) p = menuOpen ? 1f : 0f;
         if (p < 0.03f || menuTarget == null) return;
-        if (adding) {
-            drawPicker(ctx,mx,my,dt,p);
-            return;
-        }
+        if (menuOpen) openTime += dt;
+        drawPulse(ctx);
+        // Springs out of the cursor when opening, shrinks slightly back into it when closing.
+        float pop = !Theme.guiAnimations() ? 1f
+                : menuOpen ? .6f + .4f * Animation.easeOutBack(stage(0f, .3f)) : .88f + .12f * p;
+        ctx.pose().pushMatrix();
+        ctx.pose().translate(anchorX, anchorY);
+        ctx.pose().scale(pop, pop);
+        ctx.pose().translate(-anchorX, -anchorY);
+        if (adding) drawPicker(ctx,mx,my,dt,p);
+        else drawOptions(ctx,sw,sh,mx,my,dt,p);
+        ctx.pose().popMatrix();
+    }
+
+    private void drawOptions(GuiGraphicsExtractor ctx, int sw, int sh, int mx, int my, float dt, float p) {
         resize(sw,sh);
         float h = menuHeight();
         menuX = Math.clamp(menuX, 5f, Math.max(5,sw-MENU_W-5));
@@ -256,6 +306,9 @@ public final class HudEditing {
         label(ctx,info,x+36,y+24,130,7,soft);
         RenderUtils.lucide(ctx,Msdf.MOVE,right-41,y+17,10,soft);
         RenderUtils.lucide(ctx,Msdf.CROSS,right-17,y+17,11,ink);
+        float shared = p;
+        p = slideIn(ctx, 0, shared);
+        ink = Theme.mulAlpha(0xfffafaff,p); soft = Theme.mulAlpha(0xffc6cad6,p); accent = Theme.mulAlpha(Theme.accent(),p);
         RenderUtils.rounded(ctx,x+7,y+34,MENU_W-14,29,8,Theme.withAlpha(0xffffff,.075f*p));
         label(ctx,owner==menuTarget?"Scale":"Group scale",x+14,y+43,88,8,ink);
         label(ctx,"-",right-82,y+43,10,10,ink);
@@ -268,10 +321,13 @@ public final class HudEditing {
         RenderUtils.rounded(ctx,x+15,y+54,len,3,1.5f,Theme.withAlpha(0xffffff,.18f*p));
         RenderUtils.rounded(ctx,x+15,y+54,Math.max(3,len*t),3,1.5f,accent);
         RenderUtils.dot(ctx,x+15+len*t,y+55.5f,sliding?4.7f:3.8f,ink);
+        ctx.pose().popMatrix();
         List<Setting> all = shownOptions();
         int count = Math.min(capacity,all.size());
         for (int i=0;i<count;i++) {
             Setting s = all.get(first+i);
+            p = slideIn(ctx, 1 + i, shared);
+            ink = Theme.mulAlpha(0xfffafaff,p); soft = Theme.mulAlpha(0xffc6cad6,p); accent = Theme.mulAlpha(Theme.accent(),p);
             float top = y+HEADER+i*ROW, cy = top+ROW/2;
             boolean over = mx>=x+7 && mx<right-7 && my>=top && my<top+ROW;
             float v=anim("opt:"+menuTarget.id+s.getName(),over,dt);
@@ -294,12 +350,16 @@ public final class HudEditing {
                 if (s instanceof NumberSetting n)
                     RenderUtils.rounded(ctx,right-90,cy+6,Math.max(1,62*n.percent()),1,0.5f,accent);
             }
+            ctx.pose().popMatrix();
         }
+        p = shared;
+        accent = Theme.mulAlpha(Theme.accent(),p);
         if (all.size()>count) {
             float unit = ROW*count/all.size();
             RenderUtils.rounded(ctx,right-5,y+HEADER+first*unit,2,unit*count,1,accent);
         }
         float bottom = y+h-FOOT;
+        p = slideIn(ctx, 1 + Math.min(count, 6), shared);
         float slot = (MENU_W-14)/menuItems.size();
         for (int i=0;i<menuItems.size();i++) {
             String action = menuItems.get(i);
@@ -311,6 +371,7 @@ public final class HudEditing {
             RenderUtils.lucide(ctx,glyph,left+12,bottom+15,10,Theme.mulAlpha(color,p));
             label(ctx,action.equals("Reset position")?"Reset":action,left+22,bottom+15,slot-26,8,Theme.mulAlpha(color,p));
         }
+        ctx.pose().popMatrix();
     }
 
     private void sliderTo(double mx) {
