@@ -1,5 +1,6 @@
 package com.astravisuals.client.gui;
 
+import com.astravisuals.client.module.modules.visuals.GlassOptics;
 import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.ColorTargetState;
@@ -28,6 +29,7 @@ public final class Glass {
     public static final RenderPipeline PIPELINE = pipeline("glass").build();
     private static final RenderPipeline MENU = pipeline("menu_glass").withShaderDefine("ZOOM_MENU", 1).build();
     private static final RenderPipeline FROST = pipeline("frost_glass").withShaderDefine("FROST", 1).build();
+    private static final RenderPipeline LIQUID = pipeline("liquid_v2").withShaderDefine("LIQUID_V2", 1).build();
     static final float BLUR = 24f, TINT = 0.61f;
 
     static int tint(float strength) {
@@ -116,6 +118,14 @@ public final class Glass {
     private static void draw(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius,
                             int tint, float alpha, float blur, float thickness, float lens, RenderPipeline pipeline) {
         if (!available() || alpha <= 0.004f) return;
+        if (pipeline == MENU && GlassOptics.active()) {
+            GlassOptics optics = GlassOptics.current;
+            pipeline = LIQUID;
+            thickness = Math.min(Math.min(w, h) * .46f, thickness * optics.thickness.get() * .01f);
+            blur *= optics.blur.get() * .01f;
+            lens = optics.refraction.get() * .01f;
+            tint = (tint & 0xFF000000) | optics.light();
+        }
         float pad = 1.5f;
         Matrix3x2f pose = new Matrix3x2f(ctx.pose());
         ScreenRectangle bounds = Sdf.clip(ctx, pose, x - pad, y - pad, w + pad * 2f, h + pad * 2f);

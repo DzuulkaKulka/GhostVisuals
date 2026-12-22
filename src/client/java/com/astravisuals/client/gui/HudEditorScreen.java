@@ -76,7 +76,7 @@ public class HudEditorScreen extends Screen {
         hud.render(ctx, width, height, dt, true, editing.drag);
         drawBar(ctx, mouseX, mouseY, dt, open);
         editing.renderOverlay(ctx, width, height, mouseX, mouseY, dt, open);
-        com.astravisuals.client.hud.ViewModelGizmo.render(ctx, width, height, mouseX, mouseY);
+        if (!editing.menuOpen()) com.astravisuals.client.hud.ViewModelGizmo.render(ctx, width, height, mouseX, mouseY);
     }
 
     private float[] doneRect() {
@@ -88,7 +88,7 @@ public class HudEditorScreen extends Screen {
     }
 
     private void drawBar(GuiGraphicsExtractor ctx, int mx, int my, float dt, float open) {
-        String hint = "Right click empty space to add  /  drag to move  /  scroll to resize";
+        String hint = "Right click to edit or add   /   Drag to move   /   Scroll to resize";
         float hw = HudStyle.width(Msdf.Face.REGULAR, hint, 7.5f);
         float hx = (width - hw) / 2f;
         float hy = height - 46f;
@@ -123,8 +123,9 @@ public class HudEditorScreen extends Screen {
         double mx = event.x(), my = event.y();
         int button = event.button();
 
-        if (com.astravisuals.client.hud.ViewModelGizmo.click(mx, my, button, width, height)) return true;
         if (editing.menuOpen()) return editing.click(mx, my, button, width, height);
+        if (com.astravisuals.client.hud.ViewModelGizmo.click(mx, my, button, width, height)) return true;
+
 
         if (button == 0) {
             if (in(mx, my, doneRect())) {

@@ -95,6 +95,33 @@ void main() {
     // refraction near the rim (snell, as in ReGlass)
     float inside = max(-dist, 0.0);
     vec2 n = vec2(g.y, -g.z);
+#ifdef LIQUID_V2
+    // A rounded bevel transitions to a flat centre without bending the text layer.
+    float slope = 1.0 - smoothstep(0.0, thickness, inside);
+    float depth = min(thickness, min(halfSize.x, halfSize.y) * 0.42);
+    vec2 shift = -n * slope * depth * pxPerUnit * lensAmount * 0.88;
+    vec2 sampleUV = uv + shift * texel;
+    vec3 scene = blurred(sampleUV, texel, blurAmount * mix(21.0, 6.0, slope), vec3(0.0));
+    float lum = dot(scene, vec3(0.2126, 0.7152, 0.0722));
+    float controls = floor(vertexColor.b * 255.0 + 0.5);
+    float shine = floor(controls / 16.0) / 15.0;
+    float adapt = mod(controls, 16.0) / 15.0;
+    float shade = tintAmount * 0.68 + adapt * (0.50 * smoothstep(0.16, 0.94, lum) - 0.09);
+    vec3 glassColor = mix(mix(vec3(lum), scene, 0.75), vec3(0.038,0.043,0.058), clamp(shade,0.0,0.86));
+    vec2 pos = localPos / max(halfSize, vec2(1.0));
+    vec2 light = vertexColor.rg * 2.0 - 1.0;
+    vec2 ray = light * 0.68 - pos + vec2(-0.45,-0.83);
+    ray /= max(length(ray), 0.001);
+    float incidence = dot(g.yz, -ray);
+    float line = exp(-inside * pxPerUnit / 1.26);
+    float stripe = pos.x + 0.42 * pos.y - light.x * 0.94 - light.y * 0.33;
+    float caustic = exp(-6.0 * stripe * stripe);
+    float specular = line * (0.17 + 0.64 * pow(max(-incidence, 0.0), 3.0) + 0.26 * max(incidence, 0.0));
+    glassColor += shine * (specular + 0.13 * slope * slope + caustic * (0.043 + 0.16 * slope));
+    glassColor *= 1.0 - 0.065 * slope * (1.0 - line);
+    fragColor = vec4(glassColor, coverage * vertexColor.a) * ColorModulator;
+    return;
+#endif
     float xR = 1.0 - inside / thickness;
     float thetaI = asin(pow(clamp(xR, 0.0, 1.0), 2.0));
     float thetaT = asin((1.0 / 1.45) * sin(thetaI));
