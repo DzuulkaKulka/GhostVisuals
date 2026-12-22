@@ -1,5 +1,6 @@
 package com.astravisuals.client.hud;
 
+import com.astravisuals.client.gui.Msdf;
 import com.astravisuals.client.gui.RenderUtils;
 import com.astravisuals.client.module.setting.BooleanSetting;
 import net.minecraft.client.AttackIndicatorStatus;
@@ -57,8 +58,16 @@ final class HotbarHud extends HudElement {
             HudStyle.panel(ctx, left, 0, HEIGHT, HEIGHT, alpha);
             item(ctx, mc, player, off, left + 3, 3, 10, COUNT_LIFT);
         }
-        for (int i = 0; i < 9; i++)
-            item(ctx, mc, player, player.getInventory().getItem(i), 3 + i * SLOT, 3, i + 1, COUNT_LIFT);
+        for (int i = 0; i < 9; i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (stack.isEmpty()) {
+                // an empty slot shows its key number
+                RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, Integer.toString(i + 1), 1f + i * SLOT + SLOT / 2f,
+                        HEIGHT / 2f, HudStyle.a(0x8CFFFFFF, alpha), 8.5f / 11f);
+            } else {
+                item(ctx, mc, player, stack, 3 + i * SLOT, 3, i + 1, COUNT_LIFT);
+            }
+        }
         attackCharge(ctx, mc, rightHanded ? WIDTH + 4 : -8, alpha);
         pose.popMatrix();
     }
