@@ -1,5 +1,7 @@
 package com.astravisuals.client.gui;
 
+import com.astravisuals.client.module.modules.visuals.GlassOptics;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.sounds.SoundSource;
@@ -24,7 +26,7 @@ public class SettingsPopup {
     private static final float ROW_Y = 340f, ROW_H = 34f;
     private static final float RESET_Y = 482f, RESET_H = 34f;
 
-    private static final String[] BACKGROUNDS = {"Solid", "Blur", "Glass"};
+    private static final String[] BACKGROUNDS = {"Solid", "Blur", "Liquid Glass", "Liquid Glass 2.0"};
     private static final String[] ROWS = {"Animations", "Toggle sound", "Song lyrics", "Discord status"};
 
     private float progress;
@@ -35,7 +37,10 @@ public class SettingsPopup {
     private float localX(float mx) { return pivotX + (mx-pivotX)/zoom; }
     private float localY(float my) { return pivotY + (my-pivotY)/zoom; }
 
-    private final Animation segment = new Animation(Theme.background());
+    private static final float[] EDGES = {0, 52, 100, 185, 294};
+    private final Animation segment = new Animation(EDGES[Theme.background()]);
+    private final Animation selectionWidth = new Animation(EDGES[Theme.background()+1]-EDGES[Theme.background()]);
+    private float opticsX() { return x - W - 12; }
     private final Animation[] knobs = {new Animation(0f), new Animation(0f), new Animation(0f), new Animation(0f)};
     private final Animation[] swatches = new Animation[Theme.PRESETS.length];
     private final Animation closeHover = new Animation(0f);
@@ -178,19 +183,33 @@ public class SettingsPopup {
         al = a * e;
         ox = (1f - e) * 26f;
         label(ctx, "Background", y + SEG_Y - 14f, ox, al);
-        float third = (trackW() - 6f) / 3f;
-        float pos = segment.update(Theme.background(), dt, 20f);
-        RenderUtils.rounded(ctx, trackX() + ox, y + SEG_Y, trackW(), SEG_H, SEG_H / 2f, col(0x12FFFFFF, al));
-        RenderUtils.rounded(ctx, trackX() + ox + 3f + third * pos, y + SEG_Y + 3f, third, SEG_H - 6f, (SEG_H - 6f) / 2f,
-                col(Theme.highlight(), al));
-        for (int i = 0; i < 3; i++) {
-            float on = clamp(1f - Math.abs(pos - i));
-            int ink = Theme.mix(INK, Theme.isMono() ? 0xFF101012 : Theme.onAccent(), on);
-            RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, BACKGROUNDS[i], trackX() + ox + 3f + third * (i + 0.5f),
-                    y + SEG_Y + SEG_H / 2f, col(ink, al), 12f / 11f);
+        int mode = Theme.background();
+        float pos = segment.update(EDGES[mode], dt, 20f);
+        float width = selectionWidth.update(EDGES[mode+1]-EDGES[mode],dt,20f);
+        float start = trackX()+ox+3;
+        RenderUtils.rounded(ctx,start-3,y+SEG_Y,trackW(),SEG_H,15,col(0x20FFFFFF,al));
+        RenderUtils.rounded(ctx,start+pos,y+SEG_Y+3,width,24,12,col(Theme.highlight(),al));
+        for (int i=0;i<BACKGROUNDS.length;i++) {
+            float mid=(EDGES[i]+EDGES[i+1])/2;
+            float on=clamp((width/2-Math.abs(mid-pos-width/2))/12);
+            int ink=Theme.mix(INK,Theme.isMono()?0xFF101012:Theme.onAccent(),on);
+            RenderUtils.textCenteredX(ctx,Msdf.Face.MEDIUM,BACKGROUNDS[i],start+mid,y+SEG_Y+15,col(ink,al),1f);
         }
-
-        // ── sliders ──
+        if (GlassOptics.active()) {
+            float gx=opticsX(), gy=y+SEG_Y-18;
+            com.astravisuals.client.hud.HudStyle.surface(ctx,gx,gy,W,294,22,0xF7131316,al);
+            RenderUtils.rounded(ctx,gx,gy,W,294,22,col(0x58050810,al));
+            RenderUtils.lucide(ctx,Msdf.SPARKLES,gx+30,gy+27,17,col(Theme.highlight(),al));
+            RenderUtils.textCentered(ctx,Msdf.Face.MEDIUM,"Liquid Glass 2.0",gx+48,gy+27,col(INK,al),1.42f);
+            RenderUtils.lucide(ctx,Msdf.RESET,gx+W-30,gy+27,16,col(INK,al));
+            for(int i=0;i<GlassOptics.current.controls.size();i++) {
+                var control=GlassOptics.current.controls.get(i);
+                float rowY=gy+79+i*48;
+                RenderUtils.textCentered(ctx,Msdf.Face.MEDIUM,control.getName(),gx+PAD,rowY-17,col(INK,al),1.08f);
+                RenderUtils.textRight(ctx,Msdf.Face.MEDIUM,control.display(),gx+W-PAD,rowY-17,col(INK,al),1.08f);
+                slider(ctx,rowY,control.percent(),gx-x,al);
+            }
+        }
         e = entrance(3);
         al = a * e;
         ox = (1f - e) * 26f;
@@ -288,6 +307,18 @@ public class SettingsPopup {
         float screenX = mx;
         mx = localX(mx);
         my = localY(my);
+        if (open && GlassOptics.active() && over(mx,my,opticsX(),y+SEG_Y-18,W,294)) {
+            float gy=y+SEG_Y-18;
+            if(over(mx,my,opticsX()+W-46,gy+11,32,32)) GlassOptics.current.reset();
+            for(int i=0;i<GlassOptics.current.controls.size();i++) {
+                if(over(mx,my,opticsX()+PAD-8,gy+67+i*48,trackW()+16,24)) {
+                    dragging=3+i;
+                    mouseDragged(screenX);
+                    break;
+                }
+            }
+            return true;
+        }
         if (!open || mx < x || mx > x + W || my < y || my > y + h) return false;
 
         if (over(mx, my, x + W - PAD - 22f, y + 16f, 28f, 28f)) {
@@ -314,7 +345,9 @@ public class SettingsPopup {
             }
         }
         if (over(mx, my, trackX(), y + SEG_Y, trackW(), SEG_H)) {
-            Theme.setBackground((int) Math.min(2f, Math.max(0f, (mx - trackX() - 3f) / ((trackW() - 6f) / 3f))));
+            int mode=0;
+            while(mode<3 && mx-trackX()-3>=EDGES[mode+1]) mode++;
+            Theme.setBackground(mode);
             return true;
         }
         for (int i = 0; i < ROWS.length; i++) {
@@ -329,6 +362,7 @@ public class SettingsPopup {
         if (over(mx, my, trackX(), y + RESET_Y, trackW(), RESET_H)) {
             Theme.setAccentHue(-1f);
             Theme.setBackground(2);
+            GlassOptics.current.reset();
             Theme.setGuiScale(1f);
             Theme.setGuiAnimations(true);
             Theme.setToggleSounds(true);
@@ -341,6 +375,10 @@ public class SettingsPopup {
     public boolean mouseDragged(float mx) {
         if (!open || dragging < 0) return false;
         mx = localX(mx);
+        if (dragging >= 3) {
+            GlassOptics.current.controls.get(dragging-3).setPercent(clamp((mx-opticsX()-PAD)/trackW()));
+            return true;
+        }
         float inset = dragging == 0 ? HUE_INSET : 0f;
         float t = clamp((mx - trackX() - inset) / (trackW() - 2f*inset));
         if (dragging == 0) {

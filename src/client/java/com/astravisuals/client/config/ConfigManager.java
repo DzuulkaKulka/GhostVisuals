@@ -1,5 +1,7 @@
 package com.astravisuals.client.config;
 
+import com.astravisuals.client.module.modules.visuals.GlassOptics;
+
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
@@ -267,6 +269,9 @@ public final class ConfigManager {
         appearance.addProperty("guiScale", Math.round(Theme.guiScale() * 100f) / 100f);
         appearance.addProperty("lyrics", Theme.lyrics());
         appearance.addProperty("discord", Theme.discordStatus());
+        JsonObject optics = new JsonObject();
+        for (NumberSetting n : GlassOptics.current.controls) optics.addProperty(n.getName(), n.get());
+        appearance.add("glass2", optics);
         root.add("appearance", appearance);
 
         JsonObject modules = new JsonObject();
@@ -310,6 +315,20 @@ public final class ConfigManager {
             if (appearance.has("accentHue")) Theme.setAccentHue(appearance.get("accentHue").getAsFloat());
             if (appearance.has("blur")) Theme.setBlur(appearance.get("blur").getAsBoolean());
             Theme.setBackground(appearance.has("background") ? appearance.get("background").getAsInt() : 2);
+            JsonObject optics = appearance.getAsJsonObject("glass2");
+            if (optics == null && root.has("modules")) {
+                JsonObject old = root.getAsJsonObject("modules").getAsJsonObject("Liquid Glass 2.0");
+                if (old != null) {
+                    if (Theme.background() == 2 && (!old.has("enabled") || old.get("enabled").getAsBoolean()))
+                        Theme.setBackground(3);
+                    optics = old.getAsJsonObject("settings");
+                }
+            }
+            GlassOptics.current.reset();
+            if (optics != null) for (NumberSetting n : GlassOptics.current.controls) {
+                JsonElement v = optics.get(n.getName());
+                if (v != null && v.isJsonPrimitive() && v.getAsJsonPrimitive().isNumber()) n.set(v.getAsFloat());
+            }
             if (appearance.has("animations")) Theme.setGuiAnimations(appearance.get("animations").getAsBoolean());
             if (appearance.has("sounds")) Theme.setToggleSounds(appearance.get("sounds").getAsBoolean());
             if (appearance.has("lyrics")) Theme.setLyrics(appearance.get("lyrics").getAsBoolean());

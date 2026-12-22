@@ -1,14 +1,13 @@
 package com.astravisuals.client.module.modules.visuals;
 
-import com.astravisuals.client.module.Category;
-import com.astravisuals.client.module.Module;
+
 import com.astravisuals.client.module.setting.NumberSetting;
 import com.astravisuals.client.hud.Spring;
 import com.astravisuals.client.gui.Theme;
 import net.minecraft.client.Minecraft;
 
-public final class GlassOptics extends Module {
-    public static GlassOptics current;
+public final class GlassOptics {
+    public static final GlassOptics current = new GlassOptics();
     public final NumberSetting thickness = percent("Thickness", 105, 25, 160);
     public final NumberSetting refraction = percent("Refraction", 65, 0, 100);
     public final NumberSetting gloss = percent("Gloss", 65, 0, 100);
@@ -19,17 +18,18 @@ public final class GlassOptics extends Module {
     private int packed;
 
     private NumberSetting percent(String name, int value, int min, int max) {
-        return add(new NumberSetting(name, value, min, max, 5, "%"));
+        return new NumberSetting(name, value, min, max, 5, "%");
     }
 
-    public GlassOptics() {
-        super("Liquid Glass 2.0", "Dynamic glass in Glass mode. Disable for classic glass.", Category.VISUALS);
-        current = this;
-        setEnabled(true);
+    private GlassOptics() {}
+    public final java.util.List<NumberSetting> controls = java.util.List.of(thickness, refraction, gloss, blur, contrast);
+    private final float[] defaults = {thickness.get(), refraction.get(), gloss.get(), blur.get(), contrast.get()};
+    public void reset() {
+        for (int i=0; i<controls.size(); i++) controls.get(i).set(defaults[i]);
     }
 
     public static boolean active() {
-        return current != null && current.isEnabled() && Theme.isGlass();
+        return Theme.background() == 3;
     }
 
     // RG encodes light position. The two nibbles of B carry gloss and contrast.

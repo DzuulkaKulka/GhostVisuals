@@ -1,5 +1,8 @@
 package com.astravisuals.client.hud;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+
 import java.text.Normalizer;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -24,6 +27,10 @@ public final class Combat {
 
     private static long holdUntil, endNanos, startNanos;
     private static boolean wasActive;
+    private static boolean fromBar;
+    private static long lastTimed;
+    private static float lastTimedSeconds;
+    private static LocalPlayer player;
 
     private static final Pattern MARKS = Pattern.compile("\\p{M}");
     private static String lastText;
@@ -43,21 +50,59 @@ public final class Combat {
         return lastMatch;
     }
 
-    /** Registers a matching message; it keeps the combat state alive for {@code graceMs} (and for any timer in the text). */
+    /** Registers an action bar message; it keeps the combat state alive for {@code graceMs} (and for any timer in the text). */
     public static void seen(String text, long graceMs) {
         long now = System.nanoTime();
-        holdUntil = now + graceMs * 1_000_000L;
         float seconds = text.equals(lastText) ? lastSeconds : seconds(text);
+        // a counter the server resends every second: once it stops coming, combat is over
+        boolean live = seconds >= 0f && lastTimed != 0L && now - lastTimed < graceMs * 1_000_000L
+                && seconds != lastTimedSeconds;
+        if (seconds >= 0f) {
+            lastTimed = now;
+            lastTimedSeconds = seconds;
+        }
+        hold(now, seconds, graceMs, !live);
+        fromBar = false;
+    }
+
+    /** Registers a matching boss bar. It only lasts as long as the bar itself, see {@link #barGone()}. */
+    public static void seenBar(String text, long graceMs) {
+        hold(System.nanoTime(), text.equals(lastText) ? lastSeconds : seconds(text), graceMs, true);
+        fromBar = true;
+    }
+
+    /** No combat boss bar is left, so a timer read from one must not keep counting. */
+    public static void barGone() {
+        if (!fromBar) return;
+        fromBar = false;
+        holdUntil = Math.min(holdUntil, System.nanoTime() + 400_000_000L);
+        endNanos = 0L;
+    }
+
+    private static void hold(long now, float seconds, long graceMs, boolean wholeTimer) {
+        holdUntil = now + graceMs * 1_000_000L;
         if (seconds >= 0f) {
             endNanos = now + (long) (seconds * 1.0e9f);
-            holdUntil = Math.max(holdUntil, endNanos);
+            if (wholeTimer) holdUntil = Math.max(holdUntil, endNanos);
         } else {
             endNanos = 0L;
         }
     }
 
+    /** Death, respawn or leaving the server ends combat. */
+    private static void checkPlayer() {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer now = mc.player;
+        if (now == null || now.isDeadOrDying() || now != player) {
+            holdUntil = endNanos = lastTimed = 0L;
+            fromBar = false;
+        }
+        player = now;
+    }
+
     /** True while a combat message is (or just was) shown by the server. */
     public static boolean active() {
+        checkPlayer();
         boolean on = enabled && System.nanoTime() < holdUntil;
         if (on && !wasActive) startNanos = System.nanoTime();
         wasActive = on;

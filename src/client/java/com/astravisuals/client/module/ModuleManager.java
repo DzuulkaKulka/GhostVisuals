@@ -20,7 +20,6 @@ public class ModuleManager {
     private ModuleManager() {
         register(new Hud());
         register(new com.astravisuals.client.module.modules.visuals.MainMenu());
-        register(new com.astravisuals.client.module.modules.visuals.GlassOptics());
         register(new AlwaysSprint());
         register(new Fullbright());
         register(new Freelook());
