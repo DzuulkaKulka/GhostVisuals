@@ -3,6 +3,9 @@
 // Paints the first-person hands (every pixel with depth after the hand pass) and the glow around them.
 uniform sampler2D InSampler;
 uniform sampler2D DepthSampler;
+#ifdef PLAYERS
+uniform sampler2D SceneSampler;
+#endif
 uniform sampler2D AuraSampler;
 
 layout(std140) uniform ChamsConfig {
@@ -36,8 +39,14 @@ float fbm(vec2 p) {
     return v;
 }
 
-float hand(vec2 uv) {
-    return step(1e-7, texture(DepthSampler, uv).r);
+// Hands: anything with depth after the hand pass. Players: their own depth, where the world is not in front.
+float body(vec2 uv) {
+    float d = texture(DepthSampler, uv).r;
+#ifdef PLAYERS
+    return step(1e-7, d) * step(texture(SceneSampler, uv).r, d * 1.002 + 1e-7);
+#else
+    return step(1e-7, d);
+#endif
 }
 
 // One layer of twinkling stars: a round core with a halo, optionally with four thin rays.
@@ -101,13 +110,24 @@ void main() {
     int style = int(Look.y + 0.5);
     float t = Look.x;
     vec2 p = vec2(texCoord.x * Misc.x, texCoord.y);
+    #ifdef PLAYERS
+    float radius = 0.019 * Look.w;
+    float rimWidth = 0.0022;
+#else
     float radius = 0.042 * Look.w;
+    float rimWidth = 0.0045;
+#endif
     vec2 step_ = vec2(radius / Misc.x, radius);
 
-    if (hand(texCoord) > 0.5) {
+    if (body(texCoord) > 0.5) {
         if (style > 0) {
             float light = dot(c, vec3(0.299, 0.587, 0.114));
-            vec3 paint = material(style, p, t) * (0.62 + 0.75 * light);
+            #ifdef PLAYERS
+            vec3 paint = material(style, p * 2.0, t)
+#else
+            vec3 paint = material(style, p, t)
+#endif
+                * (0.62 + 0.75 * light);
             c = mix(c, clamp(paint, 0.0, 1.0), Look.z);
             if (style == 5) { // stars keep their full brightness on dark sides of the hand
                 vec3 sky = stars(p + vec2(t * 0.006, t * 0.003), t, 13.0, 0.45, 0.055, 1.0)
@@ -123,7 +143,7 @@ void main() {
             float outside = 0.0;
             for (int i = 0; i < 8; i++) {
                 float a = float(i) * 0.7853982;
-                outside += 1.0 - hand(texCoord + vec2(cos(a) / Misc.x, sin(a)) * 0.0045);
+                outside += 1.0 - body(texCoord + vec2(cos(a) / Misc.x, sin(a)) * rimWidth);
             }
             c = mix(c, mix(Tint.rgb, vec3(1.0), 0.55), clamp(outside / 3.0, 0.0, 1.0) * 0.9);
         }
@@ -136,7 +156,7 @@ void main() {
                 vec2 dir = vec2(cos(a), sin(a)) * step_;
                 for (int k = 1; k <= 7; k++) {
                     float d = (float(k) - hash(gl_FragCoord.yx + float(i)) * 0.8) / 7.0;
-                    if (hand(texCoord + dir * d) > 0.5) {
+                    if (body(texCoord + dir * d) > 0.5) {
                         near += 1.0 - d * 0.85;
                         break;
                     }

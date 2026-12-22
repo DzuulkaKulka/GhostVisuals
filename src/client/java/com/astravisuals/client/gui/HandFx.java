@@ -1,6 +1,8 @@
 package com.astravisuals.client.gui;
 
+import com.astravisuals.client.module.modules.visuals.Chams;
 import com.astravisuals.client.module.modules.visuals.HandChams;
+import com.astravisuals.client.module.modules.visuals.PlayerChams;
 import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.pipeline.BindGroupLayout;
@@ -23,48 +25,80 @@ import java.nio.ByteOrder;
 import java.util.Optional;
 
 /**
- * Hand Chams. Runs right after the hand is drawn: the game clears depth before that pass,
- * so every pixel with depth belongs to a hand or a held item.
+ * Paints chams and their trail. Hands: right after the hand pass, whose depth holds only hands and items.
+ * Players: right after the world, using the depth that {@link PlayerMarks} collected for them.
  */
 public final class HandFx {
 
-    private static final RenderPipeline AURA = pipeline("hand_aura", BindGroupLayout.builder()
-            .withSampler("DepthSampler").withSampler("PrevSampler")
-            .withUniform("ChamsConfig", UniformType.UNIFORM_BUFFER).build());
-    private static final RenderPipeline PAINT = pipeline("hand_chams", BindGroupLayout.builder()
-            .withSampler("InSampler").withSampler("DepthSampler").withSampler("AuraSampler")
-            .withUniform("ChamsConfig", UniformType.UNIFORM_BUFFER).build());
+    private static final HandFx HANDS = new HandFx(false);
+    private static final HandFx PLAYERS = new HandFx(true);
 
-    private static GpuTexture copy;
-    private static GpuTextureView copyView;
-    private static final GpuTexture[] aura = new GpuTexture[2];
-    private static final GpuTextureView[] auraView = new GpuTextureView[2];
-    private static GpuBuffer config;
-    private static final ByteBuffer DATA = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder());
-    private static int frame;
-    private static long lastNanos;
-    private static float lastYaw, lastPitch, clock;
-    private static boolean history;
-    private static boolean failed;
+    private final boolean players;
+    private final RenderPipeline auraPipeline, paintPipeline;
+    private GpuTexture copy;
+    private GpuTextureView copyView;
+    private final GpuTexture[] aura = new GpuTexture[2];
+    private final GpuTextureView[] auraView = new GpuTextureView[2];
+    private GpuBuffer config;
+    private final ByteBuffer data = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder());
+    private int frame;
+    private long lastNanos;
+    private float lastYaw, lastPitch, clock;
+    private boolean history;
+    private boolean failed;
 
-    private HandFx() {}
+    private HandFx(boolean players) {
+        this.players = players;
+        BindGroupLayout.Builder auraLayout = BindGroupLayout.builder()
+                .withSampler("DepthSampler").withSampler("PrevSampler")
+                .withUniform("ChamsConfig", UniformType.UNIFORM_BUFFER);
+        BindGroupLayout.Builder paintLayout = BindGroupLayout.builder()
+                .withSampler("InSampler").withSampler("DepthSampler").withSampler("AuraSampler")
+                .withUniform("ChamsConfig", UniformType.UNIFORM_BUFFER);
+        if (players) {
+            auraLayout.withSampler("SceneSampler");
+            paintLayout.withSampler("SceneSampler");
+        }
+        auraPipeline = pipeline("hand_aura", auraLayout.build());
+        paintPipeline = pipeline("hand_chams", paintLayout.build());
+    }
 
-    private static RenderPipeline pipeline(String shader, BindGroupLayout layout) {
-        return RenderPipeline.builder()
-                .withLocation(Identifier.fromNamespaceAndPath("astravisuals", "pipeline/" + shader))
+    private RenderPipeline pipeline(String shader, BindGroupLayout layout) {
+        RenderPipeline.Builder builder = RenderPipeline.builder()
+                .withLocation(Identifier.fromNamespaceAndPath("astravisuals",
+                        "pipeline/" + shader + (players ? "_players" : "")))
                 .withVertexShader(Identifier.fromNamespaceAndPath("minecraft", "core/screenquad"))
                 .withFragmentShader(Identifier.fromNamespaceAndPath("astravisuals", "core/" + shader))
                 .withBindGroupLayout(layout)
                 .withColorTargetState(ColorTargetState.DEFAULT)
-                .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-                .build();
+                .withPrimitiveTopology(PrimitiveTopology.TRIANGLES);
+        if (players) builder.withShaderDefine("PLAYERS");
+        return builder.build();
     }
 
     public static void apply() {
-        if (failed) return;
         Minecraft mc = Minecraft.getInstance();
-        HandChams chams = HandChams.active();
-        if (chams == null || mc.level == null || mc.player == null || !mc.options.getCameraType().isFirstPerson()) {
+        Chams chams = HandChams.active();
+        if (chams == null || !mc.options.getCameraType().isFirstPerson()) {
+            HANDS.history = false;
+            return;
+        }
+        HANDS.draw(chams, null);
+    }
+
+    public static void applyPlayers() {
+        Chams chams = PlayerChams.active();
+        RenderTarget marks = PlayerMarks.finish();
+        if (chams == null || marks == null) {
+            PLAYERS.history = false;
+            return;
+        }
+        PLAYERS.draw(chams, marks);
+    }
+
+    private void draw(Chams chams, RenderTarget marks) {
+        Minecraft mc = Minecraft.getInstance();
+        if (failed || mc.level == null || mc.player == null) {
             history = false;
             return;
         }
@@ -90,25 +124,27 @@ public final class HandFx {
 
             float trail = chams.trail();
             int glow = chams.glow();
-            DATA.clear();
-            DATA.putFloat(clock).putFloat(chams.style()).putFloat(chams.fill()).putFloat(chams.size());
-            DATA.putFloat((glow >> 16 & 255) / 255f).putFloat((glow >> 8 & 255) / 255f).putFloat((glow & 255) / 255f)
+            data.clear();
+            data.putFloat(clock).putFloat(chams.style()).putFloat(chams.fill()).putFloat(chams.size());
+            data.putFloat((glow >> 16 & 255) / 255f).putFloat((glow >> 8 & 255) / 255f).putFloat((glow & 255) / 255f)
                     .putFloat(trail);
-            DATA.putFloat(shiftX).putFloat(shiftY)
+            data.putFloat(shiftX).putFloat(shiftY)
                     .putFloat((float) Math.pow(0.86f + 0.11f * trail, seconds * 60f)).putFloat(0.34f * seconds);
-            DATA.putFloat((float) w / h).putFloat(history ? 1f : 0f).putFloat(chams.outline() ? 1f : 0f).putFloat(0f);
-            DATA.flip();
+            data.putFloat((float) w / h).putFloat(history ? 1f : 0f).putFloat(chams.outline() ? 1f : 0f).putFloat(0f);
+            data.flip();
 
             CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-            encoder.writeToBuffer(config.slice(), DATA);
+            encoder.writeToBuffer(config.slice(), data);
             encoder.copyTextureToTexture(source, copy, 0, 0, 0, 0, 0, w, h);
             var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+            GpuTextureView depth = players ? marks.getDepthTextureView() : main.getDepthTextureView();
             var linear = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
             int next = frame ^ 1;
             try (RenderPass pass = encoder.createRenderPass(() -> "ghostvisuals hand trail",
                     auraView[next], Optional.empty())) {
-                pass.setPipeline(AURA);
-                pass.bindTexture("DepthSampler", main.getDepthTextureView(), nearest);
+                pass.setPipeline(auraPipeline);
+                pass.bindTexture("DepthSampler", depth, nearest);
+                if (players) pass.bindTexture("SceneSampler", main.getDepthTextureView(), nearest);
                 pass.bindTexture("PrevSampler", auraView[frame], linear);
                 pass.setUniform("ChamsConfig", config);
                 pass.draw(3, 1, 0, 0);
@@ -116,9 +152,10 @@ public final class HandFx {
             frame = next;
             try (RenderPass pass = encoder.createRenderPass(() -> "ghostvisuals hand chams",
                     main.getColorTextureView(), Optional.empty())) {
-                pass.setPipeline(PAINT);
+                pass.setPipeline(paintPipeline);
                 pass.bindTexture("InSampler", copyView, nearest);
-                pass.bindTexture("DepthSampler", main.getDepthTextureView(), nearest);
+                pass.bindTexture("DepthSampler", depth, nearest);
+                if (players) pass.bindTexture("SceneSampler", main.getDepthTextureView(), nearest);
                 pass.bindTexture("AuraSampler", auraView[frame], linear);
                 pass.setUniform("ChamsConfig", config);
                 pass.draw(3, 1, 0, 0);
@@ -126,11 +163,11 @@ public final class HandFx {
             history = true;
         } catch (Throwable t) {
             failed = true;
-            com.astravisuals.AstraMod.LOGGER.warn("Hand Chams failed and is off until restart", t);
+            com.astravisuals.AstraMod.LOGGER.warn((players ? "Player" : "Hand") + " Chams failed and is off until restart", t);
         }
     }
 
-    private static void resize(GpuTexture source, int w, int h) {
+    private void resize(GpuTexture source, int w, int h) {
         if (copy != null) {
             copyView.close();
             copy.close();
