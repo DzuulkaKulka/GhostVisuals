@@ -54,7 +54,7 @@ public final class Sky extends Module {
     private final NumberSetting darkness = add(new NumberSetting("Darkness", 0f, 0f, 1f, 0.05f));
     private final BooleanSetting tint = add(new BooleanSetting("Tint", false));
     private final ColorSetting tintColor = add(new ColorSetting("Tint color"));
-    private final NumberSetting tintStrength = add(new NumberSetting("Tint strength", 0.35f, 0.05f, 1f, 0.05f));
+    private final NumberSetting tintStrength = add(new NumberSetting("Tint strength", 0.6f, 0.05f, 1f, 0.05f));
     private final ModeSetting weather = add(new ModeSetting("Weather",
             new String[]{"Game", "Clear", "Rain", "Snow", "Thunder"}, 0));
     private final BooleanSetting prettyRain = add(new BooleanSetting("Pretty rain", true));

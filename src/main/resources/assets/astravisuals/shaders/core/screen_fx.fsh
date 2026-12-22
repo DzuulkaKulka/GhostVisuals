@@ -44,7 +44,10 @@ void main() {
     if (Tint.a > 0.0) {
         // Recolour keeping the brightness, with a little of the colour left in the shadows.
         vec3 toned = Tint.rgb / max(dot(Tint.rgb, vec3(0.299, 0.587, 0.114)), 0.35);
-        c = mix(c, clamp(c * toned * 0.92 + Tint.rgb * 0.08, 0.0, 1.0), Tint.a);
+        // part multiply (keeps the detail), part flat colour (reaches dark and blue places too)
+        vec3 flatTint = Tint.rgb * (0.3 + 0.8 * dot(c, vec3(0.299, 0.587, 0.114)));
+        vec3 target = clamp(mix(c * toned, flatTint, 0.3 + 0.3 * Tint.a), 0.0, 1.0);
+        c = mix(c, target, min(1.0, sqrt(Tint.a) * 1.15));
     }
     if (Extra.x > 0.0) c = mix(c, texture(PrevSampler, texCoord).rgb, Extra.x);
     c = c * (1.0 - rim * 0.28) + vec3(shine * 0.55 + rim * max(0.0, 0.5 - texCoord.y) * 0.1);
