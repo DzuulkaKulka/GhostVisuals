@@ -132,6 +132,7 @@ public class FakePlayer extends Module {
 
         float health = Math.max(0f, dummy.getHealth() - dealt);
         dummy.setHealth(health);
+        com.astravisuals.client.module.modules.visuals.DamageNumbers.show(dummy, dealt, crit);
         dummy.animateHurt(player.getYRot() - dummy.getYRot());
         if (crit) player.crit(dummy);
         boolean sweep = !crit && charge > 0.9f && player.onGround() && !player.isSprinting()

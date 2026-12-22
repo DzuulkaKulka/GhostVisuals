@@ -89,6 +89,7 @@ public class ClickGuiScreen extends Screen {
     /** 0 = Home, 1 = All, 2.. = categories, then Configs. */
     private int nav = 0;
     private boolean bindingGui;
+    private boolean bindingEmote;
     private Module expandedModule;
     private Module bindingModule;
 
@@ -208,6 +209,7 @@ public class ClickGuiScreen extends Screen {
     @Override
     protected void init() {
         bindingGui = false;
+        bindingEmote = false;
         refreshConfigs();
         openA.set(0f);
         scrollTarget = 0f;
@@ -2086,9 +2088,9 @@ public class ClickGuiScreen extends Screen {
     // Three-dots menu
     // ═════════════════════════════════════════════════════════════════
 
-    private static final String[] MENU_ITEMS = {"Appearance", "HUD layout", "Safe mode", "GUI key"};
-    private static final String[] MENU_HINTS = {"Colors, glass and size", "Move and resize widgets", "", "Click to change"};
-    private static final int[] MENU_GLYPHS = {Msdf.PALETTE, Msdf.PANEL, Msdf.CHECK, Msdf.KEYBOARD};
+    private static final String[] MENU_ITEMS = {"Appearance", "HUD layout", "Safe mode", "GUI key", "Emote key"};
+    private static final String[] MENU_HINTS = {"Colors, glass and size", "Move and resize widgets", "", "Click to change", "Click to change"};
+    private static final int[] MENU_GLYPHS = {Msdf.PALETTE, Msdf.PANEL, Msdf.CHECK, Msdf.KEYBOARD, Msdf.KEYBOARD};
     private static final float MENU_W = 238f;
     private static final float MENU_ITEM_H = 48f;
     private static final float MENU_PAD = 6f;
@@ -2098,12 +2100,14 @@ public class ClickGuiScreen extends Screen {
 
     private String menuItem(int i) {
         if (i == 3) return bindingGui ? "Press a key..." : "GUI key: " + com.astravisuals.client.AstraClient.guiKeyLabel();
+        if (i == 4) return bindingEmote ? "Press a key..." : "Emote key: " + com.astravisuals.client.AstraClient.emoteKeyLabel();
         if (i == 2) return com.astravisuals.client.module.SafeMode.isOn() ? "Safe mode: ON" : "Safe mode: OFF";
         return MENU_ITEMS[i];
     }
 
     private String menuHint(int i) {
         if (i == 3 && bindingGui) return "Esc to cancel";
+        if (i == 4 && bindingEmote) return "Esc to cancel";
         if (i != 2) return MENU_HINTS[i];
         if (safeConfirm()) return "Warning! Click again to turn OFF";
         return com.astravisuals.client.module.SafeMode.hint();
@@ -2170,12 +2174,14 @@ public class ClickGuiScreen extends Screen {
 
     private boolean contextClick(float mx, float my, int button) {
         bindingGui = false;
+        bindingEmote = false;
         float x = menuX(), y = menuY();
         for (int i = 0; i < MENU_ITEMS.length; i++) {
             float iy = y + MENU_PAD + i * MENU_ITEM_H;
             if (button == 0 && hit(mx, my, x + MENU_PAD, iy, MENU_W - MENU_PAD * 2f, MENU_ITEM_H)) {
-                if (i == 3) {
-                    bindingGui = true;
+                if (i == 3 || i == 4) {
+                    if (i == 3) bindingGui = true;
+                    else bindingEmote = true;
                     searchFocused = configInputFocused = false;
                     bindingModule = null;
                     return true;
@@ -2540,6 +2546,12 @@ public class ClickGuiScreen extends Screen {
         int key = event.key();
         if (busy()) return true;
 
+        if (bindingEmote) {
+            if (key == GLFW.GLFW_KEY_UNKNOWN) return true;
+            bindingEmote = false;
+            if (key != GLFW.GLFW_KEY_ESCAPE) com.astravisuals.client.AstraClient.bindEmoteKey(event);
+            return true;
+        }
         if (bindingGui) {
             if (key == GLFW.GLFW_KEY_UNKNOWN) return true;
             bindingGui = false;

@@ -21,6 +21,21 @@ import java.util.Set;
 
 public class AstraClient implements ClientModInitializer {
     private static KeyMapping openGui;
+    private static KeyMapping emoteKey;
+
+    public static String emoteKeyLabel() {
+        return emoteKey.getTranslatedKeyMessage().getString();
+    }
+
+    public static boolean matchesEmoteKey(net.minecraft.client.input.KeyEvent event) {
+        return emoteKey.matches(event);
+    }
+
+    public static void bindEmoteKey(net.minecraft.client.input.KeyEvent event) {
+        emoteKey.setKey(InputConstants.getKey(event));
+        KeyMapping.resetMapping();
+        net.minecraft.client.Minecraft.getInstance().options.save();
+    }
 
     public static String guiKeyLabel() {
         return openGui.getTranslatedKeyMessage().getString();
@@ -46,6 +61,9 @@ public class AstraClient implements ClientModInitializer {
                 new KeyMapping.Category(Identifier.fromNamespaceAndPath("astravisuals", "category"))
         ));
 
+        emoteKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.astravisuals.emotes", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, openGui.getCategory()));
+
         ModuleManager.getInstance();
         com.astravisuals.client.config.ConfigManager.init();
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING
@@ -64,6 +82,11 @@ public class AstraClient implements ClientModInitializer {
                     client.setScreenAndShow(new ClickGuiScreen());
                 }
             }
+
+            if (emoteKey.consumeClick() && client.player != null && client.gui.screen() == null) {
+                client.setScreenAndShow(new com.astravisuals.client.emote.EmoteWheelScreen());
+            }
+            com.astravisuals.client.emote.Emotes.tick(client);
 
             boolean focused = client.getWindow() != null
                     && GLFW.glfwGetWindowAttrib(client.getWindow().handle(), GLFW.GLFW_FOCUSED) == 1;

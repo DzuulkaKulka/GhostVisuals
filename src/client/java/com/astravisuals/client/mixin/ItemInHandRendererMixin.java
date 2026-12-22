@@ -43,7 +43,7 @@ public abstract class ItemInHandRendererMixin {
     private float ghost$vertical(float attack, @com.llamalad7.mixinextras.sugar.Local(argsOnly = true) PoseStack pose,
                                  @com.llamalad7.mixinextras.sugar.Local(argsOnly = true) net.minecraft.world.InteractionHand hand) {
         Swing.keyframe(pose, attack, hand);
-        return Swing.verticalOnly(attack, pose);
+        return Swing.verticalOnly(attack, pose, hand);
     }
 
     @Inject(method = "swingArm", at = @At("HEAD"), cancellable = true)

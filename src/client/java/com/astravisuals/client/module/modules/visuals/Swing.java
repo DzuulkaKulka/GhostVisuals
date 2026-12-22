@@ -20,9 +20,9 @@ public final class Swing extends Module {
     private static final int FIRST_KEYFRAME = 7;
     private final ModeSetting style = add(new ModeSetting("Animation", STYLES, 0));
     private final NumberSetting strength = add(new NumberSetting("Strength", 1f, 0.2f, 2f, 0.05f));
-    private final NumberSetting ticks = add(new NumberSetting("Swing ticks", 3f, 1f, 8f, 1f));
+    private final NumberSetting ticks = add(new NumberSetting("Duration", 7f, 4f, 16f, 1f, " ticks"));
     private final BooleanSetting blocks = add(new BooleanSetting("Animate on blocks", false));
-    private final BooleanSetting holdPose = add(new BooleanSetting("Hold start pose", true));
+    private final BooleanSetting holdPose = add(new BooleanSetting("Keep start pose", false));
 
     // Custom editor: two poses (start and end) and a bezier curve, as in the Rockstar swing editor.
     private static final String[] AXES = {"Anchor X", "Anchor Y", "Anchor Z", "Move X", "Move Y", "Move Z",
@@ -127,6 +127,10 @@ public final class Swing extends Module {
     private float previous;
     private int lastMode = -1;
     private boolean queued;
+    // the pose on screen, and the one a restarted swing blends out of
+    private final float[] shown = new float[9];
+    private final float[] blendFrom = new float[9];
+    private double blendBegan = -100;
 
     // Let long swings finish even when vanilla progress resets. Buffer at most one hit.
     private float phase(double now, float attack, int mode, boolean allowed) {
@@ -135,13 +139,18 @@ public final class Swing extends Module {
             began = now - duration;
             previous = 0;
             queued = false;
+            blendBegan = -100;
+            java.util.Arrays.fill(shown, 0f);
         }
         boolean start = attack > 0 && (previous == 0 || attack < previous - .01f);
         previous = attack;
         lastFrame = now;
         lastMode = mode;
         if (start && allowed) queued = true;
-        if (now - began >= duration && queued) {
+        // a new hit may cut in once the last swing is mostly done, so fast clicking stays in step
+        if (now - began >= duration * 0.65f && queued) {
+            System.arraycopy(shown, 0, blendFrom, 0, 9);
+            blendBegan = now;
             began = now;
             queued = false;
         }
@@ -164,7 +173,10 @@ public final class Swing extends Module {
         double now = (double)mc.player.tickCount + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         float done = instance.phase(now, attack, mode, !onBlock || instance.blocks.get());
         boolean hold = instance.holdPose.get();
-        if (done >= 1f && !hold) return;
+        if (done >= 1f && !hold) {
+            java.util.Arrays.fill(instance.shown, 0f);
+            return;
+        }
         boolean loop = mode == 9 || mode == 14;
         boolean custom = mode == STYLES.length - 1;
         float e = bezier(p.x1, p.y1, p.x2, p.y2, done);
@@ -181,6 +193,16 @@ public final class Swing extends Module {
             float value = a[i] + (b[i] - a[i]) * e * k;
             v[i] = i < 3 || loop ? value : value * envelope;
         }
+        float blend = smooth((float) (now - instance.blendBegan) / 2f);
+        if (blend < 1f) {
+            for (int i = 0; i < 9; i++) {
+                float from = instance.blendFrom[i];
+                // take the short way round, never unwind a full turn
+                if (i >= 6) from -= 360f * Math.round((from - v[i]) / 360f);
+                v[i] = from + (v[i] - from) * blend;
+            }
+        }
+        System.arraycopy(v, 0, instance.shown, 0, 9);
         float side = mc.options.mainHand().get() == HumanoidArm.LEFT ? -1f : 1f;
         pose.translate(v[0] * side, v[1], v[2]);
         pose.translate(v[3] * side, v[4], v[5]);
@@ -196,7 +218,11 @@ public final class Swing extends Module {
         return instance != null && instance.isEnabled() && instance.style.getIndex() != 1;
     }
 
-    public static float verticalOnly(float attack, PoseStack pose) {
+    public static float verticalOnly(float attack, PoseStack pose, net.minecraft.world.InteractionHand hand) {
+        // the bare hand, and the other hand, keep the vanilla swing
+        Minecraft mc = Minecraft.getInstance();
+        if (hand != net.minecraft.world.InteractionHand.MAIN_HAND || mc.player == null
+                || mc.player.getMainHandItem().isEmpty()) return attack;
         if (custom() && (instance.style.getIndex() >= FIRST_KEYFRAME || instance.style.getIndex() == 0)) return 0f;
         return attack;
     }

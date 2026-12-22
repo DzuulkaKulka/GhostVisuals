@@ -1,0 +1,116 @@
+package com.astravisuals.client.gui;
+
+import com.astravisuals.client.module.modules.visuals.ColorSaturation;
+import com.astravisuals.client.module.modules.visuals.MotionBlur;
+import com.mojang.blaze3d.PrimitiveTopology;
+import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.pipeline.BindGroupLayout;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.shaders.UniformType;
+import com.mojang.blaze3d.systems.CommandEncoder;
+import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.textures.GpuTextureView;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.Optional;
+
+/** Colour grading and motion blur over the finished world, before menus and the HUD are drawn. */
+public final class ScreenFx {
+
+    private static final RenderPipeline PIPELINE = RenderPipeline.builder()
+            .withLocation(Identifier.fromNamespaceAndPath("astravisuals", "pipeline/screen_fx"))
+            .withVertexShader(Identifier.fromNamespaceAndPath("minecraft", "core/screenquad"))
+            .withFragmentShader(Identifier.fromNamespaceAndPath("astravisuals", "core/screen_fx"))
+            .withBindGroupLayout(BindGroupLayout.builder().withSampler("InSampler").withSampler("PrevSampler")
+                    .withUniform("FxConfig", UniformType.UNIFORM_BUFFER).build())
+            .withColorTargetState(ColorTargetState.DEFAULT)
+            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+            .build();
+
+    private static GpuTexture current;
+    private static GpuTexture previous;
+    private static GpuTextureView currentView;
+    private static GpuTextureView previousView;
+    private static GpuBuffer config;
+    private static final ByteBuffer DATA = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder());
+    private static long lastNanos;
+    private static boolean history;
+    private static boolean failed;
+
+    private ScreenFx() {}
+
+    public static void apply() {
+        if (failed) return;
+        Minecraft mc = Minecraft.getInstance();
+        ColorSaturation grade = ColorSaturation.active();
+        MotionBlur blur = MotionBlur.active();
+        if (mc.level == null || (grade == null && blur == null)) {
+            history = false;
+            return;
+        }
+        try {
+            RenderTarget main = mc.gameRenderer.mainRenderTarget();
+            GpuTexture source = main.getColorTexture();
+            if (source == null) return;
+            int w = source.getWidth(0), h = source.getHeight(0);
+            if (current == null || current.getWidth(0) != w || current.getHeight(0) != h) resize(source, w, h);
+
+            long now = System.nanoTime();
+            float seconds = Math.min(0.1f, (now - lastNanos) / 1e9f);
+            lastNanos = now;
+            // the same trail length at every frame rate
+            float weight = blur != null && history ? (float) Math.pow(blur.weight(), seconds * 60f) : 0f;
+
+            DATA.clear();
+            DATA.putFloat(grade == null ? 1f : grade.saturation()).putFloat(grade == null ? 1f : grade.contrast())
+                    .putFloat(grade == null ? 1f : grade.brightness()).putFloat(grade == null ? 0f : grade.warmth());
+            DATA.putFloat(weight).putFloat(grade == null ? 0f : grade.vibrance()).putFloat(0f).putFloat(0f);
+            DATA.flip();
+
+            CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+            encoder.writeToBuffer(config.slice(), DATA);
+            encoder.copyTextureToTexture(source, current, 0, 0, 0, 0, 0, w, h);
+            var sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+            try (RenderPass pass = encoder.createRenderPass(() -> "ghostvisuals screen effects",
+                    main.getColorTextureView(), Optional.empty())) {
+                pass.setPipeline(PIPELINE);
+                pass.bindTexture("InSampler", currentView, sampler);
+                pass.bindTexture("PrevSampler", previousView, sampler);
+                pass.setUniform("FxConfig", config);
+                pass.draw(3, 1, 0, 0);
+            }
+            if (blur != null) encoder.copyTextureToTexture(source, previous, 0, 0, 0, 0, 0, w, h);
+            history = blur != null;
+        } catch (Throwable t) {
+            failed = true;
+            com.astravisuals.AstraMod.LOGGER.warn("Screen effects failed and are off until restart", t);
+        }
+    }
+
+    private static void resize(GpuTexture source, int w, int h) {
+        if (current != null) {
+            currentView.close();
+            previousView.close();
+            current.close();
+            previous.close();
+        }
+        int usage = GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING;
+        current = RenderSystem.getDevice().createTexture("ghostvisuals fx current", usage, source.getFormat(), w, h, 1, 1);
+        previous = RenderSystem.getDevice().createTexture("ghostvisuals fx previous", usage, source.getFormat(), w, h, 1, 1);
+        currentView = RenderSystem.getDevice().createTextureView(current);
+        previousView = RenderSystem.getDevice().createTextureView(previous);
+        if (config == null) {
+            config = RenderSystem.getDevice().createBuffer(() -> "ghostvisuals fx config",
+                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 32L);
+        }
+        history = false;
+    }
+}

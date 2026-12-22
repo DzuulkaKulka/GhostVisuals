@@ -12,6 +12,7 @@ public class GuiRendererMixin {
 
     @Inject(method = "render()V", at = @At("HEAD"))
     private void astravisuals$backdrop(CallbackInfo ci) {
+        com.astravisuals.client.gui.ScreenFx.apply();
         GlassBackdrop.beforeGui();
     }
 }

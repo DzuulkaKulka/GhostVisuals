@@ -27,6 +27,7 @@ final class EnemyHud extends HudElement {
     private static final Msdf.Face FACE = Msdf.Face.MEDIUM;
     private static final EquipmentSlot[] ARMOR = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
     private static final int MAX_ENCHANTS = 4;
+    private static EnemyHud instance;
 
     private final ModeSetting position = option(new ModeSetting("Position", new String[] { "On screen", "On enemy body" }, 0));
     private final ModeSetting bodies = option(new ModeSetting("Body players",
@@ -64,14 +65,14 @@ final class EnemyHud extends HudElement {
     private Motion motion = previewMotion;
     private Player bodyTarget;
 
-    void forEachBody(int sw, int sh, Runnable render) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null) return;
+    /** The players whose bodies carry a panel, nearest first. */
+    private List<Player> bodyTargets(Minecraft mc, int sw, int sh) {
         int limit = bodies.get().equals("Infinite") ? Integer.MAX_VALUE : Integer.parseInt(bodies.get());
         double maxSq = range.get()*range.get();
         List<Player> candidates = new ArrayList<>();
         for (Player player : mc.level.players()) {
-            if (player == mc.player || player.isSpectator() || !player.isAlive()
+            if (player == mc.player || com.astravisuals.client.module.modules.visuals.KillEffects.isBody(player)
+                    || player.isSpectator() || !player.isAlive()
                     || player.isInvisibleTo(mc.player) || mc.player.distanceToSqr(player) > maxSq) continue;
             if (EnemyAnchor.project(player,sw,sh,0,0) != null) candidates.add(player);
         }
@@ -82,6 +83,27 @@ final class EnemyHud extends HudElement {
             selected.add(player);
             if (selected.size() == limit) break;
         }
+        return selected;
+    }
+
+    /** Who the Enemy HUD is showing now; the nearest visible player when the HUD is switched off. */
+    static List<Player> targets() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return List.of();
+        EnemyHud hud = instance;
+        boolean shown = hud != null && hud.isShown() && com.astravisuals.client.module.modules.visuals.Hud.isActive();
+        if (shown && hud.followsWorld()) {
+            var window = mc.getWindow();
+            return hud.bodyTargets(mc, window.getGuiScaledWidth(), window.getGuiScaledHeight());
+        }
+        Player nearest = EnemyAnchor.nearest(mc, shown ? hud.range.get() : 30);
+        return nearest == null ? List.of() : List.of(nearest);
+    }
+
+    void forEachBody(int sw, int sh, Runnable render) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return;
+        List<Player> selected = bodyTargets(mc, sw, sh);
         // Paint distant panels first so the closest one wins overlaps.
         try {
             for (int i=selected.size()-1; i>=0; --i) {
@@ -110,6 +132,7 @@ final class EnemyHud extends HudElement {
     EnemyHud(BooleanSetting visible) {
         super("enemyhud", "Enemy HUD", visible, H.RIGHT, V.CENTER, 8, 0, null);
         java.util.Arrays.fill(armor, ItemStack.EMPTY);
+        instance = this;
     }
 
     @Override public boolean followsWorld() {
