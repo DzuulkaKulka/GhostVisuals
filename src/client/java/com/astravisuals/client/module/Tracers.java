@@ -2,6 +2,7 @@ package com.astravisuals.client.module;
 
 import com.astravisuals.client.gui.RenderUtils;
 import com.astravisuals.client.gui.Theme;
+import com.astravisuals.client.module.setting.ColorSetting;
 import com.astravisuals.client.module.modules.visuals.KillEffects;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
@@ -13,6 +14,8 @@ import net.minecraft.world.entity.player.Player;
 
 /** Lines from the crosshair to every player the client renders. Only usable with Safe Mode off. */
 public final class Tracers extends Module {
+    private final ColorSetting tint = add(new ColorSetting("Color"));
+
     public Tracers() {
         super("Tracers", "Lines from the crosshair to every player", Category.VISUALS);
         HudElementRegistry.attachElementBefore(VanillaHudElements.CROSSHAIR,
@@ -30,7 +33,7 @@ public final class Tracers extends Module {
         var camera = mc.gameRenderer.mainCamera();
         float partial = delta.getGameTimeDeltaPartialTick(false);
         float cx = mc.getWindow().getGuiScaledWidth() / 2f, cy = mc.getWindow().getGuiScaledHeight() / 2f;
-        int color = Theme.withAlpha(Theme.highlight(), .85f);
+        int color = Theme.withAlpha(0xFF000000 | tint.rgb(Theme.highlight(), 0), .85f);
 
         for (Player p : mc.level.players()) {
             if (p == mc.player || p == mc.getCameraEntity() || !p.isAlive() || p.isSpectator()

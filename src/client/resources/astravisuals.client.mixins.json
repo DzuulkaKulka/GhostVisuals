@@ -13,6 +13,7 @@
     "TitleSwapMixin",
     "MenuGlassMixin",
     "SkyRendererMixin",
+    "StarColorMixin",
     "SkyTextType",
     "AttributeProbeMixin",
     "WeatherMixin",

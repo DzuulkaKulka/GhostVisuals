@@ -1,5 +1,6 @@
 package com.astravisuals.client.module.modules.visuals;
 
+import com.astravisuals.client.module.setting.ColorSetting;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
@@ -79,23 +80,7 @@ final class WorldDraw {
         return r << 16 | g << 8 | b;
     }
 
-    static int rainbow(float hue) {
-        return java.awt.Color.HSBtoRGB(hue - (float) Math.floor(hue), 0.75f, 1f) & 0xFFFFFF;
-    }
-
-    /** Colour choices shared by the world effects. */
-    static final String[] COLORS = {"Theme", "Rainbow", "White", "Red", "Green", "Blue", "Pink", "Gold"};
-
-    static int color(int choice, float shift) {
-        return switch (choice) {
-            case 1 -> rainbow((System.currentTimeMillis() % 4000L) / 4000f + shift);
-            case 2 -> 0xFFFFFF;
-            case 3 -> 0xFF4455;
-            case 4 -> 0x55FF88;
-            case 5 -> 0x55AAFF;
-            case 6 -> 0xFF77CC;
-            case 7 -> 0xFFC933;
-            default -> com.astravisuals.client.gui.Theme.highlight() & 0xFFFFFF;
-        };
+    static int color(ColorSetting setting, float shift) {
+        return setting.rgb(com.astravisuals.client.gui.Theme.highlight(), shift);
     }
 }

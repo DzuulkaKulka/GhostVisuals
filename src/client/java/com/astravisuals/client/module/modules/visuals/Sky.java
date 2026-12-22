@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.astravisuals.client.module.Category;
 import com.astravisuals.client.module.Module;
 import com.astravisuals.client.module.setting.BooleanSetting;
+import com.astravisuals.client.module.setting.ColorSetting;
 import com.astravisuals.client.module.setting.ModeSetting;
 import com.astravisuals.client.module.setting.NumberSetting;
 import net.minecraft.client.Minecraft;
@@ -46,8 +47,10 @@ public final class Sky extends Module {
     private final ModeSetting style = add(new ModeSetting("Style",
             Arrays.stream(STYLES).map(Style::name).toArray(String[]::new), 1));
     private final NumberSetting stars = add(new NumberSetting("Stars", 1f, 0f, 1f, 0.05f));
+    private final ColorSetting starColor = add(new ColorSetting("Star color"));
     private final BooleanSetting clouds = add(new BooleanSetting("Vanilla clouds", false));
     private final NumberSetting fog = add(new NumberSetting("Fog", 1f, 0f, 3f, 0.05f));
+    private final ColorSetting fogColor = add(new ColorSetting("Fog color"));
     private final NumberSetting darkness = add(new NumberSetting("Darkness", 0f, 0f, 1f, 0.05f));
     private final ModeSetting weather = add(new ModeSetting("Weather",
             new String[]{"Game", "Clear", "Rain", "Snow", "Thunder"}, 0));
@@ -140,6 +143,7 @@ public final class Sky extends Module {
             return null;
         }
         if (key == EnvironmentAttributes.FOG_COLOR) {
+            if (!instance.fogColor.isAuto()) return 0xFF000000 | instance.fogColor.rgb(0, 0);
             if (custom) return 0xFF000000 | s.horizon();
             return null;
         }
@@ -149,6 +153,14 @@ public final class Sky extends Module {
             if (key == EnvironmentAttributes.SUNRISE_SUNSET_COLOR) return 0;
         }
         return null;
+    }
+
+    /** Tints the game's stars; {@code color} carries their brightness in every channel. */
+    public static org.joml.Vector4f starColor(org.joml.Vector4f color) {
+        if (!active() || instance.starColor.isAuto()) return color;
+        int rgb = instance.starColor.rgb(0xFFFFFF, 0);
+        return new org.joml.Vector4f(color.x * (rgb >> 16 & 255) / 255f, color.y * (rgb >> 8 & 255) / 255f,
+                color.z * (rgb & 255) / 255f, color.w);
     }
 
     /** Applies the Fog slider to the distances Minecraft is about to render with (above 1 = denser, below 1 = clearer). */

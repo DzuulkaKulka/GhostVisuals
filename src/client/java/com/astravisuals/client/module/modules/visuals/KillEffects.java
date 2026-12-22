@@ -5,6 +5,7 @@ import com.astravisuals.client.module.Module;
 import com.astravisuals.client.module.modules.player.FakePlayer;
 import com.astravisuals.client.gui.Theme;
 import com.astravisuals.client.module.setting.BooleanSetting;
+import com.astravisuals.client.module.setting.ColorSetting;
 import com.astravisuals.client.module.setting.ModeSetting;
 import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -62,9 +63,16 @@ public class KillEffects extends Module {
     private final ModeSetting effect = new ModeSetting("Effect",
             new String[]{"Angel", "Lightning", "Ghost", "Ragdoll", "Random"}, ANGEL);
 
+    /** The picked colour, or the part's own colour while none is picked. */
+    private static int tinted(int fallback) {
+        return instance == null ? fallback : instance.tint.rgb(fallback, 0);
+    }
+
     private static Identifier logo(String name) {
         return Identifier.fromNamespaceAndPath("astravisuals", "textures/logo/" + name + ".png");
     }
+
+    private final ColorSetting tint = new ColorSetting("Color");
 
     private final BooleanSetting sounds = new BooleanSetting("Sounds", true);
 
@@ -89,6 +97,7 @@ public class KillEffects extends Module {
         super("KillEffects", "Effects when a player you see dies", Category.VISUALS);
         instance = this;
         add(effect);
+        add(tint);
         add(sounds);
         LevelRenderEvents.COLLECT_SUBMITS.register(this::render);
     }
@@ -334,7 +343,7 @@ public class KillEffects extends Module {
             pose.mulPose(mc.gameRenderer.mainCamera().rotation());
             float flash = smooth(END_TICK - 12, END_TICK - 5, age) * (1 - smooth(END_TICK - 5, END_TICK, age));
             float radius = 1.1f + 0.5f * open + 1.4f * flash;
-            int aura = argb(Math.max(0.42f * white * pulse * fade, 0.9f * flash), 0xFFF6D8);
+            int aura = argb(Math.max(0.42f * white * pulse * fade, 0.9f * flash), tinted(0xFFF6D8));
             ctx.submitNodeCollector().submitCustomGeometry(pose, RenderTypes.entityTranslucentEmissive(GLOW), (m, vc) -> {
                 vertex(vc, m, -radius, -radius, 0, 0, 1, aura);
                 vertex(vc, m, radius, -radius, 0, 1, 1, aura);
@@ -361,7 +370,7 @@ public class KillEffects extends Module {
                 float beat = (float) Math.sin(Math.max(0, age - RISE_AT) * 0.42f) * smooth(RISE_AT - 4, RISE_AT + 6, age);
                 wing(ctx, pose, 1, open, beat, fade);
                 wing(ctx, pose, -1, open, beat, fade);
-                halo(ctx, pose, argb(open * fade, 0xFFE27A), age);
+                halo(ctx, pose, argb(open * fade, tinted(0xFFE27A)), age);
             }
             pose.popPose();
         }
@@ -400,7 +409,7 @@ public class KillEffects extends Module {
         ctx.submitNodeCollector().submitCustomGeometry(pose, RenderTypes.lightning(), (m, vc) -> {
             float[][] layers = {{0.05f, 1f, 0xFFFFFF}, {0.14f, 0.45f, 0x9CC4FF}, {0.32f, 0.16f, 0x5A78FF}};
             for (float[] layer : layers) {
-                int color = argb(layer[1] * fade, (int) layer[2]);
+                int color = argb(layer[1] * fade, layer[1] < 1f ? tinted((int) layer[2]) : (int) layer[2]);
                 for (float[] s : segments) {
                     float r = layer[0] * s[6];
                     float[][] c = {{-r, -r}, {r, -r}, {r, r}, {-r, r}};
@@ -414,7 +423,7 @@ public class KillEffects extends Module {
             }
         });
         float flash = 1 - smooth(STRIKE_AT, 14, age);
-        billboard(ctx, pose, 0, 1, 0, 3.2f, 3.2f, GLOW, argb(0.85f * flash, 0xBBD4FF));
+        billboard(ctx, pose, 0, 1, 0, 3.2f, 3.2f, GLOW, argb(0.85f * flash, tinted(0xBBD4FF)));
         pose.popPose();
     }
 
@@ -430,7 +439,7 @@ public class KillEffects extends Module {
         pose.pushPose();
         pose.translate(show.at.x - camera.x + right.x() * side, show.at.y + ghostHeight(age) - camera.y,
                 show.at.z - camera.z + right.z() * side);
-        int accent = Theme.highlight() & 0xFFFFFF;
+        int accent = tinted(Theme.highlight() & 0xFFFFFF);
         billboard(ctx, pose, 0, 0, 0, size * 1.6f, size * 1.6f, GLOW, argb(0.45f * alpha, accent));
         pose.mulPose(Minecraft.getInstance().gameRenderer.mainCamera().rotation());
         pose.mulPose(Axis.ZP.rotationDegrees(sway * 9));

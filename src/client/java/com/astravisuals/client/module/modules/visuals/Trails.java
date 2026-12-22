@@ -2,6 +2,7 @@ package com.astravisuals.client.module.modules.visuals;
 
 import com.astravisuals.client.module.Category;
 import com.astravisuals.client.module.Module;
+import com.astravisuals.client.module.setting.ColorSetting;
 import com.astravisuals.client.module.setting.BooleanSetting;
 import com.astravisuals.client.module.setting.ModeSetting;
 import com.astravisuals.client.module.setting.NumberSetting;
@@ -20,7 +21,7 @@ public final class Trails extends Module {
     private static final int RIBBON = 0, DOUBLE = 1, GLOW = 2, SPARKS = 3, CUBES = 4;
     private final ModeSetting style = add(new ModeSetting("Style",
             new String[]{"Ribbon", "Double lines", "Glow", "Sparks", "Cubes"}, RIBBON));
-    private final ModeSetting color = add(new ModeSetting("Color", WorldDraw.COLORS, 0));
+    private final ColorSetting color = add(new ColorSetting("Color"));
     private final NumberSetting length = add(new NumberSetting("Length", 0.8f, 0.2f, 3f, 0.1f, "s"));
     private final BooleanSetting firstPerson = add(new BooleanSetting("In first person", true));
 
@@ -69,7 +70,7 @@ public final class Trails extends Module {
                 if (fade <= 0) continue;
                 // keep the camera clear in first person
                 if (near && b.at.distanceToSqr(feet) < 0.8) continue;
-                int c = WorldDraw.color(color.getIndex(), a.seed * 0.012f);
+                int c = WorldDraw.color(color, a.seed * 0.012f);
                 Vector3f pa = WorldDraw.relative(a.at), pb = WorldDraw.relative(b.at);
                 switch (mode) {
                     case RIBBON -> {
