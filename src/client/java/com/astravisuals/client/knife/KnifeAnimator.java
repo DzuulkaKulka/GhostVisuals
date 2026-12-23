@@ -8,6 +8,10 @@ public final class KnifeAnimator {
 	private static final float BLEND_SECONDS = 0.09F;
 	/** Poses that differ by more than this (degrees) are cut: a blend between them could pull the knife through the arm. */
 	private static final float MAX_BLEND = 40.0F;
+	/** The moment of the open animation in which the knife is open and still lies on the palm. */
+	private static final float OPENED = 0.52F;
+	/** How far the knife is lifted off the palm while a cancelled animation turns into the way back, model pixels. */
+	private static final float LIFT = 1.6F;
 	private static long ticks;
 	private static String current = "idle";
 	private static double startedAt;
@@ -15,6 +19,12 @@ public final class KnifeAnimator {
 	private static boolean visible;
 	private static boolean closed;
 	private static float blend;
+	private static boolean forced;
+	/** Where in the animation the playback began, how long that pose is held first and how fast it goes on (negative: backwards). */
+	private static float from;
+	private static float hold;
+	private static float speed = 1.0F;
+	private static boolean cancelled;
 	private static float[] shown;
 	private static float[] blendFrom;
 
@@ -33,15 +43,16 @@ public final class KnifeAnimator {
 	private static void finish() {
 		float length = KnifeModel.ANIMATIONS.get(current).length();
 		float time = elapsed();
-		if (time < length || current.equals("close")) {
+		if (speed > 0 ? time < length || current.equals("close") : time > 0) {
 			return;
 		}
 		if (current.equals("idle")) {
 			startedAt += length * Math.floor(time / length);
 		} else {
-			startedAt += length;
+			startedAt = speed > 0 ? lastTime - (time - length) / speed : lastTime;
 			current = "idle";
 			blendFrom = null;
+			normalSpeed();
 		}
 	}
 
@@ -56,13 +67,93 @@ public final class KnifeAnimator {
 	private static void play(String name, double now, float blendSeconds) {
 		blendFrom = blendSeconds > 0 && shown != null ? shown.clone() : null;
 		blend = blendSeconds;
+		forced = false;
 		current = name;
 		startedAt = now;
+		normalSpeed();
 		KnifeSounds.play(name);
 	}
 
+	private static void normalSpeed() {
+		from = 0;
+		hold = 0;
+		speed = 1.0F;
+		cancelled = false;
+	}
+
+	/** Goes on with the same animation from where it is, at another speed. */
+	private static void hurry(float newSpeed) {
+		from = Math.clamp(elapsed(), 0.0F, KnifeModel.ANIMATIONS.get(current).length());
+		startedAt = lastTime;
+		hold = 0;
+		speed = newSpeed;
+		blendFrom = null;
+		cancelled = true;
+		KnifeSounds.stop();
+	}
+
+	/** Moves from the shown pose to one moment of an animation and plays the rest of it from there. */
+	private static void leaveThrough(String name, float time, float newSpeed, float blendSeconds) {
+		KnifeSounds.stop();
+		blendFrom = shown == null ? null : shown.clone();
+		blend = blendSeconds;
+		forced = true;
+		current = name;
+		startedAt = lastTime;
+		from = time;
+		hold = blendSeconds;
+		speed = newSpeed;
+		cancelled = !name.equals("idle");
+	}
+
+	/**
+	 * Stops the animation and brings the knife back to rest, by a way that does not lead through the arm.
+	 * @return false when there was nothing to stop
+	 */
+	static boolean cancel() {
+		if (current.equals("idle") || cancelled) {
+			return false;
+		}
+		float time = elapsed();
+		switch (current) {
+			case "inspect" -> {
+				if (time < 0.36F) {
+					hurry(-1.5F);                // still on the way out: the same way back
+				} else if (time < 3.90F) {
+					leaveThrough("open", OPENED, 1.3F, 0.14F);
+				} else {
+					hurry(1.6F);                 // already on the way back
+				}
+			}
+			case "draw", "open" -> {
+				if (time < OPENED) {
+					leaveThrough("open", OPENED, 1.3F, 0.14F);
+				} else {
+					hurry(1.5F);
+				}
+			}
+			case "close" -> {
+				closed = false;
+				if (time < 0.24F) {
+					hurry(-1.5F);
+				} else {
+					leaveThrough("open", OPENED, 1.3F, 0.16F);
+				}
+			}
+			case "attack_heavy" -> {
+				if (time < 0.60F) {
+					leaveThrough("idle", 0, 1.0F, 0.18F);
+				} else {
+					hurry(1.6F);
+				}
+			}
+			default -> leaveThrough("idle", 0, 1.0F, 0.18F);
+		}
+		return true;
+	}
+
 	private static float elapsed() {
-		return (float) (lastTime - startedAt);
+		return from + Math.max(0.0F, (float) (lastTime - startedAt) - hold) * speed;
 	}
 
 	private static boolean busyOpening() {
@@ -134,13 +225,13 @@ public final class KnifeAnimator {
 		float time = elapsed();
 		float[] pose = new float[KnifeModel.channels];
 		animation.sample(time, pose);
-		if (blendFrom != null && !blendable(blendFrom, pose)) {
+		if (blendFrom != null && !forced && !blendable(blendFrom, pose)) {
 			blendFrom = null;
 		}
 		if (blendFrom != null) {
-			float a = Math.clamp(time / blend, 0.0F, 1.0F);
+			float a = Math.clamp((float) (lastTime - startedAt) / blend, 0.0F, 1.0F);
 			a = a * a * (3 - 2 * a);
-			blendHold(blendFrom, pose, a);
+			blendHold(blendFrom, pose, a, forced && !current.equals("idle") ? LIFT * (float) Math.sin(Math.PI * a) : 0.0F);
 			for (int i = 6; i < pose.length; i += 6) {
 				if (i == KnifeModel.index("arm") * 6) {
 					continue;
@@ -172,7 +263,7 @@ public final class KnifeAnimator {
 	}
 
 	/** The handle and the fist go straight from one place to the other; the knife and the forearm each take the shortest turn around them. */
-	private static void blendHold(float[] from, float[] to, float a) {
+	private static void blendHold(float[] from, float[] to, float a, float lift) {
 		int arm = KnifeModel.index("arm") * 6;
 		float[] pivot = KnifeModel.bones[arm / 6].pivot();
 		Vector3f grip = new Vector3f(pivot[0], pivot[1], pivot[2]);
@@ -187,6 +278,8 @@ public final class KnifeAnimator {
 		fist0.lerp(fist, a, fist);
 		handle0.lerp(handle, a, handle);
 		Quaternionf knife = knife0.slerp(knife1, a, new Quaternionf());
+		Quaternionf forearm = arm0.slerp(arm1, a, new Quaternionf());
+		handle.add(forearm.transform(new Vector3f(lift, 0, 0)));      // the palm looks along x: a bit of air between it and the knife
 		Vector3f offset = knife.transformInverse(fist.sub(handle));
 		to[arm + 3] = offset.x;
 		to[arm + 4] = offset.y;
@@ -196,7 +289,7 @@ public final class KnifeAnimator {
 		to[4] = moved.y;
 		to[5] = moved.z;
 		store(knife, to, 0);
-		store(knife.conjugate(new Quaternionf()).mul(arm0.slerp(arm1, a, new Quaternionf())), to, arm);
+		store(knife.conjugate(new Quaternionf()).mul(forearm), to, arm);
 	}
 
 	private static Quaternionf rotation(float[] pose, int i) {

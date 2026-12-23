@@ -1,0 +1,144 @@
+{
+ "gui_light": "front",
+ "textures": {
+  "particle": "minecraft:block/iron_block"
+ },
+ "display": {
+  "thirdperson_righthand": {
+   "rotation": [
+    -19.706,
+    90.0,
+    9.706
+   ],
+   "translation": [
+    0.0,
+    -3.787,
+    2.408
+   ],
+   "scale": [
+    0.527,
+    0.527,
+    0.527
+   ]
+  },
+  "thirdperson_lefthand": {
+   "rotation": [
+    -19.706,
+    -90.0,
+    -9.706
+   ],
+   "translation": [
+    0.0,
+    -3.787,
+    2.408
+   ],
+   "scale": [
+    0.527,
+    0.527,
+    0.527
+   ]
+  },
+  "firstperson_righthand": {
+   "rotation": [
+    -179.984,
+    12.003,
+    117.995
+   ],
+   "translation": [
+    3.84,
+    -2.238,
+    -13.44
+   ],
+   "scale": [
+    0.705,
+    0.705,
+    0.705
+   ]
+  },
+  "firstperson_lefthand": {
+   "rotation": [
+    -179.984,
+    -12.003,
+    -117.995
+   ],
+   "translation": [
+    3.84,
+    -2.238,
+    -13.44
+   ],
+   "scale": [
+    0.705,
+    0.705,
+    0.705
+   ]
+  },
+  "gui": {
+   "rotation": [
+    7.456,
+    9.43,
+    -38.616
+   ],
+   "translation": [
+    -1.536,
+    -5.652,
+    -0.482
+   ],
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  "ground": {
+   "rotation": [
+    0.0,
+    0.0,
+    -45.0
+   ],
+   "translation": [
+    -1.143,
+    -0.866,
+    0.0
+   ],
+   "scale": [
+    0.42,
+    0.42,
+    0.42
+   ]
+  },
+  "fixed": {
+   "rotation": [
+    -180.0,
+    0.0,
+    142.0
+   ],
+   "translation": [
+    1.496,
+    -5.684,
+    0.0
+   ],
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ]
+  },
+  "head": {
+   "rotation": [
+    -180.0,
+    0.0,
+    135.0
+   ],
+   "translation": [
+    0.0,
+    13.0,
+    7.0
+   ],
+   "scale": [
+    0.9,
+    0.9,
+    0.9
+   ]
+  }
+ }
+}

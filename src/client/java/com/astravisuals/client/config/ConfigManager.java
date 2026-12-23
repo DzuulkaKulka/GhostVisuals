@@ -363,6 +363,9 @@ public final class ConfigManager {
             String key = module.getName();
             // "Sky" was renamed to "Ambience": old configs keep working
             if (!modules.has(key) && key.equals("Ambience") && modules.has("Sky")) key = "Sky";
+            // "Butterfly Knife" became "Nóż", which also has the karambit
+            boolean oldKnife = !modules.has(key) && key.equals("Nóż") && modules.has("Butterfly Knife");
+            if (oldKnife) key = "Butterfly Knife";
             if (!modules.has(key)) continue;
             JsonObject m = modules.getAsJsonObject(key);
             try {
@@ -380,6 +383,7 @@ public final class ConfigManager {
                         else if (setting instanceof ModeSetting mode) mode.setIndex(v.getAsInt());
                     }
                 }
+                if (oldKnife && module instanceof com.astravisuals.client.module.modules.visuals.KnifeModule knife) knife.migrateButterflyConfig();
                 if (m.has("enabled") && module.isSaved()) module.setEnabled(m.get("enabled").getAsBoolean());
             } catch (Exception e) {
                 AstraMod.LOGGER.warn("Could not apply config for module {}", module.getName(), e);

@@ -41,6 +41,14 @@ public final class ButterflyModule {
 		}
 	}
 
+	/**
+	 * Bind this to the key that should cancel the animation: the knife goes back to rest from wherever it is. A hit that was already made stays.
+	 * @return false when nothing was playing
+	 */
+	public static boolean cancel() {
+		return holding() && KnifeAnimator.cancel();
+	}
+
 	/** Bind this to the key that should close and open the knife. */
 	public static void toggleClosed() {
 		if (holding()) {

@@ -1,0 +1,19 @@
+{
+  "item.szpon.karambit": "Szpon (karambit)",
+  "key.category.szpon.main": "Szpon (karambit)",
+  "key.szpon.inspect": "Oglądanie noża",
+  "key.szpon.cancel": "Przerwij animację",
+  "key.szpon.module": "Miecze jako karambit",
+  "key.szpon.style": "Zmień styl",
+  "style.szpon.default": "Zwykły",
+  "style.szpon.fade": "Fade",
+  "style.szpon.ruby": "Ruby",
+  "style.szpon.sapphire": "Sapphire",
+  "style.szpon.emerald": "Emerald",
+  "style.szpon.black_pearl": "Black Pearl",
+  "style.szpon.white": "Biały",
+  "style.szpon.purple": "Fioletowy",
+  "style.szpon.pink": "Różowy",
+  "style.szpon.black": "Czarny",
+  "style.szpon.gold": "Złoty"
+}
