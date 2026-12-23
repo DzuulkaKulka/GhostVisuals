@@ -1,0 +1,19 @@
+{
+  "item.szpon.karambit": "Szpon (karambit)",
+  "key.category.szpon.main": "Szpon (karambit)",
+  "key.szpon.inspect": "Inspect knife",
+  "key.szpon.cancel": "Cancel animation",
+  "key.szpon.module": "Swords as karambit",
+  "key.szpon.style": "Change style",
+  "style.szpon.default": "Default",
+  "style.szpon.fade": "Fade",
+  "style.szpon.ruby": "Ruby",
+  "style.szpon.sapphire": "Sapphire",
+  "style.szpon.emerald": "Emerald",
+  "style.szpon.black_pearl": "Black Pearl",
+  "style.szpon.white": "White",
+  "style.szpon.purple": "Purple",
+  "style.szpon.pink": "Pink",
+  "style.szpon.black": "Black",
+  "style.szpon.gold": "Gold"
+}
