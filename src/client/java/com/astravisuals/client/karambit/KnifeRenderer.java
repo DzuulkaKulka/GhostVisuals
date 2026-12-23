@@ -13,9 +13,9 @@ final class KnifeRenderer {
 	private KnifeRenderer() {
 	}
 
-	static void submit(AbstractClientPlayer player, PoseStack poseStack, SubmitNodeCollector collector, float[] channels, boolean leftHand, float drop, int light, boolean foil) {
+	static void submit(AbstractClientPlayer player, PoseStack poseStack, SubmitNodeCollector collector, float[] channels, boolean leftHand, boolean otherHand, float drop, int light, boolean foil) {
 		Matrix4f view = view(poseStack, leftHand, drop);
-		KnifeArm.submit(player, view, channels, collector, leftHand, light);
+		KnifeArm.submit(player, view, channels, collector, leftHand, otherHand, light);
 		poseStack.pushPose();
 		poseStack.last().pose().set(view);
 		submitModel(poseStack, collector, SzponModule.style(), channels, leftHand, true, light, OverlayTexture.NO_OVERLAY, foil);
