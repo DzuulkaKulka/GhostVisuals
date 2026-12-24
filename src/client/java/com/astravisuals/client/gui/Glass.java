@@ -26,16 +26,11 @@ public final class Glass {
 
     private Glass() {}
 
-    public static final RenderPipeline PIPELINE = pipeline("glass").build();
-    private static final RenderPipeline MENU = pipeline("menu_glass").withShaderDefine("ZOOM_MENU", 1).build();
+    private static final RenderPipeline LIQUID = pipeline("liquid_glass").build();
     private static final RenderPipeline FROST = pipeline("frost_glass").withShaderDefine("FROST", 1).build();
-    private static final RenderPipeline LIQUID = pipeline("liquid_v2").withShaderDefine("LIQUID_V2", 1).build();
-    private static final RenderPipeline MENU_HUMP = pipeline("menu_glass_hump").withShaderDefine("ZOOM_MENU", 1)
-            .withShaderDefine("HUMP", 1).build();
     private static final RenderPipeline FROST_HUMP = pipeline("frost_glass_hump").withShaderDefine("FROST", 1)
             .withShaderDefine("HUMP", 1).build();
-    private static final RenderPipeline LIQUID_HUMP = pipeline("liquid_v2_hump").withShaderDefine("LIQUID_V2", 1)
-            .withShaderDefine("HUMP", 1).build();
+    private static final RenderPipeline LIQUID_HUMP = pipeline("liquid_glass_hump").withShaderDefine("HUMP", 1).build();
     static final float BLUR = 24f, TINT = 0.61f;
 
     static int tint(float strength) {
@@ -61,33 +56,27 @@ public final class Glass {
     }
 
     /**
-     * @param tint      colour mixed over the glass; its alpha is the tint strength
+     * @param tint      its alpha is how much the panel is darkened
      * @param alpha     overall opacity (for fades)
-     * @param blur      blur radius in screen pixels (0..32)
-     * @param thickness refracting rim width in GUI units
+     * @param blur      blur radius in screen pixels (0..32), scaled by the Blur slider
+     * @param thickness refracting rim width in GUI units, scaled by the Thickness slider
      */
-    public static void draw(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius,
-                            int tint, float alpha, float blur, float thickness) {
-        draw(ctx, x, y, w, h, radius, tint, alpha, blur, thickness, 0f, PIPELINE);
-    }
-
-    /** @param lens 0..1, magnifies the middle like a drop of liquid (used while the menu forms) */
     public static void menu(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius,
-                            int tint, float alpha, float blur, float thickness, float lens) {
-        draw(ctx, x, y, w, h, radius, tint, alpha, blur, thickness, lens, MENU);
+                            int tint, float alpha, float blur, float thickness) {
+        liquid(ctx, x, y, w, h, radius, tint, alpha, blur, thickness, LIQUID);
     }
 
     public static void hud(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius,
                            float alpha) {
         float bevel = Math.clamp(Math.min(w, h) * 0.38f, 0.5f, 22f);
-        menu(ctx, x, y, w, h, radius, tint(.52f), alpha, 14f, bevel, 0f);
+        menu(ctx, x, y, w, h, radius, tint(.52f), alpha, 14f, bevel);
     }
 
     /** {@link #hud} with a soft hill under the panel; {@code h} includes the hill. */
     public static void hudHump(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float bumpHalf,
                                float depth, float alpha) {
         float bevel = Math.clamp(Math.min(w, h - depth) * 0.38f, 0.5f, 22f);
-        draw(ctx, x, y, w, h, Sdf.humpData(bumpHalf, depth) / 16f, tint(.52f), alpha, 14f, bevel, 0f, MENU_HUMP);
+        liquid(ctx, x, y, w, h, Sdf.humpData(bumpHalf, depth) / 16f, tint(.52f), alpha, 14f, bevel, LIQUID_HUMP);
     }
 
     public static void frostHump(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float bumpHalf,
@@ -138,25 +127,17 @@ public final class Glass {
         return Theme.isMono() ? 0xFF37373C : Theme.mix(0xFF37373C, Theme.accent(), 0.22f) | 0xFF000000;
     }
 
-    // The monochrome sheet only needs one tint channel. RG carry the smoothed light position.
-    static void sheet(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius,
-                      int tint, float alpha, float blur, float thickness, float lens, float lightX, float lightY) {
-        int data = (tint & 0xFF0000FF) | (Math.round(lightX * 255f) << 16) | (Math.round(lightY * 255f) << 8);
-        draw(ctx, x, y, w, h, radius, data, alpha, blur, thickness, lens, MENU);
+    private static void liquid(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius,
+                               int tint, float alpha, float blur, float thickness, RenderPipeline pipeline) {
+        GlassOptics optics = GlassOptics.current;
+        draw(ctx, x, y, w, h, radius, (tint & 0xFF000000) | optics.light(), alpha, blur * optics.blur.get() * .01f,
+                Math.min(Math.min(w, h) * .46f, thickness * optics.thickness.get() * .01f),
+                optics.refraction.get() * .01f, pipeline);
     }
 
     private static void draw(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius,
                             int tint, float alpha, float blur, float thickness, float lens, RenderPipeline pipeline) {
         if (!available() || alpha <= 0.004f) return;
-        boolean hump = pipeline == MENU_HUMP;
-        if ((pipeline == MENU || hump) && GlassOptics.active()) {
-            GlassOptics optics = GlassOptics.current;
-            pipeline = hump ? LIQUID_HUMP : LIQUID;
-            thickness = Math.min(Math.min(w, h) * .46f, thickness * optics.thickness.get() * .01f);
-            blur *= optics.blur.get() * .01f;
-            lens = optics.refraction.get() * .01f;
-            tint = (tint & 0xFF000000) | optics.light();
-        }
         float pad = 1.5f;
         Matrix3x2f pose = new Matrix3x2f(ctx.pose());
         ScreenRectangle bounds = Sdf.clip(ctx, pose, x - pad, y - pad, w + pad * 2f, h + pad * 2f);

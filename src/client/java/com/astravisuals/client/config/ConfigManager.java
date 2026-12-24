@@ -428,12 +428,7 @@ public final class ConfigManager {
         JsonObject optics = object(from, "glass2");
         if (optics == null) {
             JsonObject old = object(modules, "Liquid Glass 2.0");
-            if (old != null) {
-                boolean[] on = {true};
-                value(old, null, "enabled", v -> on[0] = v.getAsBoolean());
-                if (Theme.background() == 2 && on[0]) Theme.setBackground(3);
-                optics = object(old, "settings");
-            }
+            if (old != null) optics = object(old, "settings");
         }
         GlassOptics.current.reset();
         for (NumberSetting n : GlassOptics.current.controls) value(optics, null, n.getName(), v -> n.set(number(v)));

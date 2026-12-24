@@ -123,7 +123,7 @@ public final class Theme {
         guiAnimations = value;
     }
 
-    /** 0 = solid, 1 = blur, 2 = classic glass, 3 = liquid glass 2.0. */
+    /** 0 = solid, 1 = blur, 2 = liquid glass (older configs also used 3 for it). */
     private static int background = 2;
 
     public static boolean isBlur() {
@@ -131,7 +131,7 @@ public final class Theme {
     }
 
     public static boolean isGlass() {
-        return background >= 2;
+        return background == 2;
     }
 
     public static int background() {
@@ -139,7 +139,7 @@ public final class Theme {
     }
 
     public static void setBackground(int mode) {
-        background = Math.max(0, Math.min(3, mode));
+        background = Math.max(0, Math.min(2, mode));
     }
 
     public static void setBlur(boolean blur) {

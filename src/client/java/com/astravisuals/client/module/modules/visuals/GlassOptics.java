@@ -28,10 +28,6 @@ public final class GlassOptics {
         for (int i=0; i<controls.size(); i++) controls.get(i).set(defaults[i]);
     }
 
-    public static boolean active() {
-        return Theme.background() == 3;
-    }
-
     // RG encodes light position. The two nibbles of B carry gloss and contrast.
     public int light() {
         long now = System.nanoTime();

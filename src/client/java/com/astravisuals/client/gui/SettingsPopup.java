@@ -26,7 +26,7 @@ public class SettingsPopup {
     private static final float ROW_Y = 340f, ROW_H = 28f;
     private static final float RESET_Y = 482f, RESET_H = 34f;
 
-    private static final String[] BACKGROUNDS = {"Solid", "Blur", "Liquid Glass", "Liquid Glass 2.0"};
+    private static final String[] BACKGROUNDS = {"Solid", "Blur", "Liquid Glass"};
     private static final String[] ROWS = {"Animations", "Toggle sound", "Song lyrics", "Discord status", "Main menu"};
 
     private float progress;
@@ -37,7 +37,7 @@ public class SettingsPopup {
     private float localX(float mx) { return pivotX + (mx-pivotX)/zoom; }
     private float localY(float my) { return pivotY + (my-pivotY)/zoom; }
 
-    private static final float[] EDGES = {0, 52, 100, 185, 294};
+    private static final float[] EDGES = {0, 88, 172, 294};
     private final Animation segment = new Animation(EDGES[Theme.background()]);
     private final Animation selectionWidth = new Animation(EDGES[Theme.background()+1]-EDGES[Theme.background()]);
     private float opticsX() { return x - W - 12; }
@@ -195,12 +195,12 @@ public class SettingsPopup {
             int ink=Theme.mix(INK,Theme.isMono()?0xFF101012:Theme.onAccent(),on);
             RenderUtils.textCenteredX(ctx,Msdf.Face.MEDIUM,BACKGROUNDS[i],start+mid,y+SEG_Y+15,col(ink,al),1f);
         }
-        if (GlassOptics.active()) {
+        if (Theme.isGlass()) {
             float gx=opticsX(), gy=y+SEG_Y-18;
             com.astravisuals.client.hud.HudStyle.surface(ctx,gx,gy,W,294,22,0xF7131316,al);
             RenderUtils.rounded(ctx,gx,gy,W,294,22,col(0x58050810,al));
             RenderUtils.lucide(ctx,Msdf.SPARKLES,gx+30,gy+27,17,col(Theme.highlight(),al));
-            RenderUtils.textCentered(ctx,Msdf.Face.MEDIUM,"Liquid Glass 2.0",gx+48,gy+27,col(INK,al),1.42f);
+            RenderUtils.textCentered(ctx,Msdf.Face.MEDIUM,"Liquid Glass",gx+48,gy+27,col(INK,al),1.42f);
             RenderUtils.lucide(ctx,Msdf.RESET,gx+W-30,gy+27,16,col(INK,al));
             for(int i=0;i<GlassOptics.current.controls.size();i++) {
                 var control=GlassOptics.current.controls.get(i);
@@ -307,7 +307,7 @@ public class SettingsPopup {
         float screenX = mx;
         mx = localX(mx);
         my = localY(my);
-        if (open && GlassOptics.active() && over(mx,my,opticsX(),y+SEG_Y-18,W,294)) {
+        if (open && Theme.isGlass() && over(mx,my,opticsX(),y+SEG_Y-18,W,294)) {
             float gy=y+SEG_Y-18;
             if(over(mx,my,opticsX()+W-46,gy+11,32,32)) GlassOptics.current.reset();
             for(int i=0;i<GlassOptics.current.controls.size();i++) {
@@ -346,7 +346,7 @@ public class SettingsPopup {
         }
         if (over(mx, my, trackX(), y + SEG_Y, trackW(), SEG_H)) {
             int mode=0;
-            while(mode<3 && mx-trackX()-3>=EDGES[mode+1]) mode++;
+            while(mode<BACKGROUNDS.length-1 && mx-trackX()-3>=EDGES[mode+1]) mode++;
             Theme.setBackground(mode);
             return true;
         }

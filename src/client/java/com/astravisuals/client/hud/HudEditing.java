@@ -92,8 +92,7 @@ public final class HudEditing {
             merge.set(0f);
             mergeTarget = target;
         }
-        if (target != null && Theme.guiAnimations() && HudStyle.glass()
-                && com.astravisuals.client.module.modules.visuals.GlassOptics.active()) {
+        if (target != null && Theme.guiAnimations() && HudStyle.glass()) {
             // Morph the drop preview only. Layout and hit boxes stay stable until release.
             HudElement item = drag.element;
             float k = merge.update(1f, dt);
