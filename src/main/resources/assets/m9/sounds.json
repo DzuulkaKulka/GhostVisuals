@@ -1,0 +1,66 @@
+{
+ "draw": {
+  "sounds": [
+   {
+    "name": "m9:draw1",
+    "preload": true
+   },
+   {
+    "name": "m9:draw2",
+    "preload": true
+   },
+   {
+    "name": "m9:draw3",
+    "preload": true
+   }
+  ]
+ },
+ "inspect": {
+  "sounds": [
+   {
+    "name": "m9:inspect1",
+    "preload": true
+   },
+   {
+    "name": "m9:inspect2",
+    "preload": true
+   },
+   {
+    "name": "m9:inspect3",
+    "preload": true
+   }
+  ]
+ },
+ "attack_light": {
+  "sounds": [
+   {
+    "name": "m9:attack_light1",
+    "preload": true
+   },
+   {
+    "name": "m9:attack_light2",
+    "preload": true
+   },
+   {
+    "name": "m9:attack_light3",
+    "preload": true
+   }
+  ]
+ },
+ "attack_heavy": {
+  "sounds": [
+   {
+    "name": "m9:attack_heavy1",
+    "preload": true
+   },
+   {
+    "name": "m9:attack_heavy2",
+    "preload": true
+   },
+   {
+    "name": "m9:attack_heavy3",
+    "preload": true
+   }
+  ]
+ }
+}

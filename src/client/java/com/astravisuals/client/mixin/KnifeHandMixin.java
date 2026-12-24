@@ -17,9 +17,10 @@ abstract class KnifeHandMixin {
 	@Inject(method = "submitArmWithItem", at = @At("HEAD"), cancellable = true)
 	private void butterfly$submitKnife(AbstractClientPlayer player, float partialTick, float xRot, InteractionHand hand, float attack, ItemStack stack,
 		float inverseArmHeight, PoseStack poseStack, SubmitNodeCollector collector, int light, CallbackInfo ci) {
-		// both are asked every time: the one that is off has to notice that its knife is gone
+		// all are asked every time: one that is off has to notice that its knife is gone
 		if (FirstPersonKnife.submit(player, partialTick, hand, stack, inverseArmHeight, poseStack, collector, light)
-			| com.astravisuals.client.karambit.FirstPersonKnife.submit(player, partialTick, hand, stack, inverseArmHeight, poseStack, collector, light)) {
+			| com.astravisuals.client.karambit.FirstPersonKnife.submit(player, partialTick, hand, stack, inverseArmHeight, poseStack, collector, light)
+			| com.astravisuals.client.m9.FirstPersonKnife.submit(player, partialTick, hand, stack, inverseArmHeight, poseStack, collector, light)) {
 			ci.cancel();
 		}
 	}

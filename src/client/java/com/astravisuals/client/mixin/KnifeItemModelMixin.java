@@ -16,6 +16,7 @@ abstract class KnifeItemModelMixin {
 	@ModifyVariable(method = "appendItemLayers", at = @At("HEAD"), argsOnly = true)
 	private ItemStack butterfly$swordAsKnife(ItemStack stack, ItemStackRenderState state, ItemStack sameStack, ItemDisplayContext context, Level level,
 		ItemOwner owner, int seed) {
-		return com.astravisuals.client.karambit.SzponModule.modelStack(ButterflyModule.modelStack(stack, owner), owner);
+		ItemStack knife = com.astravisuals.client.karambit.SzponModule.modelStack(ButterflyModule.modelStack(stack, owner), owner);
+		return com.astravisuals.client.m9.M9Module.modelStack(knife, owner);
 	}
 }
