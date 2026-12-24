@@ -1,0 +1,4 @@
+Karambit geometry: "Karambit" CS2 reference by Yukio (YukioNoYami)
+https://sketchfab.com/3d-models/karambit-cs2-reference-73735690ee6347c08df1484f258745d8
+License: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+Changes: rotated, scaled, made thicker, outlines rounded. Textures and animations are new.
