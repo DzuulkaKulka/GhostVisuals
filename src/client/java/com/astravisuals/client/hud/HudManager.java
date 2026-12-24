@@ -328,29 +328,54 @@ public final class HudManager {
         return root;
     }
 
-    public void loadLayout(JsonObject root) {
+    /** Elements and options the config does not mention go back to {@code defaults}. */
+    public void loadLayout(JsonObject root, JsonObject defaults) {
         for (HudElement e : elements) {
-            if (!root.has(e.id)) continue;
-            try {
-                JsonObject o = root.getAsJsonObject(e.id);
-                e.ha = HudElement.H.valueOf(o.get("h").getAsString());
-                e.va = HudElement.V.valueOf(o.get("v").getAsString());
-                e.ox = o.get("ox").getAsFloat();
-                e.oy = o.get("oy").getAsFloat();
-                e.dock = o.has("dock") ? o.get("dock").getAsString() : null;
-                e.scale = o.has("scale") ? Math.max(0.1f, Math.min(2.0f, o.get("scale").getAsFloat())) : 1f;
-                if (e instanceof RowElement r) r.dockAlpha = r.dock != null ? 1f : 0f;
-                if (o.has("options")) {
-                    JsonObject opts = o.getAsJsonObject("options");
-                    for (Setting s : e.options) {
-                        if (!opts.has(s.getName())) continue;
-                        if (s instanceof BooleanSetting b) b.set(opts.get(s.getName()).getAsBoolean());
-                        else if (s instanceof NumberSetting n) n.set(opts.get(s.getName()).getAsFloat());
-                        else if (s instanceof ModeSetting m) m.setIndex(opts.get(s.getName()).getAsInt());
-                    }
-                }
-            } catch (Exception ignored) {
-            }
+            if (!place(e, root)) place(e, defaults);
+            for (Setting s : e.options) if (!option(e, s, root)) option(e, s, defaults);
+        }
+    }
+
+    private static JsonObject entry(HudElement e, JsonObject root) {
+        return root != null && root.has(e.id) && root.get(e.id).isJsonObject() ? root.getAsJsonObject(e.id) : null;
+    }
+
+    private boolean place(HudElement e, JsonObject root) {
+        JsonObject o = entry(e, root);
+        if (o == null) return false;
+        try {
+            HudElement.H ha = HudElement.H.valueOf(o.get("h").getAsString());
+            HudElement.V va = HudElement.V.valueOf(o.get("v").getAsString());
+            float ox = o.get("ox").getAsFloat(), oy = o.get("oy").getAsFloat();
+            float scale = o.has("scale") ? o.get("scale").getAsFloat() : 1f;
+            if (!Float.isFinite(ox + oy + scale)) return false;
+            String dock = o.has("dock") ? o.get("dock").getAsString() : null;
+            e.ha = ha;
+            e.va = va;
+            e.ox = ox;
+            e.oy = oy;
+            e.scale = Math.max(0.1f, Math.min(2.0f, scale));
+            // a dock that does not exist would hide the element
+            e.dock = e instanceof RowElement && host.id.equals(dock) ? dock : null;
+            if (e instanceof RowElement r) r.dockAlpha = r.dock != null ? 1f : 0f;
+            return true;
+        } catch (RuntimeException broken) {
+            return false;
+        }
+    }
+
+    private static boolean option(HudElement e, Setting s, JsonObject root) {
+        JsonObject o = entry(e, root);
+        if (o == null || !o.has("options") || !o.get("options").isJsonObject()) return false;
+        var v = o.getAsJsonObject("options").get(s.getName());
+        if (v == null) return false;
+        try {
+            if (s instanceof BooleanSetting b) b.set(v.getAsBoolean());
+            else if (s instanceof NumberSetting n) n.set(v.getAsFloat());
+            else if (s instanceof ModeSetting m) m.setIndex(v.getAsInt());
+            return true;
+        } catch (RuntimeException broken) {
+            return false;
         }
     }
 }

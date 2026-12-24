@@ -37,7 +37,14 @@ public final class RainFx {
     private static long last, lastLens;
     private static float nextSplash, nextLens;
 
+    private static final int RING = 16;
+    private static final float[] COS = new float[RING], SIN = new float[RING];
+
     static {
+        for (int i = 0; i < RING; i++) {
+            COS[i] = (float) Math.cos(WorldDraw.TAU * i / RING);
+            SIN[i] = (float) Math.sin(WorldDraw.TAU * i / RING);
+        }
         for (int i = 0; i < DROPS; i++) drops[i] = new Drop();
         for (int i = 0; i < LENS; i++) lens[i] = new Lens();
     }
@@ -111,13 +118,13 @@ public final class RainFx {
                 // too close to the eye a streak becomes a fat bar across the screen
                 float flat = low.x * low.x + low.z * low.z;
                 if (flat < 1.2f) continue;
-                Vector3f high = new Vector3f(low).add(0, 0.35f + d.speed * 0.025f, 0);
-                Vector3f side = new Vector3f(-low.z, 0, low.x).normalize().mul(0.01f);
-                int bottom = WorldDraw.argb(0.72f * light * Math.min(1f, flat / 9f), TINT), top = WorldDraw.argb(0f, TINT);
-                WorldDraw.quad(vc, m, new Vector3f(low).add(side), new Vector3f(low).sub(side),
-                        new Vector3f(high).sub(side), new Vector3f(high).add(side), bottom, top);
-                WorldDraw.quad(vc, m, new Vector3f(low).sub(side), new Vector3f(low).add(side),
-                        new Vector3f(high).add(side), new Vector3f(high).sub(side), bottom, top);
+                float high = low.y + 0.35f + d.speed * 0.025f;
+                float k = 0.01f / (float) Math.sqrt(flat), sx = -low.z * k, sz = low.x * k;
+                int bottom = WorldDraw.argb(twice(0.72f * light * Math.min(1f, flat / 9f)), TINT), top = WorldDraw.argb(0f, TINT);
+                WorldDraw.vertex(vc, m, low.x - sx, low.y, low.z - sz, bottom);
+                WorldDraw.vertex(vc, m, low.x + sx, low.y, low.z + sz, bottom);
+                WorldDraw.vertex(vc, m, low.x + sx, high, low.z + sz, top);
+                WorldDraw.vertex(vc, m, low.x - sx, high, low.z - sz, top);
             }
             for (Ripple r : rings) {
                 float t = Math.max(0f, Math.min(1f, (millis - r.born) / (RIPPLE_LIFE * 1000)));
@@ -140,16 +147,24 @@ public final class RainFx {
     /** A thin circle lying flat, seen from above. */
     private static void ring(com.mojang.blaze3d.vertex.VertexConsumer vc, com.mojang.blaze3d.vertex.PoseStack.Pose m,
                              Vector3f middle, float radius, float alpha) {
-        int steps = 18;
         float inner = Math.max(0f, radius - 0.05f);
-        int bright = WorldDraw.argb(alpha, TINT), soft = WorldDraw.argb(alpha * 0.45f, TINT);
-        for (int i = 0; i < steps; i++) {
-            float a = WorldDraw.TAU * i / steps, b = WorldDraw.TAU * (i + 1) / steps;
-            Vector3f oa = WorldDraw.circle(middle, radius, a, 0), ob = WorldDraw.circle(middle, radius, b, 0);
-            Vector3f ia = WorldDraw.circle(middle, inner, a, 0), ib = WorldDraw.circle(middle, inner, b, 0);
-            WorldDraw.quad(vc, m, oa, ob, ib, ia, bright, soft);
-            WorldDraw.quad(vc, m, ia, ib, ob, oa, soft, bright);
+        int bright = WorldDraw.argb(twice(alpha), TINT), soft = WorldDraw.argb(twice(alpha * 0.45f), TINT);
+        // the shader lights the two sides differently: the corners go round so that the bright side is up
+        // corners nobody can tell apart from a few blocks away are left out
+        int step = middle.lengthSquared() > 25f ? 2 : 1;
+        for (int i = 0; i < RING; i += step) {
+            int j = (i + step) % RING;
+            WorldDraw.vertex(vc, m, middle.x + COS[j] * radius, middle.y, middle.z + SIN[j] * radius, bright);
+            WorldDraw.vertex(vc, m, middle.x + COS[i] * radius, middle.y, middle.z + SIN[i] * radius, bright);
+            WorldDraw.vertex(vc, m, middle.x + COS[i] * inner, middle.y, middle.z + SIN[i] * inner, soft);
+            WorldDraw.vertex(vc, m, middle.x + COS[j] * inner, middle.y, middle.z + SIN[j] * inner, soft);
         }
+    }
+
+    /** The opacity of two layers on top of each other, so one is enough. */
+    private static float twice(float alpha) {
+        float left = 1f - Math.max(0f, Math.min(1f, alpha));
+        return 1f - left * left;
     }
 
     private static boolean rainsAt(ClientLevel world, BlockPos at, BlockPos.MutableBlockPos pos) {

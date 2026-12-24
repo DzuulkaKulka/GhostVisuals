@@ -45,6 +45,9 @@ public final class ConfigManager {
     private static long lastAutoCheck = System.currentTimeMillis();
     private static long lastSaved = 0L;
     private static boolean ready;
+    /** Everything as it is before any config is applied; fills in what a config does not mention. */
+    private static JsonObject defaults = new JsonObject();
+    private static String notice;
 
     private ConfigManager() {}
 
@@ -72,23 +75,34 @@ public final class ConfigManager {
     public static void init() {
         try {
             Files.createDirectories(dir());
+            defaults = snapshot();
             com.astravisuals.client.module.SafeMode.load();
             if (!Files.exists(file(DEFAULT))) {
                 write(DEFAULT, snapshot());
             }
             readState();
             if (!Files.exists(file(current))) current = DEFAULT;
-            apply(read(current));
+            JsonObject data = readOrBackup(current);
+            if (data == null) {
+                notice = "Config was damaged, using defaults";
+                data = defaults;
+            }
+            apply(data);
             ready = true;
             lastAutoCheck = System.currentTimeMillis();
             AstraMod.LOGGER.info("Loaded config '{}'", current);
         } catch (Exception e) {
             AstraMod.LOGGER.error("Config init failed", e);
+            notice = "Could not read your config";
         }
     }
 
     /** Runs every client tick; saves the active config every 5 minutes when it changed. */
     public static void tick() {
+        if (notice != null && net.minecraft.client.Minecraft.getInstance().player != null) {
+            com.astravisuals.client.hud.Notifications.custom("Configs", notice, false);
+            notice = null;
+        }
         if (!ready || !autoSave) return;
         long now = System.currentTimeMillis();
         if (now - lastAutoCheck < AUTOSAVE_INTERVAL_MS) return;
@@ -166,7 +180,7 @@ public final class ConfigManager {
             lastSaved = System.currentTimeMillis();
             lastAutoCheck = lastSaved;
             return true;
-        } catch (IOException e) {
+        } catch (Exception e) {
             AstraMod.LOGGER.error("Could not save config {}", current, e);
             return false;
         }
@@ -189,10 +203,18 @@ public final class ConfigManager {
         }
     }
 
+    /** Switches to another config. With auto save on, changes in the current one are saved first. */
     public static boolean load(String name) {
+        if (!Files.exists(file(name))) return false;
+        if (ready && autoSave && !name.equals(current) && isDirty() && !save()) return false;
+        return switchTo(name);
+    }
+
+    private static boolean switchTo(String name) {
         try {
-            if (!Files.exists(file(name))) return false;
-            apply(read(name));
+            JsonObject data = readOrBackup(name);
+            if (data == null) return false;
+            apply(data);
             current = name;
             writeState();
             lastAutoCheck = System.currentTimeMillis();
@@ -207,7 +229,8 @@ public final class ConfigManager {
         if (DEFAULT.equals(name)) return false;
         try {
             Files.deleteIfExists(file(name));
-            if (name.equals(current)) load(DEFAULT);
+            Files.deleteIfExists(backup(name));
+            if (name.equals(current)) switchTo(DEFAULT);
             return true;
         } catch (IOException e) {
             return false;
@@ -240,7 +263,10 @@ public final class ConfigManager {
                 unique = (name.length() + suffix.length() > 24 ? name.substring(0, 24 - suffix.length()) : name) + suffix;
             }
             write(unique, obj);
-            if (!load(unique)) return null;
+            if (!load(unique)) {
+                Files.deleteIfExists(file(unique));
+                return null;
+            }
             save();
             return unique;
         } catch (Exception e) {
@@ -318,77 +344,110 @@ public final class ConfigManager {
         }
     }
 
-    private static void applyInner(JsonObject root) {
-        if (root.has("appearance")) {
-            JsonObject appearance = root.getAsJsonObject("appearance");
-            if (appearance.has("accentHue")) Theme.setAccentHue(appearance.get("accentHue").getAsFloat());
-            if (appearance.has("blur")) Theme.setBlur(appearance.get("blur").getAsBoolean());
-            Theme.setBackground(appearance.has("background") ? appearance.get("background").getAsInt() : 2);
-            JsonObject optics = appearance.getAsJsonObject("glass2");
-            if (optics == null && root.has("modules")) {
-                JsonObject old = root.getAsJsonObject("modules").getAsJsonObject("Liquid Glass 2.0");
-                if (old != null) {
-                    if (Theme.background() == 2 && (!old.has("enabled") || old.get("enabled").getAsBoolean()))
-                        Theme.setBackground(3);
-                    optics = old.getAsJsonObject("settings");
-                }
-            }
-            GlassOptics.current.reset();
-            if (optics != null) for (NumberSetting n : GlassOptics.current.controls) {
-                JsonElement v = optics.get(n.getName());
-                if (v != null && v.isJsonPrimitive() && v.getAsJsonPrimitive().isNumber()) n.set(v.getAsFloat());
-            }
-            if (appearance.has("animations")) Theme.setGuiAnimations(appearance.get("animations").getAsBoolean());
-            if (appearance.has("sounds")) Theme.setToggleSounds(appearance.get("sounds").getAsBoolean());
-            if (appearance.has("lyrics")) Theme.setLyrics(appearance.get("lyrics").getAsBoolean());
-            if (appearance.has("discord")) Theme.setDiscordStatus(appearance.get("discord").getAsBoolean());
-            if (appearance.has("guiScale")) Theme.setGuiScale(appearance.get("guiScale").getAsFloat());
-            // the main menu used to be a module: keep what older configs chose
-            JsonObject oldModules = root.getAsJsonObject("modules");
-            JsonObject oldMenu = oldModules == null ? null : oldModules.getAsJsonObject("MainMenu");
-            if (appearance.has("mainMenu")) MenuOptions.setEnabled(appearance.get("mainMenu").getAsBoolean());
-            else if (oldMenu != null && oldMenu.has("enabled")) MenuOptions.setEnabled(oldMenu.get("enabled").getAsBoolean());
-            if (appearance.has("menuBackground")) MenuOptions.background().setIndex(appearance.get("menuBackground").getAsInt());
-            else if (oldMenu != null && oldMenu.has("settings") && oldMenu.getAsJsonObject("settings").has("Background"))
-                MenuOptions.background().setIndex(oldMenu.getAsJsonObject("settings").get("Background").getAsInt());
-        }
+    private static JsonObject object(JsonObject parent, String key) {
+        JsonElement e = parent == null ? null : parent.get(key);
+        return e != null && e.isJsonObject() ? e.getAsJsonObject() : null;
+    }
 
-        if (root.has("hud") && com.astravisuals.client.hud.HudManager.get() != null) {
-            com.astravisuals.client.hud.HudManager.get().loadLayout(root.getAsJsonObject("hud"));
-        }
-
-        if (!root.has("modules")) return;
-        JsonObject modules = root.getAsJsonObject("modules");
-        for (Module module : ModuleManager.getInstance().getModules()) {
-            String key = module.getName();
-            // "Sky" was renamed to "Ambience": old configs keep working
-            if (!modules.has(key) && key.equals("Ambience") && modules.has("Sky")) key = "Sky";
-            // "Butterfly Knife" became "Nóż", which also has the karambit
-            boolean oldKnife = !modules.has(key) && key.equals("Nóż") && modules.has("Butterfly Knife");
-            if (oldKnife) key = "Butterfly Knife";
-            if (!modules.has(key)) continue;
-            JsonObject m = modules.getAsJsonObject(key);
+    /** Applies one value; a missing or broken one falls back to the default, so it cannot stop the rest. */
+    private static void value(JsonObject from, JsonObject fallback, String key, java.util.function.Consumer<JsonElement> set) {
+        for (JsonObject o : new JsonObject[]{from, fallback}) {
+            JsonElement e = o == null ? null : o.get(key);
+            if (e == null || e.isJsonNull()) continue;
             try {
-                if (m.has("key")) module.setKey(m.get("key").getAsInt());
-                if (m.has("bind")) module.setBindMode(Module.BindMode.valueOf(m.get("bind").getAsString()));
-                if (m.has("settings")) {
-                    JsonObject settings = m.getAsJsonObject("settings");
-                    for (Setting setting : module.getSettings()) {
-                        if (!settings.has(setting.getName())) continue;
-                        JsonElement v = settings.get(setting.getName());
+                set.accept(e);
+                return;
+            } catch (RuntimeException broken) {
+                AstraMod.LOGGER.warn("Ignored a broken value for {} in a config", key);
+            }
+        }
+    }
+
+    private static float number(JsonElement e) {
+        float f = e.getAsFloat();
+        if (!Float.isFinite(f)) throw new IllegalArgumentException("not a number");
+        return f;
+    }
+
+    /** GLFW complains about codes it does not know on every check, so those become "no key". */
+    private static int key(JsonElement e) {
+        int k = e.getAsInt();
+        return k >= org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE && k <= org.lwjgl.glfw.GLFW.GLFW_KEY_LAST ? k : org.lwjgl.glfw.GLFW.GLFW_KEY_UNKNOWN;
+    }
+
+    private static void applyInner(JsonObject root) {
+        JsonObject modules = object(root, "modules");
+        applyAppearance(root, modules);
+
+        if (com.astravisuals.client.hud.HudManager.get() != null) {
+            com.astravisuals.client.hud.HudManager.get().loadLayout(object(root, "hud"), object(defaults, "hud"));
+        }
+
+        for (Module module : ModuleManager.getInstance().getModules()) {
+            String name = module.getName();
+            JsonObject m = object(modules, name);
+            // "Sky" was renamed to "Ambience": old configs keep working
+            if (m == null && name.equals("Ambience")) m = object(modules, "Sky");
+            // "Butterfly Knife" became "Nóż", which also has the karambit
+            boolean oldKnife = false;
+            if (m == null && name.equals("Nóż")) {
+                m = object(modules, "Butterfly Knife");
+                oldKnife = m != null;
+            }
+            JsonObject def = object(object(defaults, "modules"), name);
+            try {
+                value(m, def, "key", v -> module.setKey(key(v)));
+                value(m, def, "bind", v -> module.setBindMode(Module.BindMode.valueOf(v.getAsString())));
+                JsonObject settings = object(m, "settings"), defSettings = object(def, "settings");
+                for (Setting setting : module.getSettings()) {
+                    value(settings, defSettings, setting.getName(), v -> {
                         if (setting instanceof BooleanSetting b) b.set(v.getAsBoolean());
-                        else if (setting instanceof NumberSetting n) n.set(v.getAsFloat());
-                        else if (setting instanceof KeySetting k) k.set(v.getAsInt());
+                        else if (setting instanceof NumberSetting n) n.set(number(v));
+                        else if (setting instanceof KeySetting k) k.set(key(v));
                         else if (setting instanceof ColorSetting c) c.load(v.getAsString());
                         else if (setting instanceof ModeSetting mode) mode.setIndex(v.getAsInt());
-                    }
+                    });
                 }
                 if (oldKnife && module instanceof com.astravisuals.client.module.modules.visuals.KnifeModule knife) knife.migrateButterflyConfig();
-                if (m.has("enabled") && module.isSaved()) module.setEnabled(m.get("enabled").getAsBoolean());
+                if (module.isSaved()) value(m, def, "enabled", v -> module.setEnabled(v.getAsBoolean()));
             } catch (Exception e) {
                 AstraMod.LOGGER.warn("Could not apply config for module {}", module.getName(), e);
             }
         }
+    }
+
+    private static void applyAppearance(JsonObject root, JsonObject modules) {
+        JsonObject def = object(defaults, "appearance"), saved = object(root, "appearance");
+        JsonObject from = saved == null ? def : saved;
+        if (from == null) return;
+        value(from, def, "accentHue", v -> Theme.setAccentHue(number(v)));
+        value(from, def, "blur", v -> Theme.setBlur(v.getAsBoolean()));
+        Theme.setBackground(2); // configs from before this option used the third one
+        value(from, null, "background", v -> Theme.setBackground(v.getAsInt()));
+        JsonObject optics = object(from, "glass2");
+        if (optics == null) {
+            JsonObject old = object(modules, "Liquid Glass 2.0");
+            if (old != null) {
+                boolean[] on = {true};
+                value(old, null, "enabled", v -> on[0] = v.getAsBoolean());
+                if (Theme.background() == 2 && on[0]) Theme.setBackground(3);
+                optics = object(old, "settings");
+            }
+        }
+        GlassOptics.current.reset();
+        for (NumberSetting n : GlassOptics.current.controls) value(optics, null, n.getName(), v -> n.set(number(v)));
+        value(from, def, "animations", v -> Theme.setGuiAnimations(v.getAsBoolean()));
+        value(from, def, "sounds", v -> Theme.setToggleSounds(v.getAsBoolean()));
+        value(from, def, "lyrics", v -> Theme.setLyrics(v.getAsBoolean()));
+        value(from, def, "discord", v -> Theme.setDiscordStatus(v.getAsBoolean()));
+        value(from, def, "guiScale", v -> Theme.setGuiScale(number(v)));
+        // the main menu used to be a module: keep what older configs chose
+        JsonObject oldMenu = object(modules, "MainMenu"), oldMenuSettings = object(oldMenu, "settings");
+        if (from.has("mainMenu") || oldMenu == null) value(from, def, "mainMenu", v -> MenuOptions.setEnabled(v.getAsBoolean()));
+        else value(oldMenu, null, "enabled", v -> MenuOptions.setEnabled(v.getAsBoolean()));
+        if (from.has("menuBackground") || oldMenuSettings == null)
+            value(from, def, "menuBackground", v -> MenuOptions.background().setIndex(v.getAsInt()));
+        else value(oldMenuSettings, null, "Background", v -> MenuOptions.background().setIndex(v.getAsInt()));
     }
 
     // ── IO ────────────────────────────────────────────────────────────
@@ -398,9 +457,42 @@ public final class ConfigManager {
         return JsonParser.parseString(text).getAsJsonObject();
     }
 
+    private static Path backup(String name) {
+        return dir().resolve(name + ".json.bak");
+    }
+
+    /** The config, or its backup when the file is damaged; null when neither can be read. */
+    private static JsonObject readOrBackup(String name) throws IOException {
+        try {
+            return read(name);
+        } catch (com.google.gson.JsonParseException | IllegalStateException | java.nio.charset.CharacterCodingException e) {
+            AstraMod.LOGGER.warn("Config {} is damaged", name, e);
+        }
+        Path copy = backup(name);
+        if (!Files.exists(copy)) return null;
+        try {
+            JsonObject data = JsonParser.parseString(Files.readString(copy, StandardCharsets.UTF_8)).getAsJsonObject();
+            notice = "Restored " + name + " from its backup";
+            return data;
+        } catch (com.google.gson.JsonParseException | IllegalStateException | java.nio.charset.CharacterCodingException e) {
+            return null;
+        }
+    }
+
     private static void write(String name, JsonObject json) throws IOException {
         Files.createDirectories(dir());
-        writeJson(file(name), json);
+        Path target = file(name);
+        if (Files.exists(target)) {
+            // keep the previous version; a damaged file is put aside and never replaces a good backup
+            Path copy = backup(name);
+            try {
+                read(name);
+            } catch (com.google.gson.JsonParseException | IllegalStateException | java.nio.charset.CharacterCodingException e) {
+                copy = dir().resolve(name + ".json.broken");
+            }
+            Files.copy(target, copy, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+        writeJson(target, json);
     }
 
     private static void writeJson(Path target, JsonObject data) throws IOException {

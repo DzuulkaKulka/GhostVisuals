@@ -166,6 +166,26 @@ final class EnemyHud extends HudElement {
         }
     }
 
+    /** Another enchantment in the list would get the same label, like Unbreaking and Infinity in Polish. */
+    private boolean shared(String enchant, String label, int letters) {
+        for (var group : List.of(heldEnch, armorEnch)) for (String other : group)
+            if (!other.equals(enchant) && abbreviate(other, letters).equals(label)) return true;
+        return false;
+    }
+
+    /** "Protection IV" is ProIV, "Projectile Protection IV" is PProIV: longer names keep a letter of every other word. */
+    private static String abbreviate(String enchant, int letters) {
+        String[] parts = enchant.trim().split("\\s+");
+        int words = parts.length;
+        String level = "";
+        if (words > 1 && parts[words - 1].matches("[IVXLC]+|\\d+")) level = parts[--words];
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < words - 1; i++) out.appendCodePoint(Character.toUpperCase(parts[i].codePointAt(0)));
+        String last = parts[words - 1];
+        out.append(Character.toUpperCase(last.charAt(0))).append(last, 1, Math.min(letters, last.length()));
+        return out.append(level).toString();
+    }
+
     private void load(Minecraft mc, boolean editor) {
         heldEnch.clear();
         armorEnch.clear();
@@ -210,9 +230,8 @@ final class EnemyHud extends HudElement {
         motion.update(hp, hp+absorb, target == null ? 0 : target.hurtTime, System.nanoTime());
         StringBuilder labels = new StringBuilder();
         for (var group : List.of(heldEnch,armorEnch)) for (String e : group) {
-            String[] parts = e.split(" ");
-            String shortName = parts[0].substring(0,Math.min(3,parts[0].length()));
-            if (parts.length > 1) shortName += parts[parts.length-1];
+            String shortName = abbreviate(e, 3);
+            for (int n = 4; n < 7 && shared(e, shortName, n - 1); n++) shortName = abbreviate(e, n);
             if (HudStyle.width(FACE,labels+"  "+shortName,5f)>99) { labels.append(" +"); break; }
             if (!labels.isEmpty()) labels.append("  ");
             labels.append(shortName);

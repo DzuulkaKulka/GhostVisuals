@@ -2,7 +2,6 @@ package com.astravisuals.client;
 
 import com.astravisuals.AstraMod;
 import com.astravisuals.client.gui.ClickGuiScreen;
-import com.astravisuals.client.module.Module;
 import com.astravisuals.client.module.ModuleManager;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
@@ -15,9 +14,6 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.gui.screens.ChatScreen;
 import org.lwjgl.glfw.GLFW;
-
-import java.util.HashSet;
-import java.util.Set;
 
 public class AstraClient implements ClientModInitializer {
     private static KeyMapping openGui;
@@ -50,7 +46,6 @@ public class AstraClient implements ClientModInitializer {
         KeyMapping.resetMapping();
         net.minecraft.client.Minecraft.getInstance().options.save();
     }
-    private static final Set<Integer> pressedKeys = new HashSet<>();
 
     @Override
     public void onInitializeClient() {
@@ -89,37 +84,7 @@ public class AstraClient implements ClientModInitializer {
             }
             com.astravisuals.client.emote.Emotes.tick(client);
 
-            boolean focused = client.getWindow() != null
-                    && GLFW.glfwGetWindowAttrib(client.getWindow().handle(), GLFW.GLFW_FOCUSED) == 1;
-            if (!focused) {
-                // Alt-tab / lost focus: release hold modules and forget keys, so nothing fires on return.
-                // Keys act the moment they go down, so an Alt that turned out to be Alt+Tab is undone here.
-                for (Module module : ModuleManager.getInstance().getModules()) {
-                    int key = module.getKey();
-                    if (!pressedKeys.contains(key)) continue;
-                    if (module.getBindMode() == Module.BindMode.HOLD) module.setEnabled(false);
-                    else if (key == GLFW.GLFW_KEY_LEFT_ALT || key == GLFW.GLFW_KEY_RIGHT_ALT) module.toggle();
-                }
-                pressedKeys.clear();
-            } else if (client.gui.screen() == null && client.player != null && client.getWindow() != null) {
-                com.mojang.blaze3d.platform.Window window = client.getWindow();
-                for (Module module : ModuleManager.getInstance().getModules()) {
-                    int key = module.getKey();
-                    if (key != GLFW.GLFW_KEY_UNKNOWN) {
-                        boolean isDown = InputConstants.isKeyDown(window, key);
-                        boolean wasDown = pressedKeys.contains(key);
-                        boolean hold = module.getBindMode() == Module.BindMode.HOLD;
-                        if (isDown && !wasDown) {
-                            if (hold) module.setEnabled(true);
-                            else module.toggle();
-                            pressedKeys.add(key);
-                        } else if (!isDown && wasDown) {
-                            if (hold) module.setEnabled(false);
-                            pressedKeys.remove(key);
-                        }
-                    }
-                }
-            }
+            com.astravisuals.client.module.ModuleKeys.tick(client);
 
             com.astravisuals.client.gui.GhostMenuScreen.tick(client);
             com.astravisuals.client.config.ConfigManager.tick();

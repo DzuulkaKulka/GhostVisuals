@@ -45,12 +45,13 @@ public final class ScreenFx {
     private static final ByteBuffer DATA = ByteBuffer.allocateDirect(144).order(ByteOrder.nativeOrder());
     private static long lastNanos;
     private static boolean history;
-    private static boolean failed;
+    private static int failures;
+    private static long retryAt;
 
     private ScreenFx() {}
 
     public static void apply() {
-        if (failed) return;
+        if (failures >= 3 || failures > 0 && System.nanoTime() - retryAt < 0) return;
         Minecraft mc = Minecraft.getInstance();
         ColorSaturation grade = ColorSaturation.active();
         MotionBlur blur = MotionBlur.active();
@@ -96,8 +97,10 @@ public final class ScreenFx {
             if (blur != null) encoder.copyTextureToTexture(source, previous, 0, 0, 0, 0, 0, w, h);
             history = blur != null;
         } catch (Throwable t) {
-            failed = true;
-            com.astravisuals.AstraMod.LOGGER.warn("Screen effects failed and are off until restart", t);
+            failures++;
+            retryAt = System.nanoTime() + 5_000_000_000L;
+            history = false;
+            com.astravisuals.AstraMod.LOGGER.warn("Screen effects failed, attempt {} of 3", failures, t);
         }
     }
 

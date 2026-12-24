@@ -33,6 +33,10 @@ void main() {
     int id = int(round(ColorModulator.a * 255.0));
     vec3 d = normalize(skyRay);
     float h = clamp(d.y,0.0,1.0);
+    if (d.y <= 0.02) { // below the horizon the sky is one flat colour
+        fragColor = vec4(FogColor.rgb,1.);
+        return;
+    }
     float t = GameTime * 6.2831853;
     vec2 drift = vec2(cos(t*5.0),sin(t*5.0));
     vec2 p = d.xz / (0.32 + h);

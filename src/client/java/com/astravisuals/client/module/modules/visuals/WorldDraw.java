@@ -37,6 +37,12 @@ final class WorldDraw {
                 .setLight(0xF000F0).setNormal(m, 0, 1, 0);
     }
 
+    /** A corner of a plain coloured shape. */
+    static void vertex(VertexConsumer vc, PoseStack.Pose m, float x, float y, float z, int color) {
+        vc.addVertex(m, x, y, z).setColor(color).setUv(0.5f, 0.5f).setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(0xF000F0).setNormal(m, 0, 1, 0);
+    }
+
     /** a and b take the first colour, c and d the second. */
     static void quad(VertexConsumer vc, PoseStack.Pose m, Vector3f a, Vector3f b, Vector3f c, Vector3f d, int ab, int cd) {
         vertex(vc, m, a, 0.5f, 0.5f, ab);
