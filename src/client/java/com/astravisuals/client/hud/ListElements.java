@@ -46,6 +46,7 @@ public final class ListElements {
         private List<Module> compute(boolean editor) {
             List<Module> list = new ArrayList<>(ModuleManager.getInstance().getModules().stream()
                     .filter(Module::isEnabled)
+                    .filter(m -> !m.isQuiet())
                     .filter(m -> !m.getName().equalsIgnoreCase("HUD"))
                     .filter(m -> !m.getName().equals("OnlineCounter"))
                     .toList());

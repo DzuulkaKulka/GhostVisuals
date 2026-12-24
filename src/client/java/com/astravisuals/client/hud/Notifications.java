@@ -1,21 +1,45 @@
 package com.astravisuals.client.hud;
 
-/** The single notification shown by the island (module enabled / disabled). */
+import com.astravisuals.client.gui.Msdf;
+import com.astravisuals.client.module.Module;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Messages for the island and the Notifications element: module toggles, low armor and client info. */
 public final class Notifications {
 
-    public record Note(String title, String sub, boolean positive, long startNanos, long durationMs) {
+    public enum Kind { MODULE, BLOCKED, DURABILITY, INFO }
+
+    /**
+     * @param key    notes with the same key replace each other (switching one module on and off again)
+     * @param value  0..1 for notes with a gauge, otherwise -1
+     * @param serial grows with every note
+     */
+    public record Note(Kind kind, String key, String title, String sub, int icon, boolean positive, float value,
+                       long serial, long startNanos) {
         public float elapsedMs() {
             return (System.nanoTime() - startNanos) / 1_000_000f;
         }
 
-        /** 0 at the start, 1 when the countdown has finished. */
+        /** 0 at the start, 1 when the island's countdown has finished. */
         public float progress() {
-            return Math.min(1f, elapsedMs() / durationMs);
+            return Math.min(1f, elapsedMs() / DURATION_MS);
+        }
+
+        public int color() {
+            return switch (kind) {
+                case MODULE -> positive ? HudStyle.GREEN : 0xFFA9AAB2;
+                case BLOCKED, INFO -> HudStyle.AMBER;
+                case DURABILITY -> HudStyle.RED;
+            };
         }
     }
 
-    private static final long DURATION_MS = 2600L;
-    private static Note current;
+    private static final float DURATION_MS = 2600f;
+    private static final int KEEP = 8;
+    private static final List<Note> recent = new ArrayList<>();
+    private static long serial;
     private static boolean suppress;
 
     private Notifications() {}
@@ -29,18 +53,49 @@ public final class Notifications {
         suppress = value;
     }
 
-    public static void module(String name, boolean enabled) {
+    public static void module(Module module, boolean enabled) {
         if (suppress) return;
-        current = new Note(name, enabled ? "On" : "Off", enabled, System.nanoTime(), DURATION_MS);
+        int icon = switch (module.getCategory()) {
+            case VISUALS -> Msdf.EYE;
+            case MOVEMENT -> Msdf.MOVE;
+            case PLAYER -> Msdf.SWORDS;
+        };
+        post(Kind.MODULE, module.getName(), module.getName(), enabled ? "Enabled" : "Disabled", icon, enabled, -1f);
     }
 
-    public static void custom(String title, String sub, boolean positive) {
-        current = new Note(title, sub, positive, System.nanoTime(), DURATION_MS);
+    /** Safe mode kept a module off. */
+    public static void blocked(String name) {
+        if (!suppress) post(Kind.BLOCKED, name, name, "Blocked by Safe mode", Msdf.LOCK, false, -1f);
     }
 
-    /** The note that is currently displayed (null once it has expired). */
-    public static Note active() {
-        if (current != null && current.elapsedMs() > current.durationMs()) current = null;
-        return current;
+    public static void durability(String piece, float left) {
+        post(Kind.DURABILITY, piece, piece, "Low durability", Msdf.SHIELD, false, Math.clamp(left, 0f, 1f));
+    }
+
+    public static void info(String title, String sub) {
+        post(Kind.INFO, title, title, sub, Msdf.INFO, false, -1f);
+    }
+
+    private static synchronized void post(Kind kind, String key, String title, String sub, int icon, boolean positive, float value) {
+        recent.add(note(kind, key, title, sub, icon, positive, value, ++serial));
+        if (recent.size() > KEEP) recent.removeFirst();
+    }
+
+    static Note note(Kind kind, String key, String title, String sub, int icon, boolean positive, float value, long serial) {
+        return new Note(kind, key, title, sub, icon, positive, value, serial, System.nanoTime());
+    }
+
+    /** Notes raised after {@code serial}, oldest first. */
+    static synchronized List<Note> since(long serial) {
+        if (recent.isEmpty() || recent.getLast().serial() <= serial) return List.of();
+        List<Note> fresh = new ArrayList<>();
+        for (Note n : recent) if (n.serial() > serial) fresh.add(n);
+        return fresh;
+    }
+
+    /** The newest note while the island still shows it, otherwise null. */
+    public static synchronized Note active() {
+        Note last = recent.isEmpty() ? null : recent.getLast();
+        return last == null || last.progress() >= 1f ? null : last;
     }
 }

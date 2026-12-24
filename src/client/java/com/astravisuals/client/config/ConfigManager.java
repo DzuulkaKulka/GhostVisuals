@@ -100,7 +100,7 @@ public final class ConfigManager {
     /** Runs every client tick; saves the active config every 5 minutes when it changed. */
     public static void tick() {
         if (notice != null && net.minecraft.client.Minecraft.getInstance().player != null) {
-            com.astravisuals.client.hud.Notifications.custom("Configs", notice, false);
+            com.astravisuals.client.hud.Notifications.info("Configs", notice);
             notice = null;
         }
         if (!ready || !autoSave) return;
@@ -400,6 +400,9 @@ public final class ConfigManager {
                 value(m, def, "key", v -> module.setKey(key(v)));
                 value(m, def, "bind", v -> module.setBindMode(Module.BindMode.valueOf(v.getAsString())));
                 JsonObject settings = object(m, "settings"), defSettings = object(def, "settings");
+                // "Red on hit" became "Color on hit" when the colour could be picked
+                if (settings != null && name.equals("TargetEffects") && settings.has("Red on hit") && !settings.has("Color on hit"))
+                    settings.add("Color on hit", settings.get("Red on hit"));
                 for (Setting setting : module.getSettings()) {
                     value(settings, defSettings, setting.getName(), v -> {
                         if (setting instanceof BooleanSetting b) b.set(v.getAsBoolean());

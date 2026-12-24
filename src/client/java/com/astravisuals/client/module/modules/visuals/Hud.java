@@ -35,11 +35,12 @@ public class Hud extends Module {
     private final BooleanSetting hotbar = add(new BooleanSetting("Hotbar", false));
     private final BooleanSetting inventory = add(new BooleanSetting("Inventory", false));
     private final BooleanSetting ping = add(new BooleanSetting("Ping", true));
+    private final BooleanSetting notifications = add(new BooleanSetting("Notifications", false));
     private final HudManager manager;
 
     public Hud() {
         super("HUD", "Movable on-screen elements and island", Category.VISUALS);
-        manager = new HudManager(watermark, fps, coords, speed, keystrokes, effects, cooldowns, moduleList, island, lyrics, enemy, armor, music, scoreboard, hotbar, inventory, ping);
+        manager = new HudManager(watermark, fps, coords, speed, keystrokes, effects, cooldowns, moduleList, island, lyrics, enemy, armor, music, scoreboard, hotbar, inventory, ping, notifications);
 
         HudElementRegistry.attachElementBefore(
                 net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CROSSHAIR,

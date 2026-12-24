@@ -229,6 +229,7 @@ public final class HudEditing {
             case "Coordinates" -> Msdf.GLOBE;
             case "Armor", "Enemy HUD" -> Msdf.SWORDS;
             case "Potion Effects" -> Msdf.SPARKLES;
+            case "Notifications" -> Msdf.INFO;
             case "Inventory" -> Msdf.FOLDER;
             case "Cooldowns", "Time" -> Msdf.CLOCK;
             default -> Msdf.PANEL;

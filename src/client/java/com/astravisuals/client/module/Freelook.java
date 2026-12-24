@@ -18,6 +18,10 @@ public final class Freelook extends Module {
         instance = this;
     }
 
+    @Override public boolean isQuiet() {
+        return true;
+    }
+
     public static boolean active() {
         return instance != null && instance.isEnabled();
     }

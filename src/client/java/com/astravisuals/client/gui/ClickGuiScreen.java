@@ -116,6 +116,11 @@ public class ClickGuiScreen extends Screen {
     private NumberSetting draggedSlider;
     /** The colour setting whose hue bar is being dragged. */
     private ColorSetting draggedHue;
+    /** The colour whose hex code is being typed; the first key replaces the old code. */
+    private ColorSetting hexTarget;
+    private String hexInput = "";
+    private boolean hexFresh;
+    private float clickY;
     private float sliderX;
     private float sliderW;
 
@@ -1600,6 +1605,7 @@ public class ClickGuiScreen extends Screen {
         dropdown = null;
         draggedSlider = null;
         draggedHue = null;
+        endHex();
         if (module != null) {
             searchFocused = configInputFocused = false;
             if (module != sheetModule) sheetA.set(0f);
@@ -1726,17 +1732,31 @@ public class ClickGuiScreen extends Screen {
         }
     }
 
+    private static final float HEX_W = 74f, HEX_H = 18f;
     private static final float SWATCH_STEP = 18f, HUE_AT = SWATCH_STEP * 4f + 6f;
 
     /** Name and picked colour on top; below: automatic, rainbow, white, black and a hue bar. */
     private void drawColorRow(GuiGraphicsExtractor ctx, ColorSetting color, float x, float y, float w, float a, float lab) {
         float top = y + 10f, cy = y + 29f;
         int value = color.get();
-        int auto = Theme.highlight();
-        String text = value == ColorSetting.AUTO ? "Default" : value == ColorSetting.RAINBOW ? "Rainbow"
-                : value == 0xFFFFFF ? "White" : value == 0 ? "Black" : "Custom";
+        int auto = color.auto(Theme.highlight());
+        String text = value == ColorSetting.AUTO ? String.format("#%06X", auto & 0xFFFFFF) : value == ColorSetting.RAINBOW ? "Rainbow"
+                : String.format("#%06X", value);
         RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, color.getName(), x, top, m(Theme.mulAlpha(TEXT_2, a)), lab);
-        RenderUtils.textRight(ctx, Msdf.Face.MEDIUM, text, x + w, top, m(Theme.mulAlpha(INK, a)), lab);
+        // the hex code: click it and type or paste a colour
+        boolean typing = hexTarget == color;
+        float fx = x + w - HEX_W, fy = top - HEX_H / 2f;
+        RenderUtils.rounded(ctx, fx, fy, HEX_W, HEX_H, 6f, m(Theme.mulAlpha(0x33000000, a)));
+        RenderUtils.border(ctx, fx, fy, HEX_W, HEX_H, 6f, m(Theme.mulAlpha(typing ? Theme.highlight() : 0x2EFFFFFF, a)), 1f);
+        if (typing) {
+            String shown = "#" + hexInput;
+            float tw = RenderUtils.stringWidth(Msdf.Face.MEDIUM, shown) * s(12f);
+            if (hexFresh) RenderUtils.rounded(ctx, fx + 7f, fy + 3.5f, tw + 4f, HEX_H - 7f, 3f, m(Theme.mulAlpha(0x40FFFFFF, a)));
+            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, shown, fx + 9f, top, m(Theme.mulAlpha(INK, a)), s(12f));
+            if (cursorBlink < 0.5f) RenderUtils.vLine(ctx, fx + 10.5f + tw, top - 5.5f, 11f, m(INK));
+        } else {
+            RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, text, fx + HEX_W / 2f, top, m(Theme.mulAlpha(INK, a)), s(12f));
+        }
 
         int[] choices = {ColorSetting.AUTO, ColorSetting.RAINBOW, 0xFFFFFF, 0};
         for (int i = 0; i < choices.length; i++) {
@@ -1763,6 +1783,49 @@ public class ClickGuiScreen extends Screen {
             RenderUtils.shadow(ctx, kx - 7f, cy - 7f, 14f, 14f, 7f, 3, 0x000000, 0.4f * a);
             RenderUtils.dot(ctx, kx, cy, 7f, m(INK));
             RenderUtils.dot(ctx, kx, cy, 5f, m(0xFF000000 | value));
+        }
+    }
+
+    private void startHex(ColorSetting color) {
+        hexTarget = color;
+        int value = color.get() < 0 ? color.auto(Theme.highlight()) & 0xFFFFFF : color.get();
+        hexInput = String.format("%06X", value);
+        hexFresh = true;
+    }
+
+    /** Leaves the field; a short code such as F80 counts as well. */
+    private void endHex() {
+        if (hexTarget != null && !hexFresh && ColorSetting.parseHex(hexInput) >= 0) hexTarget.set(ColorSetting.parseHex(hexInput));
+        hexTarget = null;
+    }
+
+    private void typeHex(String text) {
+        String digits = text.replaceAll("[^0-9a-fA-F]", "").toUpperCase(Locale.ROOT);
+        if (digits.isEmpty()) return;
+        String next = (hexFresh ? "" : hexInput) + digits;
+        hexInput = next.length() > 6 ? next.substring(0, 6) : next;
+        hexFresh = false;
+        if (hexInput.length() == 6) hexTarget.set(ColorSetting.parseHex(hexInput));
+    }
+
+    private void hexKey(int key, boolean control) {
+        var keyboard = Minecraft.getInstance().keyboardHandler;
+        if (control && key == GLFW.GLFW_KEY_V) {
+            String clip = keyboard.getClipboard();
+            int rgb = clip == null ? -1 : ColorSetting.parseHex(clip);
+            if (rgb >= 0) {
+                hexFresh = true;
+                typeHex(String.format("%06X", rgb));
+            }
+        } else if (control && key == GLFW.GLFW_KEY_C) {
+            keyboard.setClipboard("#" + hexInput);
+        } else if (control && key == GLFW.GLFW_KEY_A) {
+            hexFresh = true;
+        } else if (key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE) {
+            hexInput = hexFresh || hexInput.isEmpty() ? "" : hexInput.substring(0, hexInput.length() - 1);
+            hexFresh = false;
+        } else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER || key == GLFW.GLFW_KEY_ESCAPE) {
+            endHex();
         }
     }
 
@@ -2451,6 +2514,8 @@ public class ClickGuiScreen extends Screen {
         float mx = (float) ((event.x() - originX(scale)) / scale);
         float my = (float) ((event.y() - originY(scale)) / scale);
         int button = event.button();
+        clickY = my;
+        endHex();
 
         if (paletteOpen) return paletteClick(mx, my);
 
@@ -2568,7 +2633,9 @@ public class ClickGuiScreen extends Screen {
         }
         if (setting instanceof ColorSetting color) {
             float at = mx - rowX;
-            if (at >= HUE_AT - 2f) {
+            if (clickY < rowCenterY) {
+                if (at >= rowW - HEX_W) startHex(color);
+            } else if (at >= HUE_AT - 2f) {
                 draggedHue = color;
                 sliderX = rowX + HUE_AT;
                 sliderW = rowW - HUE_AT;
@@ -2666,6 +2733,10 @@ public class ClickGuiScreen extends Screen {
             }
             return true;
         }
+        if (hexTarget != null) {
+            typeHex(event.codepointAsString());
+            return true;
+        }
         if (configInputFocused && isConfigsView() && event.isAllowedChatCharacter()) {
             if (configInput.length() < 24) configInput += event.codepointAsString();
             return true;
@@ -2683,6 +2754,10 @@ public class ClickGuiScreen extends Screen {
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
         if (busy()) return true;
+        if (hexTarget != null) {
+            hexKey(key, (event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0);
+            return true;
+        }
 
         if (bindingEmote) {
             if (key == GLFW.GLFW_KEY_UNKNOWN) return true;
