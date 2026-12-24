@@ -1,0 +1,19 @@
+{
+  "item.m9.m9_bayonet": "M9 Bayonet",
+  "key.category.m9.main": "M9 Bayonet",
+  "key.m9.inspect": "Oglądanie noża",
+  "key.m9.cancel": "Przerwij animację",
+  "key.m9.module": "Miecze jako M9 Bayonet",
+  "key.m9.style": "Zmień styl",
+  "style.m9.default": "Zwykły",
+  "style.m9.fade": "Fade",
+  "style.m9.ruby": "Ruby",
+  "style.m9.sapphire": "Sapphire",
+  "style.m9.emerald": "Emerald",
+  "style.m9.black_pearl": "Black Pearl",
+  "style.m9.white": "Biały",
+  "style.m9.purple": "Fioletowy",
+  "style.m9.pink": "Różowy",
+  "style.m9.black": "Czarny",
+  "style.m9.gold": "Złoty"
+}

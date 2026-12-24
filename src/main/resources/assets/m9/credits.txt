@@ -1,0 +1,4 @@
+Model and textures: "M9 Bayonet" by lokeig (Loke)
+https://sketchfab.com/3d-models/m9-bayonet-0abbb362974247478e99fefdea086cea
+License: CC BY-NC 4.0 (no commercial use), http://creativecommons.org/licenses/by-nc/4.0/
+Changes: rotated and scaled; the colour, metal, roughness and normal maps are baked into one texture, brightened; colour styles and animations are new.

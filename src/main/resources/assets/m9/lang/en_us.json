@@ -1,0 +1,19 @@
+{
+  "item.m9.m9_bayonet": "M9 Bayonet",
+  "key.category.m9.main": "M9 Bayonet",
+  "key.m9.inspect": "Inspect knife",
+  "key.m9.cancel": "Cancel animation",
+  "key.m9.module": "Swords as M9 Bayonet",
+  "key.m9.style": "Change style",
+  "style.m9.default": "Default",
+  "style.m9.fade": "Fade",
+  "style.m9.ruby": "Ruby",
+  "style.m9.sapphire": "Sapphire",
+  "style.m9.emerald": "Emerald",
+  "style.m9.black_pearl": "Black Pearl",
+  "style.m9.white": "White",
+  "style.m9.purple": "Purple",
+  "style.m9.pink": "Pink",
+  "style.m9.black": "Black",
+  "style.m9.gold": "Gold"
+}

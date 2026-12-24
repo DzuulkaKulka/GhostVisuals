@@ -2,6 +2,7 @@ package com.astravisuals.client.module.modules.visuals;
 
 import com.astravisuals.client.karambit.SzponModule;
 import com.astravisuals.client.knife.ButterflyModule;
+import com.astravisuals.client.m9.M9Module;
 import com.astravisuals.client.module.Category;
 import com.astravisuals.client.module.Module;
 import com.astravisuals.client.module.ModuleManager;
@@ -13,13 +14,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
-/** Every sword in your hand looks and moves like a karambit or a butterfly knife. Only the looks change. */
+/** Every sword in your hand looks and moves like a karambit, a butterfly knife or an M9 Bayonet. Only the looks change. */
 public class KnifeModule extends Module {
-    /** In the order of the KnifeStyle values of both knives; the chosen one is saved like any other setting. */
+    /** In the order of the KnifeStyle values of all knives; the chosen one is saved like any other setting. */
     private static final String[] STYLES = {"Zwykły", "Fade", "Ruby", "Sapphire", "Emerald", "Black Pearl",
             "Biały", "Fioletowy", "Różowy", "Czarny", "Złoty"};
     private static final int KARAMBIT = 0;
     private static final int BUTTERFLY = 1;
+    private static final int M9 = 2;
 
     private final ModeSetting knife;
     private final ModeSetting style;
@@ -34,8 +36,8 @@ public class KnifeModule extends Module {
     private boolean styleDown;
 
     public KnifeModule() {
-        super("KnifeChanger", "Your sword looks and moves like a karambit or a butterfly knife", Category.VISUALS);
-        knife = add(new ModeSetting("Nóż", new String[] {"Karambit", "Butterfly"}, KARAMBIT));
+        super("KnifeChanger", "Your sword looks and moves like a karambit, a butterfly knife or an M9 Bayonet", Category.VISUALS);
+        knife = add(new ModeSetting("Nóż", new String[] {"Karambit", "Butterfly", "M9 Bayonet"}, KARAMBIT));
         style = add(new ModeSetting("Styl", STYLES, 0));
         volume = add(new NumberSetting("Głośność", 1f, 0f, 1f, 0.05f));
         inspect = add(new KeySetting("Oglądanie noża", GLFW.GLFW_KEY_V));
@@ -44,10 +46,11 @@ public class KnifeModule extends Module {
         nextStyle = add(new KeySetting("Następny styl", GLFW.GLFW_KEY_UNKNOWN));
     }
 
-    /** The licence of the karambit model asks for this line. */
+    /** The licences of the karambit and M9 models ask for these lines. The M9 may not be sold or put behind a rank. */
     @Override
     public String getCredit() {
-        return "Karambit: model Yukio (Sketchfab), CC BY 4.0, zmieniony";
+        return "Karambit: model Yukio (Sketchfab), CC BY 4.0, zmieniony\n"
+                + "M9 Bayonet: model lokeig (Sketchfab), CC BY-NC 4.0, zmieniony";
     }
 
     /**
@@ -69,17 +72,37 @@ public class KnifeModule extends Module {
         apply();
     }
 
-    private boolean karambit() {
-        return knife.getIndex() == KARAMBIT;
+    private boolean cancelKnife() {
+        return switch (knife.getIndex()) {
+            case BUTTERFLY -> ButterflyModule.cancel();
+            case M9 -> M9Module.cancel();
+            default -> SzponModule.cancel();
+        };
+    }
+
+    private void inspectKnife() {
+        switch (knife.getIndex()) {
+            case BUTTERFLY -> ButterflyModule.inspect();
+            case M9 -> M9Module.inspect();
+            default -> SzponModule.inspect();
+        }
     }
 
     private void apply() {
-        ButterflyModule.setEnabled(isEnabled() && !karambit());
-        SzponModule.setEnabled(isEnabled() && karambit());
+        // the old knife goes off before the new one comes on, so there are never two at once
+        int on = isEnabled() ? knife.getIndex() : -1;
+        if (on != KARAMBIT) SzponModule.setEnabled(false);
+        if (on != BUTTERFLY) ButterflyModule.setEnabled(false);
+        if (on != M9) M9Module.setEnabled(false);
+        if (on == KARAMBIT) SzponModule.setEnabled(true);
+        if (on == BUTTERFLY) ButterflyModule.setEnabled(true);
+        if (on == M9) M9Module.setEnabled(true);
         ButterflyModule.setStyle(com.astravisuals.client.knife.KnifeStyle.values()[style.getIndex()]);
         SzponModule.setStyle(com.astravisuals.client.karambit.KnifeStyle.values()[style.getIndex()]);
+        M9Module.setStyle(com.astravisuals.client.m9.KnifeStyle.values()[style.getIndex()]);
         ButterflyModule.setSoundVolume(volume.get());
         SzponModule.setSoundVolume(volume.get());
+        M9Module.setSoundVolume(volume.get());
     }
 
     /** Runs every client tick: each key acts once when it goes down, never while a screen (chat, menu) is open. */
@@ -98,12 +121,11 @@ public class KnifeModule extends Module {
         boolean closeNow = isDown(client, closeOpen);
         boolean styleNow = isDown(client, nextStyle);
         // cancel goes first: with both on one key it must not start again what was just stopped
-        boolean cancelled = ready && cancelNow && !cancelDown && (karambit() ? SzponModule.cancel() : ButterflyModule.cancel());
+        boolean cancelled = ready && cancelNow && !cancelDown && cancelKnife();
         if (ready && inspectNow && !inspectDown && !(cancelled && inspect.get() == cancel.get())) {
-            if (karambit()) SzponModule.inspect();
-            else ButterflyModule.inspect();
+            inspectKnife();
         }
-        if (ready && closeNow && !closeDown && !karambit()) ButterflyModule.toggleClosed();
+        if (ready && closeNow && !closeDown && knife.getIndex() == BUTTERFLY) ButterflyModule.toggleClosed();
         if (ready && styleNow && !styleDown) {
             style.setIndex((style.getIndex() + 1) % STYLES.length);
             apply();

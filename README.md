@@ -18,7 +18,7 @@ A client-side **Fabric** mod for **Minecraft 26.2** that adds a liquid-glass int
 - **Skin Changer**: custom skin and capes (including transparent ones), visible only to you.
 - **Name Changer**: shows a different nickname for you on your screen.
 - **Kill Effects**: players you see die turn into glowing angels that rise on wings and fade away.
-- **KnifeChanger**: your sword looks and moves like a karambit or a butterfly knife, with your own skin on the hand, 11 styles and sounds.
+- **KnifeChanger**: your sword looks and moves like a karambit, a butterfly knife or an M9 Bayonet, with your own skin on the hand, 11 styles and sounds.
 - **Hit Sounds**: separate sounds for hits, crits and sweeps, with custom `.ogg` support.
 - **Fake Player**: a client-side dummy to practise on.
 - **Combat and Scoreboard**: combat timer next to the Dynamic Island and a glass scoreboard.
@@ -52,7 +52,8 @@ The jar is written to `build/libs/`. Put it in your `mods` folder.
 ## Credits
 
 - Karambit: [model by Yukio (Sketchfab)](https://sketchfab.com/3d-models/karambit-cs2-reference-73735690ee6347c08df1484f258745d8), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified.
+- M9 Bayonet: [model by lokeig (Sketchfab)](https://sketchfab.com/3d-models/m9-bayonet-0abbb362974247478e99fefdea086cea), [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), modified. Noncommercial use only.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The third-party models listed in Credits keep their own licenses. The files in `src/main/resources/assets/m9` are CC BY-NC 4.0, not MIT.

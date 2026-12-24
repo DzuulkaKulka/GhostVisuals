@@ -1788,9 +1788,9 @@ public class ClickGuiScreen extends Screen {
         return h - TILE_GAP;
     }
 
-    /** Space under the tiles: the padding, and the credit line of modules that have one. */
+    /** Space under the tiles: the padding, and the credit lines of modules that have them. */
     private static float sheetFoot(Module module) {
-        return SHEET_PAD + (module.getCredit().isEmpty() ? 0f : 20f);
+        return SHEET_PAD + (module.getCredit().isEmpty() ? 0f : 5f + 15f * module.getCredit().split("\n").length);
     }
 
     /** x, y, width, height; centred in the menu window and no taller than it. */
@@ -1862,7 +1862,10 @@ public class ClickGuiScreen extends Screen {
         }
         ctx.disableScissor();
         if (!module.getCredit().isEmpty()) {
-            RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, module.getCredit(), x + 22f, y + h - 17f, m(MUTED), s(10.5f));
+            String[] credits = module.getCredit().split("\n");
+            for (int i = 0; i < credits.length; i++) {
+                RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, credits[i], x + 22f, y + h - 17f - 15f * (credits.length - 1 - i), m(MUTED), s(10.5f));
+            }
         }
         float limit = sheetLimit();
         if (limit > 0f) {
