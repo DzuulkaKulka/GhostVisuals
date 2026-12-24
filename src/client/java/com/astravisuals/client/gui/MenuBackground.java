@@ -68,7 +68,29 @@ final class MenuBackground {
         pushed = null;
     }
 
+    private static int last = -1;
+    private static long changed;
+
+    /** Zenith and horizon of a choice, for the picker. */
+    static int[] colours(int choice) {
+        if (choice >= 2) return new int[]{SKIES[choice - 2][0], SKIES[choice - 2][1]};
+        int accent = Theme.isMono() ? 0x8E96A8 : Theme.accent() & 0xFFFFFF;
+        return new int[]{Theme.mix(0xFF080910, 0xFF000000 | accent, .35f) & 0xFFFFFF, accent};
+    }
+
     static void draw(GuiGraphicsExtractor ctx, int width, int height, int choice, boolean planet) {
+        paint(ctx, width, height, choice, planet);
+        long now = System.nanoTime();
+        if (choice != last) {
+            // a new sky comes up out of the dark instead of jumping in
+            changed = last < 0 ? 0L : now;
+            last = choice;
+        }
+        float rest = changed == 0L || !Theme.guiAnimations() ? 0f : 1f - (now - changed) / 4.5e8f;
+        if (rest > 0f) ctx.fill(0, 0, width, height, Theme.withAlpha(0x05060A, .85f * rest * rest));
+    }
+
+    private static void paint(GuiGraphicsExtractor ctx, int width, int height, int choice, boolean planet) {
         Identifier cover = choice == 0 ? coverBlur() : null;
         if (cover != null) {
             drawCover(ctx, width, height, cover);

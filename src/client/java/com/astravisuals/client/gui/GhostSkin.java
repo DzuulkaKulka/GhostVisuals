@@ -1,10 +1,14 @@
 package com.astravisuals.client.gui;
 
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractStringWidget;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.ConfirmScreen;
@@ -16,6 +20,10 @@ import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.client.gui.screens.ManageServerScreen;
 import net.minecraft.client.gui.screens.ProgressScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.multiplayer.SafetyScreen;
+import net.minecraft.client.gui.screens.worldselection.EditWorldScreen;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -24,7 +32,9 @@ import net.minecraft.util.FormattedCharSequence;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.WeakHashMap;
 
 /**
  * Ghost looks for the game's own screens around the server list: editing, direct connection, confirmations,
@@ -41,12 +51,43 @@ public final class GhostSkin {
     private static long opened;
     private static int reasonScroll;
     private static String joinName = "", joinAddress = "";
+    private static ServerData joined;
+    private static final Map<AbstractWidget, Float> warmth = new WeakHashMap<>();
+    private static float ease = 1f;
+    private static long last;
 
-    /** Remembers where the game is connecting to, for the connecting screen. */
-    public static void joining(String name, String address) {
-        joinName = name == null ? "" : name;
-        joinAddress = address == null ? "" : address;
+    /** Remembers where the game is connecting to, for the connecting screen, the way back and the main menu. */
+    public static void joining(ServerData data) {
+        joined = data;
+        joinName = data == null || data.name == null ? "" : data.name;
+        joinAddress = data == null || data.ip == null ? "" : data.ip;
+        if (!joinAddress.isBlank() && !data.isRealm()) MenuStore.joined(joinName, joinAddress);
     }
+
+    /** Called every tick: forgets the server once a world is open, and stops asking servers nobody looks at. */
+    static void tidy(Minecraft mc) {
+        if (mc.hasSingleplayerServer()) joined = null;
+        ServerData now = mc.getCurrentServer();
+        if (now != null && now.isRealm()) joined = null;
+        if (check != null && mc.gui.screen() != shown) closeCheck();
+    }
+
+    /** One press back to the server that has just let the player go. */
+    static void offerReconnect(Screen screen) {
+        ServerData data = joined;
+        if (data == null || data.isRealm() || joinAddress.isBlank() || !GhostMenuScreen.wanted()
+                || field(screen, "parent") instanceof com.mojang.realmsclient.RealmsMainScreen) return;
+        // this also runs after a resize, when the old button is still in place
+        if (reconnect != null) Screens.getWidgets(screen).remove(reconnect);
+        Screen back = field(screen, "parent") instanceof Screen parent ? parent : new GhostMenuScreen();
+        reconnect = Button.builder(Component.literal(polish() ? "Połącz ponownie" : "Reconnect"),
+                button -> ConnectScreen.startConnecting(back, Minecraft.getInstance(),
+                        ServerAddress.parseString(data.ip), data, false, null))
+                .bounds(screen.width / 2 - 100, screen.height - 30, 200, 20).build();
+        Screens.getWidgets(screen).add(reconnect);
+    }
+
+    private static AbstractWidget reconnect;
 
     public static boolean skins(Screen screen) {
         if (screen == null || !GhostMenuScreen.wanted()) return false;
@@ -58,6 +99,7 @@ public final class GhostSkin {
         if (screen instanceof ProgressScreen) return !Boolean.TRUE.equals(field(screen, "stop"));
         return screen instanceof ManageServerScreen || screen instanceof DirectJoinServerScreen
                 || screen instanceof ConfirmScreen || screen instanceof DisconnectedScreen
+                || screen instanceof EditWorldScreen || screen instanceof SafetyScreen
                 || screen instanceof ConnectScreen || screen instanceof GenericMessageScreen;
     }
 
@@ -67,7 +109,11 @@ public final class GhostSkin {
             shown = screen;
             opened = System.nanoTime();
             reasonScroll = 0;
+            closeCheck();
         }
+        long now = System.nanoTime();
+        ease = Theme.guiAnimations() ? 1f - (float) Math.exp(-Math.min(.1f, (now - last) / 1e9f) * 16f) : 1f;
+        last = now;
         float intro = Theme.guiAnimations() ? Math.min(1f, (System.nanoTime() - opened) / 3e8f) : 1f;
         intro = 1f - (1f - intro) * (1f - intro) * (1f - intro);
 
@@ -75,8 +121,9 @@ public final class GhostSkin {
         background(ctx, screen.width, screen.height);
         ctx.nextStratum();
 
-        if (screen instanceof ManageServerScreen) form(screen, ctx, mx, my, delta, intro, "addButton", true);
-        else if (screen instanceof DirectJoinServerScreen) form(screen, ctx, mx, my, delta, intro, "selectButton", false);
+        if (screen instanceof ManageServerScreen || screen instanceof DirectJoinServerScreen
+                || screen instanceof EditWorldScreen) form(screen, ctx, mx, my, delta, intro);
+        else if (screen instanceof SafetyScreen) warning(screen, ctx, mx, my, delta, intro);
         else if (screen instanceof ConfirmScreen) confirm((ConfirmScreen) screen, ctx, mx, my, delta, intro);
         else if (screen instanceof DisconnectedScreen) disconnected(screen, ctx, mx, my, delta, intro);
         else waiting(screen, ctx, mx, my, delta, intro);
@@ -99,31 +146,94 @@ public final class GhostSkin {
 
     // ---- the pages
 
-    /** Editing a server and connecting by address: labelled fields, option rows, Cancel and the main button. */
-    private static void form(Screen screen, GuiGraphicsExtractor ctx, int mx, int my, float delta, float intro,
-                             String mainField, boolean manage) {
+    private static ServerPings.Probe check;
+    private static String checkText = "";
+    private static long checkTyped;
+
+    private static void closeCheck() {
+        if (check != null) check.close();
+        check = null;
+        checkText = "";
+    }
+
+    /** Once the typing stops, asks the server under the typed address how it is. */
+    private static void check(String address) {
+        address = address.strip();
+        if (!address.equals(checkText)) {
+            closeCheck();
+            // an address that is there from the start needs no waiting
+            checkTyped = System.nanoTime() - opened < 300_000_000L ? 0L : System.nanoTime();
+            checkText = address;
+        }
+        if (check == null && complete(address) && System.nanoTime() - checkTyped > 900_000_000L) {
+            check = new ServerPings.Probe(new ServerData("", address, ServerData.Type.OTHER));
+        }
+        if (check != null) check.tick();
+    }
+
+    private static boolean complete(String address) {
+        if (!ServerAddress.isValidAddress(address)) return false;
+        String host = ServerAddress.parseString(address).getHost();
+        int dot = host.lastIndexOf('.');
+        return host.equals("localhost") || dot > 0 && dot < host.length() - 1 || host.indexOf(':') >= 0;
+    }
+
+    private static void checkStrip(GuiGraphicsExtractor ctx, int x, int y, int width, float intro) {
+        RenderUtils.rounded(ctx, x, y, width, 26, 9, white(.06f * intro));
+        float mid = y + 13f;
+        if (check == null) {
+            RenderUtils.textCenteredX(ctx, Msdf.Face.REGULAR, checkText.isEmpty()
+                    ? MenuText.tr("Po wpisaniu adresu pokażę, czy serwer działa", "Type an address to see if the server is up")
+                    : complete(checkText) ? MenuText.tr("Sprawdzam...", "Checking...")
+                    : MenuText.tr("Adres jest jeszcze niepełny", "The address is not complete yet"),
+                    x + width / 2f, mid, white(.42f * intro), .68f);
+            return;
+        }
+        ServerData data = check.data;
+        boolean up = ServerPings.answered(data);
+        MenuDraw.light(ctx, x + 12, mid, 5.5f, ServerPings.colour(data), intro);
+        String title = up ? MenuText.tr("Serwer działa", "The server is up") : ServerPings.unreachable(data)
+                ? MenuText.tr("Serwer nie odpowiada", "The server does not answer") : MenuText.tr("Sprawdzam...", "Checking...");
+        String about = up ? MenuText.plain(data.motd) : "";
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, title, x + 21, about.isEmpty() ? mid : y + 8.5f, white(.92f * intro), .72f);
+        if (!about.isEmpty()) RenderUtils.textCentered(ctx, Msdf.Face.REGULAR,
+                MenuText.fit(Msdf.Face.REGULAR, about, width - 90, .64f), x + 21, y + 18, white(.55f * intro), .64f);
+        if (up) {
+            MenuDraw.bars(ctx, x + width - 9, mid + 3.6f, data.ping, false, ServerPings.colour(data), intro);
+            RenderUtils.textRight(ctx, Msdf.Face.REGULAR, MenuText.fit(Msdf.Face.REGULAR, ServerPings.brief(data), 62, .66f),
+                    x + width - 26, mid, white(.7f * intro), .66f);
+        }
+    }
+
+    /** Editing a server or a world and connecting by address: labelled fields, options, Cancel and the main button. */
+    private static void form(Screen screen, GuiGraphicsExtractor ctx, int mx, int my, float delta, float intro) {
+        boolean world = screen instanceof EditWorldScreen, manage = screen instanceof ManageServerScreen;
         List<EditBox> fields = new ArrayList<>();
         List<AbstractWidget> options = new ArrayList<>();
         AbstractWidget main = null, cancel = null;
-        Object primary = field(screen, mainField);
+        Object primary = world ? null : field(screen, manage ? "addButton" : "selectButton");
         for (AbstractWidget w : widgets(screen)) {
             if (w instanceof EditBox box) fields.add(box);
-            else if (w == primary) main = w;
+            else if (w == primary || key(w.getMessage()).equals("selectWorld.edit.save")) main = w;
             else if (key(w.getMessage()).equals("gui.cancel")) cancel = w;
             else options.add(w);
         }
         boolean pl = polish();
-        int width = Math.min(248, screen.width - 24);
-        int rows = options.size();
-        int row = ROW;
-        int height = 34 + fields.size() * (10 + row + GAP) + rows * (row + 3) + 6 + row + PAD;
+        int width = Math.min(world ? 300 : 264, screen.width - 24);
+        int columns = world ? 2 : 1, rows = (options.size() + columns - 1) / columns;
+        int row = ROW, strip = world || fields.isEmpty() ? 0 : 31;
+        int height = 34 + fields.size() * (10 + row + GAP) + strip + rows * (row + 3) + 6 + row + PAD;
         if (height > screen.height - 8) {
             row = 17;
-            height = 34 + fields.size() * (10 + row + GAP) + rows * (row + 3) + 6 + row + PAD;
+            height = 34 + fields.size() * (10 + row + GAP) + strip + rows * (row + 3) + 6 + row + PAD;
+        }
+        if (height > screen.height - 8) {
+            height -= strip;
+            strip = 0;
         }
         int x = (screen.width - width) / 2, y = (screen.height - height) / 2 + Math.round((1f - intro) * 8f);
         glass(ctx, x, y, width, height, 18, intro);
-        String title = !manage ? (pl ? "Połącz po adresie" : "Direct connection")
+        String title = world ? (pl ? "Edytuj świat" : "Edit world") : !manage ? (pl ? "Połącz po adresie" : "Direct connection")
                 : key(screen.getTitle()).contains("add") ? (pl ? "Nowy serwer" : "New server")
                 : (pl ? "Edytuj serwer" : "Edit server");
         centred(ctx, Msdf.Face.MEDIUM, title, screen.width / 2f, y + 18, width - 30, 1.2f, white(intro));
@@ -132,19 +242,27 @@ public final class GhostSkin {
         for (int i = 0; i < fields.size(); i++) {
             EditBox box = fields.get(i);
             boolean name = manage && i == 0 && fields.size() > 1;
-            String label = Component.translatable(name ? "manageServer.enterName" : "manageServer.enterIp").getString();
+            String label = Component.translatable(world ? "selectWorld.enterName" : name ? "manageServer.enterName"
+                    : "manageServer.enterIp").getString();
             RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, label, x + PAD + 3, cy + 4, white(.62f * intro), .72f);
             cy += 10;
             input(ctx, box, x + PAD, cy, inner, row, mx, my, delta, intro);
             cy += row + GAP;
         }
-        for (AbstractWidget option : options) {
-            place(option, x + PAD, cy, inner, row);
+        if (strip > 0) {
+            check(fields.get(manage && fields.size() > 1 ? 1 : 0).getValue());
+            checkStrip(ctx, x + PAD, cy, inner, intro);
+            cy += strip;
+        }
+        int half = (inner - 6) / 2;
+        for (int i = 0; i < options.size(); i++) {
+            AbstractWidget option = options.get(i);
+            boolean whole = columns == 1 || i == options.size() - 1 && i % 2 == 0;
+            place(option, x + PAD + (i % columns) * (half + 6), cy, whole ? inner : i % 2 == 0 ? half : inner - half - 6, row);
             button(ctx, option, mx, my, delta, intro, Style.PLAIN);
-            cy += row + 3;
+            if (i % columns == columns - 1 || i == options.size() - 1) cy += row + 3;
         }
         cy += 6;
-        int half = (inner - 6) / 2;
         if (cancel != null) {
             place(cancel, x + PAD, cy, half, row);
             button(ctx, cancel, mx, my, delta, intro, Style.PLAIN);
@@ -152,6 +270,53 @@ public final class GhostSkin {
         if (main != null) {
             place(main, x + PAD + half + 6, cy, inner - half - 6, row);
             button(ctx, main, mx, my, delta, intro, Style.PRIMARY);
+        }
+    }
+
+    /** The game's word of caution before the first visit to the server list. */
+    private static void warning(Screen screen, GuiGraphicsExtractor ctx, int mx, int my, float delta, float intro) {
+        int width = Math.min(320, screen.width - 24), inner = width - PAD * 2;
+        Paragraph lines = lay(field(screen, "message") instanceof Component text ? text : Component.empty(), inner, .8f);
+        Checkbox box = null;
+        List<AbstractWidget> buttons = new ArrayList<>();
+        for (AbstractWidget w : widgets(screen)) {
+            if (w instanceof Checkbox c) box = c;
+            else buttons.add(w);
+        }
+        int count = Math.min(lines.size(), Math.max(3, (screen.height - 8 - 66 - 24 - ROW - PAD - 8) / 10));
+        int height = 66 + count * 10 + 8 + (box == null ? 0 : 24) + ROW + PAD;
+        int x = (screen.width - width) / 2, y = (screen.height - height) / 2 + Math.round((1f - intro) * 8f);
+        glass(ctx, x, y, width, height, 18, intro);
+        float middle = screen.width / 2f;
+        RenderUtils.rounded(ctx, middle - 15, y + 11, 30, 30, 15, Theme.withAlpha(0xFFD966, .18f * intro));
+        RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, "!", middle, y + 26, Theme.withAlpha(0xFFD966, intro), 1.6f);
+        centred(ctx, Msdf.Face.MEDIUM, screen.getTitle().getString(), middle, y + 53, inner, 1.05f, white(intro));
+        int cy = y + 66;
+        for (int i = 0; i < count; i++) {
+            lines.draw(ctx, i, middle, cy, Msdf.Face.REGULAR, white(.72f * intro));
+            cy += 10;
+        }
+        cy += 8;
+        if (box != null) {
+            String label = box.getMessage().getString();
+            int wide = Math.min(inner, Math.round(RenderUtils.stringWidth(Msdf.Face.REGULAR, label) * .76f) + 20);
+            place(box, Math.round(middle - wide / 2f), cy, wide, 16);
+            boolean over = inside(box, mx, my);
+            float on = warm(box, box.selected());
+            RenderUtils.rounded(ctx, box.getX(), cy + 2, 12, 12, 4, Theme.withAlpha(0x07080B, .55f * intro));
+            RenderUtils.rounded(ctx, box.getX(), cy + 2, 12, 12, 4, Theme.withAlpha(Theme.accent(), on * .85f * intro));
+            RenderUtils.border(ctx, box.getX(), cy + 2, 12, 12, 4, white((over || box.isFocused() ? .6f : .25f) * intro));
+            if (on > .05f) RenderUtils.lucide(ctx, Msdf.CHECK, box.getX() + 6, cy + 8, 8.5f, white(on * intro));
+            RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, label, box.getX() + 18, cy + 8, white((over ? 1f : .75f) * intro), .76f);
+            if (over) ctx.requestCursor(CursorTypes.POINTING_HAND);
+            cy += 24;
+        }
+        int n = buttons.size(), each = n == 0 ? 0 : (inner - 6 * (n - 1)) / n;
+        for (int i = 0; i < n; i++) {
+            // the way back stands on the left, as on every other page
+            AbstractWidget w = buttons.get(n - 1 - i);
+            place(w, x + PAD + i * (each + 6), cy, each, ROW);
+            button(ctx, w, mx, my, delta, intro, i == n - 1 ? Style.PRIMARY : Style.PLAIN);
         }
     }
 
@@ -210,6 +375,11 @@ public final class GhostSkin {
         Paragraph lines = lay(field(screen, "details") instanceof DisconnectionDetails details
                 ? details.reason() : Component.empty(), width - PAD * 2, .82f);
         List<AbstractWidget> buttons = widgets(screen);
+        AbstractWidget best = buttons.contains(reconnect) ? reconnect : buttons.isEmpty() ? null : buttons.getLast();
+        if (best == reconnect && best != null) {
+            buttons.remove(best);
+            buttons.addFirst(best);
+        }
         int most = Math.max(3, (screen.height - 8 - 66 - buttons.size() * 23 - PAD) / 10);
         int count = Math.min(lines.size(), most);
         reasonScroll = Math.clamp(reasonScroll, 0, lines.size() - count);
@@ -233,7 +403,7 @@ public final class GhostSkin {
         cy += 10;
         for (AbstractWidget w : buttons) {
             place(w, x + PAD + 20, cy, width - PAD * 2 - 40, ROW);
-            button(ctx, w, mx, my, delta, intro, w == buttons.get(buttons.size() - 1) ? Style.PRIMARY : Style.PLAIN);
+            button(ctx, w, mx, my, delta, intro, w == best ? Style.PRIMARY : Style.PLAIN);
             cy += 23;
         }
     }
@@ -250,6 +420,8 @@ public final class GhostSkin {
                     : joinName.equals(joinAddress) ? joinName : joinName + "  ·  " + joinAddress;
             if (field(screen, "status") instanceof Component text) status = text.getString();
             notice = proxyNotice();
+            long seconds = (System.nanoTime() - opened) / 1_000_000_000L;
+            if (seconds >= 3) status = (status.isEmpty() ? "" : status + "  ·  ") + seconds + " s";
         } else if (screen instanceof LevelLoadingScreen) {
             title = pl ? "Wczytywanie świata" : "Loading world";
             if (field(screen, "smoothedProgress") instanceof Float value) progress = value;
@@ -360,7 +532,8 @@ public final class GhostSkin {
     private static List<AbstractWidget> widgets(Screen screen) {
         List<AbstractWidget> list = new ArrayList<>();
         for (GuiEventListener child : screen.children()) {
-            if (child instanceof AbstractWidget w && w.visible && !(w instanceof AbstractStringWidget)) list.add(w);
+            if (child instanceof AbstractWidget w && w.visible && !(w instanceof AbstractStringWidget)
+                    && !(w instanceof net.minecraft.client.gui.components.FittingMultiLineTextWidget)) list.add(w);
         }
         return list;
     }
@@ -390,21 +563,33 @@ public final class GhostSkin {
             return;
         }
         int x = w.getX(), y = w.getY(), width = w.getWidth(), height = w.getHeight();
-        boolean over = w.active && (mx >= x && mx < x + width && my >= y && my < y + height || w.isFocused());
+        float over = warm(w, w.active && (inside(w, mx, my) || w.isFocused()));
+        if (w.active && inside(w, mx, my)) ctx.requestCursor(CursorTypes.POINTING_HAND);
         float radius = height / 2f;
         float dim = w.active ? 1f : .4f;
         if (style == Style.PLAIN) {
-            RenderUtils.rounded(ctx, x, y, width, height, radius, white((over ? .18f : .08f) * intro * dim));
+            RenderUtils.rounded(ctx, x, y, width, height, radius, white((.08f + .10f * over) * intro * dim));
         } else {
             int colour = style == Style.DANGER ? 0xE5484D : Theme.accent() & 0xFFFFFF;
             RenderUtils.rounded(ctx, x, y, width, height, radius,
-                    Theme.withAlpha(colour, (over ? .92f : .70f) * intro * dim));
+                    Theme.withAlpha(colour, (.70f + .22f * over) * intro * dim));
         }
-        RenderUtils.border(ctx, x, y, width, height, radius, white((over ? .42f : .12f) * intro));
+        RenderUtils.border(ctx, x, y, width, height, radius, white((.12f + .30f * over) * intro));
         // white letters vanish on a pale accent
         boolean pale = style == Style.PRIMARY && luminance(Theme.accent()) > .68f;
-        int text = Theme.withAlpha(pale ? 0x101116 : 0xFFFFFF, (over ? 1f : .9f) * intro * dim);
+        int text = Theme.withAlpha(pale ? 0x101116 : 0xFFFFFF, (.9f + .1f * over) * intro * dim);
         centred(ctx, Msdf.Face.MEDIUM, label, x + width / 2f, y + height / 2f, width - 12, .8f, text);
+    }
+
+    private static boolean inside(AbstractWidget w, int mx, int my) {
+        return MenuDraw.inside(mx, my, w.getX(), w.getY(), w.getWidth(), w.getHeight());
+    }
+
+    private static float warm(AbstractWidget w, boolean on) {
+        float v = warmth.getOrDefault(w, 0f);
+        v += ((on ? 1f : 0f) - v) * ease;
+        warmth.put(w, v);
+        return v;
     }
 
     private static float luminance(int c) {
@@ -426,17 +611,8 @@ public final class GhostSkin {
 
     private static void glass(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius,
                               float alpha) {
-        if (Theme.background() == 0) {
-            Glass.solid(ctx, x, y, w, h, radius, alpha);
-        } else if (Theme.isBlur()) {
-            Glass.frost(ctx, x, y, w, h, radius, alpha, .50f);
-        } else if (GlassBackdrop.ready()) {
-            float bevel = Math.clamp(Math.min(w, h) * .34f, .5f, 16f);
-            Glass.menu(ctx, x, y, w, h, radius, Glass.tint(.28f), alpha, 14f, bevel);
-            RenderUtils.border(ctx, x, y, w, h, radius, white(.12f * alpha));
-        } else {
-            RenderUtils.rounded(ctx, x, y, w, h, radius, Theme.withAlpha(0x101116, .72f * alpha));
-        }
+        RenderUtils.shadow(ctx, x, y, w, h, radius, 18, 0, .42f * alpha);
+        MenuDraw.glass(ctx, x, y, w, h, radius, alpha);
     }
 
     private static int white(float alpha) {

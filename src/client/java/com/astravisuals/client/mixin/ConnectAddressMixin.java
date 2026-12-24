@@ -18,6 +18,6 @@ public class ConnectAddressMixin {
     @Inject(method = "startConnecting", at = @At("HEAD"))
     private static void astravisuals$address(Screen parent, Minecraft mc, ServerAddress address, ServerData data,
                                              boolean quickPlay, TransferState transfer, CallbackInfo ci) {
-        GhostSkin.joining(data == null ? "" : data.name, data == null ? "" : data.ip);
+        GhostSkin.joining(data);
     }
 }
