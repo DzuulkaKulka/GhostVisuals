@@ -48,6 +48,11 @@ vec3 shape(vec2 p) {
 #endif
 }
 
+// how far the rim folds the picture back in, t = 0 at the edge and 1 where the flat middle starts
+vec2 fold(vec2 t) {
+    return 1.0 - sqrt(max(1.0 - (1.0 - t) * (1.0 - t), 0.0));
+}
+
 void main() {
     vec3 g = shape(localPos);
     float dist = g.x;
@@ -83,25 +88,39 @@ void main() {
 
     // refraction near the rim (snell, as in ReGlass)
     float inside = max(-dist, 0.0);
-    vec2 n = vec2(g.y, -g.z);
     // A clear slab with a rounded edge: the middle stays sharp, the rim folds the scene back in like a lens.
-    // Distance and direction blend smoothly around the corners, otherwise the bent picture shows a diagonal seam.
+    // Distance and direction blend smoothly around the corners, otherwise the light shows a diagonal seam.
     float soft = max(min(thickness, min(halfSize.x, halfSize.y)) * 0.38, 0.001);
     vec2 near = exp((abs(localPos) - halfSize) / soft);
     float depth = min(inside, max(-soft * log(near.x + near.y), 0.0));
     vec2 across = sign(localPos) * (near - exp(-(abs(localPos) + halfSize) / soft));
     across /= max(length(across), 1e-5);
     float t = clamp(depth / max(thickness, 0.001), 0.0, 1.0);
-    float curve = 1.0 - sqrt(max(1.0 - (1.0 - t) * (1.0 - t), 0.0));
     float slope = (1.0 - t) * (1.0 - t);
-    vec2 turn = mix(vec2(across.x, -across.y), n, slope * slope);
     float minHalf = min(halfSize.x, halfSize.y);
-    float bend = min(thickness * 1.9, minHalf * 1.1) * lensAmount * curve;
+    float reach = min(thickness * 1.9, minHalf * 1.1) * lensAmount;
+#ifdef HUMP
+    float hill = float(int(cornerRadius * 16.0 + 0.5) & 127) / 8.0;
+    float hillHalf = float(int(cornerRadius * 16.0 + 0.5) >> 7) / 2.0;
+    float corner = min(halfSize.y - hill * 0.5, 18.0);
+    float bottom = halfSize.y - hill * smoothstep(-2.0, 6.0, abs(localPos.x) - hillHalf);
+#else
+    float corner = cornerRadius;
+    float bottom = halfSize.y;
+#endif
+    vec2 normal = mix(across, g.yz, clamp(1.0 - inside / max(corner, 0.001), 0.0, 1.0));
+    // A corner tighter than the bend would make the rays cross and tear the picture into spikes.
+    // There each side bends the picture on its own axis; wide, round ends keep the radial bend.
+    vec2 toEdge = vec2(halfSize.x - abs(localPos.x), localPos.y < 0.0 ? halfSize.y + localPos.y : bottom - localPos.y);
+    vec2 sides = clamp(toEdge / max(thickness, 0.001), 0.0, 1.0);
+    float roundEnd = smoothstep(1.0, 1.3, corner / max(reach, 0.001));
+    vec2 bent = mix(sign(localPos) * fold(sides), normal * fold(vec2(t)).x, roundEnd) * reach;
+    vec2 tilt = mix(sign(localPos) * (1.0 - sides) * (1.0 - sides), normal * slope, roundEnd);
     vec2 pos = localPos / max(halfSize, vec2(1.0));
     vec2 swell = -vec2(localPos.x, -localPos.y) * 0.07 * lensAmount * (1.0 - 0.5 * min(dot(pos, pos), 1.0));
-    vec2 shift = (swell - turn * bend) * pxPerUnit * texel;
+    vec2 shift = (swell - vec2(bent.x, -bent.y)) * pxPerUnit * texel;
     // colours part only where light is bent
-    vec2 split = -turn * (bend * 0.045 + slope * thickness * 0.05 * lensAmount) * pxPerUnit * texel;
+    vec2 split = (bent * 0.045 + tilt * thickness * 0.05 * lensAmount) * vec2(-1.0, 1.0) * pxPerUnit * texel;
     float radius = blurAmount * blurAmount * 20.0 * mix(1.0, 0.3, slope);
     vec3 scene = vec3(0.0);
     float total = 0.0;
@@ -138,7 +157,7 @@ void main() {
 
     vec2 light = vertexColor.rg * 2.0 - 1.0;
     vec2 ray = normalize(vec2(-0.55, -0.85) + light * 0.55);
-    float facing = dot(g.yz, ray);
+    float facing = dot(normal, ray);
     float insidePx = inside * pxPerUnit;
     float line = exp(-insidePx * insidePx / 2.6);
     float glow = exp(-insidePx / max(thickness * pxPerUnit * 0.16, 1.5));
