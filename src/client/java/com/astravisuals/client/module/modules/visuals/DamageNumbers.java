@@ -13,6 +13,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -96,10 +97,19 @@ public final class DamageNumbers extends Module {
         long now = System.currentTimeMillis();
         watched.values().removeIf(watch -> {
             float health = total(watch.target);
-            if (health < watch.health) pop(watch.target, watch.health - health, watch.crit);
+            if (health < watch.health && mine(watch.target)) pop(watch.target, watch.health - health, watch.crit);
             watch.health = health;
             return now > watch.until || watch.target.isRemoved();
         });
+    }
+
+    /** The server says what hurt someone; without that information the loss right after your hit counts as yours. */
+    private static boolean mine(LivingEntity target) {
+        var source = target.getLastDamageSource();
+        if (source == null) return true;
+        if (source.getEntity() != null) return source.getEntity() == Minecraft.getInstance().player;
+        return !source.is(DamageTypeTags.IS_FIRE) && !source.is(DamageTypeTags.IS_FALL)
+                && !source.is(DamageTypeTags.IS_DROWNING) && !source.is(DamageTypeTags.IS_FREEZING);
     }
 
     @Override

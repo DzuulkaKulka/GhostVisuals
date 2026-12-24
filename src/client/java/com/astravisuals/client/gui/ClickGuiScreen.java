@@ -190,6 +190,8 @@ public class ClickGuiScreen extends Screen {
     private List<ConfigInfo> configInfos = new ArrayList<>();
     private long configsRefreshed;
     private long dirtyChecked;
+    private String deleteArmed;
+    private long deleteArmedNanos;
     private boolean configDirty;
     private String configInput = "";
     private boolean configInputFocused;
@@ -2088,9 +2090,14 @@ public class ClickGuiScreen extends Screen {
                 float[] dr = cfgDeleteRect(i);
                 float dv = anim("del" + info.name(), in(mx, my, dr), dt);
                 RenderUtils.lucide(ctx, Msdf.TRASH, dr[0] + dr[2] / 2f, dr[1] + dr[3] / 2f, 13f,
-                        m(Theme.mix(MUTED, Theme.DANGER, dv)));
+                        m(Theme.mix(MUTED, Theme.DANGER, deleteArmed(info.name()) ? 1f : dv)));
             }
         }
+    }
+
+    /** The first click on the bin only arms it for as long as the message is shown. */
+    private boolean deleteArmed(String name) {
+        return name.equals(deleteArmed) && since(deleteArmedNanos) < 3000f;
     }
 
     private void drawToast(GuiGraphicsExtractor ctx) {
@@ -2156,6 +2163,13 @@ public class ClickGuiScreen extends Screen {
                 return true;
             }
             if (hasDelete && in(mx, my, cfgDeleteRect(i))) {
+                if (!deleteArmed(info.name())) {
+                    deleteArmed = info.name();
+                    deleteArmedNanos = System.nanoTime();
+                    toast("Click again to delete " + info.name(), true);
+                    return true;
+                }
+                deleteArmed = null;
                 boolean ok = ConfigManager.delete(info.name());
                 toast(ok ? "Deleted " + info.name() : "Could not delete", !ok);
                 refreshConfigs();

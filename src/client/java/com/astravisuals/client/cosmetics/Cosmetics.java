@@ -107,6 +107,7 @@ public final class Cosmetics {
     private static int textureCounter;
     private static final Map<String, Cape> presetCapes = new HashMap<>();
     private static final java.util.Set<String> presetPending = new java.util.HashSet<>();
+    private static final java.util.Map<String, Long> presetRetry = new java.util.HashMap<>();
 
     private Cosmetics() {}
 
@@ -164,6 +165,8 @@ public final class Cosmetics {
     public static Identifier presetTexture(Preset preset) {
         Cape c = presetCapes.get(preset.id());
         if (c != null) return c.id();
+        Long retry = presetRetry.get(preset.id());
+        if (retry != null && System.nanoTime() - retry < 0) return null;
         if (presetPending.add(preset.id())) {
             IO.execute(() -> {
                 try {
@@ -171,7 +174,10 @@ public final class Cosmetics {
                     Minecraft.getInstance().execute(() -> presetCape(preset, pixels));
                 } catch (Exception e) {
                     AstraMod.LOGGER.warn("Cape {} not loaded: {}", preset.name(), e.getMessage());
-                    Minecraft.getInstance().execute(() -> presetPending.remove(preset.id()));
+                    Minecraft.getInstance().execute(() -> {
+                        presetRetry.put(preset.id(), System.nanoTime() + 30_000_000_000L);
+                        presetPending.remove(preset.id());
+                    });
                 }
             });
         }
@@ -185,8 +191,14 @@ public final class Cosmetics {
 
     private static Pixels presetPixels(Preset preset) throws Exception {
         Path file = cacheFile("preset|" + preset.hash());
-        byte[] bytes = Files.exists(file) ? Files.readAllBytes(file)
-                : download("https://textures.minecraft.net/texture/" + preset.hash());
+        if (Files.exists(file)) {
+            try {
+                return capePixels(decode(Files.readAllBytes(file)));
+            } catch (Exception damaged) {
+                AstraMod.LOGGER.warn("Cached cape {} is damaged, downloading it again", preset.name());
+            }
+        }
+        byte[] bytes = download("https://textures.minecraft.net/texture/" + preset.hash());
         Pixels pixels = capePixels(decode(bytes));
         save(file, bytes);
         return pixels;

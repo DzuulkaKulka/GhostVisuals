@@ -17,7 +17,8 @@ public final class GlassBackdrop {
     private static int width;
     private static int height;
     private static boolean wanted;
-    private static boolean failed;
+    private static int failures;
+    private static long retryAt;
 
     private GlassBackdrop() {}
 
@@ -27,7 +28,7 @@ public final class GlassBackdrop {
     }
 
     public static GpuTextureView view() {
-        return failed ? null : view;
+        return view;
     }
 
     /** Copy right away (main menu: after its background is drawn, before its glass panels). */
@@ -38,7 +39,7 @@ public final class GlassBackdrop {
 
     /** True when the copy exists and still matches the window size. */
     static boolean ready() {
-        if (failed || view == null) return false;
+        if (view == null) return false;
         RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         GpuTexture src = main.getColorTexture();
         return src != null && src.getWidth(0) == width && src.getHeight(0) == height;
@@ -46,7 +47,7 @@ public final class GlassBackdrop {
 
     /** Called by the mixin at the very start of the GUI pass. */
     public static void beforeGui() {
-        if (!wanted || failed) return;
+        if (!wanted || failures >= 3 || failures > 0 && System.nanoTime() - retryAt < 0) return;
         wanted = false;
         try {
             RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
@@ -63,7 +64,9 @@ public final class GlassBackdrop {
             }
             RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(src, texture, 0, 0, 0, 0, 0, w, h);
         } catch (Throwable t) {
-            failed = true;
+            failures++;
+            retryAt = System.nanoTime() + 5_000_000_000L;
+            release();
             com.astravisuals.AstraMod.LOGGER.warn("Glass backdrop copy failed, falling back to solid", t);
         }
     }

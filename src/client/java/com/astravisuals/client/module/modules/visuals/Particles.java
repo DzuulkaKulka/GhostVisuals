@@ -72,6 +72,12 @@ public final class Particles extends Module {
         });
     }
 
+    @Override
+    protected void onDisable() {
+        list.clear();
+        wasOnGround = true;
+    }
+
     private int perTick(float perSecond) {
         float v = perSecond / 20f;
         int n = (int) v;
@@ -183,11 +189,8 @@ public final class Particles extends Module {
             // one flat colour; drawn a few times with tiny offsets so the shape comes out chubby
             int col = (a8 << 24) | color.rgb(accent, p.life * .017f);
             float t = (p.type == 1 || p.type == 2 || p.type == 8 || p.type == 10) ? .014f : .03f;
-            for (int q = 0; q < 5; q++) {
-                float dx = q == 4 ? 0 : ((q & 1) == 0 ? -t : t), dy = q == 4 ? 0 : ((q & 2) == 0 ? -t : t);
-                Msdf.billboardText(ctx, p.type <= 1 ? Msdf.Face.ICONS : Msdf.Face.MEDIUM, g, (float)x + (rX * dx + uX * dy), (float)y + (rY * dx + uY * dy), (float)z + (rZ * dx + uZ * dy),
-                        rX, rY, rZ, uX, uY, uZ, col, false, true);
-            }
+            Msdf.chubbyBillboard(ctx, p.type <= 1 ? Msdf.Face.ICONS : Msdf.Face.MEDIUM, g, (float)x, (float)y, (float)z,
+                    rX, rY, rZ, uX, uY, uZ, col, t);
         }
     }
 }

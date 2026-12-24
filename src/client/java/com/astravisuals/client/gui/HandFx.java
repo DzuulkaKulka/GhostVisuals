@@ -45,7 +45,8 @@ public final class HandFx {
     private long lastNanos;
     private float lastYaw, lastPitch, clock;
     private boolean history;
-    private boolean failed;
+    private int failures;
+    private long retryAt;
 
     private HandFx(boolean players) {
         this.players = players;
@@ -98,7 +99,7 @@ public final class HandFx {
 
     private void draw(Chams chams, RenderTarget marks) {
         Minecraft mc = Minecraft.getInstance();
-        if (failed || mc.level == null || mc.player == null) {
+        if (failures >= 3 || failures > 0 && System.nanoTime() - retryAt < 0 || mc.level == null || mc.player == null) {
             history = false;
             return;
         }
@@ -162,8 +163,10 @@ public final class HandFx {
             }
             history = true;
         } catch (Throwable t) {
-            failed = true;
-            com.astravisuals.AstraMod.LOGGER.warn((players ? "Player" : "Hand") + " Chams failed and is off until restart", t);
+            failures++;
+            retryAt = System.nanoTime() + 5_000_000_000L;
+            history = false;
+            com.astravisuals.AstraMod.LOGGER.warn((players ? "Player" : "Hand") + " Chams failed, attempt " + failures + " of 3", t);
         }
     }
 

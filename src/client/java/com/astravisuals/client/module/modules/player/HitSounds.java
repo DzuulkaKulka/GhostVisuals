@@ -127,6 +127,14 @@ public class HitSounds extends Module {
             return false;
         }
         LocalPlayer player = Minecraft.getInstance().player;
-        return player != null && player.distanceToSqr(sound.getX(), sound.getY(), sound.getZ()) < 36;
+        if (player == null) return false;
+        double own = player.distanceToSqr(sound.getX(), sound.getY(), sound.getZ());
+        if (own >= 36) return false;
+        // the sound plays where the attacker stands, so closer to someone else it is their hit
+        for (var other : player.level().players()) {
+            if (other != player && !FakePlayer.isDummy(other)
+                    && other.distanceToSqr(sound.getX(), sound.getY(), sound.getZ()) < own) return false;
+        }
+        return true;
     }
 }

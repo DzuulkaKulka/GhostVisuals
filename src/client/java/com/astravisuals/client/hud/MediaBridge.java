@@ -31,6 +31,8 @@ public final class MediaBridge {
     }
 
     private volatile boolean started;
+    private volatile boolean stopping;
+    private int restarts;
     private volatile boolean available;
     private Process process;
     private OutputStream stdin;
@@ -62,7 +64,33 @@ public final class MediaBridge {
         if (started) return;
         started = true;
         if (!System.getProperty("os.name", "").toLowerCase().contains("win")) return;
+        Runtime.getRuntime().addShutdownHook(new Thread(this::stop));
+        launch();
+    }
 
+    /** If the helper dies it is started again, waiting longer each time and giving up after a few quick failures. */
+    private void ended(Process p, long startedNanos) {
+        synchronized (this) {
+            if (stopping || p != process) return;
+            available = false;
+            level = 0f;
+            handle("N|");
+            if (System.nanoTime() - startedNanos > 60_000_000_000L) restarts = 0;
+            if (++restarts > 5) {
+                AstraMod.LOGGER.warn("Media helper keeps closing, music info is off until restart");
+                return;
+            }
+        }
+        try {
+            Thread.sleep(2000L << restarts);
+        } catch (InterruptedException e) {
+            return;
+        }
+        launch();
+    }
+
+    private synchronized void launch() {
+        if (stopping) return;
         try (InputStream in = MediaBridge.class.getResourceAsStream("/assets/astravisuals/media.ps1")) {
             if (in == null) return;
             String script = new String(in.readAllBytes(), StandardCharsets.UTF_8);
@@ -75,7 +103,11 @@ public final class MediaBridge {
             available = true;
 
             Process p = process;
-            Thread reader = new Thread(this::readLoop, "astravisuals-media");
+            long now = System.nanoTime();
+            Thread reader = new Thread(() -> {
+                readLoop(p);
+                ended(p, now);
+            }, "astravisuals-media");
             reader.setDaemon(true);
             reader.start();
             Thread drain = new Thread(() -> {
@@ -86,8 +118,6 @@ public final class MediaBridge {
             }, "astravisuals-media-err");
             drain.setDaemon(true);
             drain.start();
-
-            Runtime.getRuntime().addShutdownHook(new Thread(this::stop));
         } catch (Exception e) {
             AstraMod.LOGGER.warn("Media bridge unavailable: {}", e.toString());
             available = false;
@@ -95,6 +125,7 @@ public final class MediaBridge {
     }
 
     public synchronized void stop() {
+        stopping = true;
         if (process == null) return;
         try {
             send("quit");
@@ -105,7 +136,7 @@ public final class MediaBridge {
         available = false;
     }
 
-    private void readLoop() {
+    private void readLoop(Process process) {
         try (BufferedReader r = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
             String line;
             while ((line = r.readLine()) != null) {
@@ -113,7 +144,6 @@ public final class MediaBridge {
             }
         } catch (IOException ignored) {
         }
-        available = false;
     }
 
     private long pendingUntil;
@@ -154,8 +184,14 @@ public final class MediaBridge {
                 positionNanos = System.nanoTime();
             } else if (line.startsWith("T|")) {
                 String data = line.substring(2).trim();
-                if (data.isEmpty()) thumbCleared = true;
-                else pendingThumb = Base64.getDecoder().decode(data);
+                if (data.isEmpty()) {
+                    pendingThumb = null;
+                    thumbCleared = true;
+                } else {
+                    byte[] cover = Base64.getDecoder().decode(data);
+                    thumbCleared = false; // the old "no cover" must not remove this one
+                    pendingThumb = cover;
+                }
             } else if (line.startsWith("N|")) {
                 hasSession = false;
                 pendingUntil = 0;
@@ -164,6 +200,7 @@ public final class MediaBridge {
                 tiktok = false;
                 playing = false;
                 duration = 0f;
+                pendingThumb = null;
                 thumbCleared = true;
             }
         } catch (Exception ignored) {
@@ -293,6 +330,7 @@ public final class MediaBridge {
         } else if (thumbCleared) {
             thumbCleared = false;
             release();
+            tint = 0xFFF6F6F6;
         }
         return tiktok ? TIKTOK_COVER : thumbId;
     }
@@ -302,6 +340,5 @@ public final class MediaBridge {
             Minecraft.getInstance().getTextureManager().release(thumbId);
             thumbId = null;
         }
-        if (thumbCleared) tint = 0xFFF6F6F6;
     }
 }

@@ -350,6 +350,18 @@ public final class Msdf {
     public static void billboardText(LevelRenderContext ctx, Face face, String text, float cx, float cy, float cz,
                                      float rx, float ry, float rz, float ux, float uy, float uz,
                                      int color, boolean shadow, boolean depthTest) {
+        billboardText(ctx, face, text, cx, cy, cz, rx, ry, rz, ux, uy, uz, color, shadow, depthTest, 0f);
+    }
+
+    /** A depth tested card drawn four more times, {@code spread} to each corner, in one go: a thicker shape. */
+    public static void chubbyBillboard(LevelRenderContext ctx, Face face, String text, float cx, float cy, float cz,
+                                       float rx, float ry, float rz, float ux, float uy, float uz, int color, float spread) {
+        billboardText(ctx, face, text, cx, cy, cz, rx, ry, rz, ux, uy, uz, color, false, true, spread);
+    }
+
+    private static void billboardText(LevelRenderContext ctx, Face face, String text, float cx, float cy, float cz,
+                                      float rx, float ry, float rz, float ux, float uy, float uz,
+                                      int color, boolean shadow, boolean depthTest, float spread) {
         float width = width(face, text, 1f);
         if (width <= 0) return;
         layout(face, text, -width * .5f, CAP_HEIGHT * .5f, 1f, color, (id,w,h,r,quads,c) -> {
@@ -373,9 +385,12 @@ public final class Msdf {
                             bias = .018f * pass;
                         }
                     }
+                    for (int copy = spread > 0f ? 0 : 4; copy < 5; copy++)
                     for (float[] q : quads) for (int i = 0; i < 4; i++) {
                         int x = i < 2 ? 0 : 2, y = i == 1 || i == 2 ? 3 : 1;
-                        float qx = q[x] + (depthTest ? bias : 0f), qy = q[y] + bias;
+                        float sx = copy == 4 ? 0f : (copy & 1) == 0 ? -spread : spread;
+                        float sy = copy == 4 ? 0f : (copy & 2) == 0 ? -spread : spread;
+                        float qx = q[x] + (depthTest ? bias : 0f) + sx, qy = q[y] + bias - sy;
                         vc.addVertex(pose, cx + rx * qx - ux * qy, cy + ry * qx - uy * qy, cz + rz * qx - uz * qy)
                                 .setColor(tint).setUv(q[x+4],q[y+4])
                                 .setUv1(w,h).setUv2(Math.round(r*16),0).setNormal(!depthTest && pass == 0 ? .10f : 0f,0f,0f);
