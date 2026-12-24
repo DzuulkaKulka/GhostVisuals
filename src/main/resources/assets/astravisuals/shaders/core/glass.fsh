@@ -48,35 +48,6 @@ vec3 shape(vec2 p) {
 #endif
 }
 
-vec3 blurred(vec2 uv, vec2 texel, float radiusPx, vec3 disp) {
-    if (radiusPx < 0.5) {
-        return vec3(texture(Sampler0, uv + disp.x * texel).r,
-                    texture(Sampler0, uv).g,
-                    texture(Sampler0, uv + disp.z * texel).b);
-    }
-    // golden-angle spiral
-    vec3 sum = vec3(0.0);
-    float total = 0.0;
-    const int TAPS = 28;
-    bool chroma = abs(disp.x) > 0.05;
-    for (int i = 0; i < TAPS; i++) {
-        float f = (float(i) + 0.5) / float(TAPS);
-        float r = sqrt(f) * radiusPx;
-        float a = float(i) * 2.39996323;
-        vec2 o = vec2(cos(a), sin(a)) * r * texel;
-        float wgt = 1.0 - f * 0.6;
-        if (chroma) {
-            sum.r += texture(Sampler0, uv + o + disp.x * texel).r * wgt;
-            sum.g += texture(Sampler0, uv + o).g * wgt;
-            sum.b += texture(Sampler0, uv + o + disp.z * texel).b * wgt;
-        } else {
-            sum += texture(Sampler0, uv + o).rgb * wgt;   // away from the rim: one fetch per tap
-        }
-        total += wgt;
-    }
-    return sum / total;
-}
-
 void main() {
     vec3 g = shape(localPos);
     float dist = g.x;
@@ -113,8 +84,6 @@ void main() {
     // refraction near the rim (snell, as in ReGlass)
     float inside = max(-dist, 0.0);
     vec2 n = vec2(g.y, -g.z);
-#ifdef LIQUID_V2
-    {
     // A clear slab with a rounded edge: the middle stays sharp, the rim folds the scene back in like a lens.
     // Distance and direction blend smoothly around the corners, otherwise the bent picture shows a diagonal seam.
     float soft = max(min(thickness, min(halfSize.x, halfSize.y)) * 0.38, 0.001);
@@ -180,76 +149,4 @@ void main() {
     float stripe = pos.x + 0.42 * pos.y - light.x * 0.94 - light.y * 0.33;
     glassColor += shine * exp(-7.0 * stripe * stripe) * (0.022 + 0.10 * slope);
     fragColor = vec4(glassColor, coverage * vertexColor.a) * ColorModulator;
-    return;
-    }
-#endif
-    float xR = 1.0 - inside / thickness;
-    float thetaI = asin(pow(clamp(xR, 0.0, 1.0), 2.0));
-    float thetaT = asin((1.0 / 1.45) * sin(thetaI));
-    float edge = inside >= thickness ? 0.0 : -tan(thetaT - thetaI);
-    vec2 refr = -n * edge * 0.08 * vec2(texSize.y / texSize.x, 1.0);
-    // Limit sample travel on narrow pills; full-size sheets retain their original optics.
-    float travel = length(refr * texSize);
-    refr *= min(1.0, min(halfSize.x, halfSize.y) * pxPerUnit * 0.55 / max(travel, 0.001));
-    // liquid lens: while the drop is forming its middle magnifies what is behind it
-    vec2 rel = localPos / max(halfSize, vec2(1.0));
-    vec2 halfPx = halfSize * pxPerUnit;
-    refr -= vec2(rel.x, -rel.y) * lensAmount * 0.28 * (1.0 - dot(rel, rel) * 0.5) * (halfPx / texSize);
-
-    float luma;
-#ifdef ZOOM_MENU
-    // Keep detail and contrast at the bevel, diffuse the centre behind text.
-    float bevel = 1.0 - smoothstep(0.0, thickness * 0.8, inside);
-    vec3 col = blurred(uv + refr, texel, blurAmount * mix(21.0, 5.0, bevel), vec3(0.0));
-    luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-    // Compress snow/sky highlights while retaining texture in caves.
-    // Small HUD surfaces should not form a white ring against bright skies.
-    float edgeLight = mix(0.26, 1.0, smoothstep(4.0, 9.0, thickness));
-    bevel *= edgeLight * 0.2;
-    float transmission = 1.0 - 0.70 * tintAmount * (1.0 - 0.34 * bevel);
-    transmission /= 1.0 + (0.48 + 0.48 * luma) * luma * (1.0 - bevel);
-    col = mix(vec3(vertexColor.b), mix(vec3(luma), col, 0.42), transmission);
-    // Wide softbox highlight sweeping across the curved top during opening.
-    float diagonal = rel.x + rel.y * 0.38 + 0.78 - lensAmount * 1.6;
-    col += 0.048 * exp(-3.8 * diagonal * diagonal) * (0.5 - rel.y * 0.5);
-#else
-    float dispPx = edge * 2.2;
-    vec3 col = blurred(uv + refr, texel, blurAmount * 21.0, vec3(-dispPx, 0.0, dispPx));
-
-    // vibrance: glass makes what is behind it a touch richer
-    luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-    col = mix(vec3(luma), col, 1.2);
-
-    // tint
-    col = mix(col, vertexColor.rgb, tintAmount * 0.72);
-#endif
-
-    float insidePx = inside * pxPerUnit;
-    float thickPx = thickness * pxPerUnit;
-    vec2 lightDir = normalize(vec2(-0.6, -0.8));      // top-left, in local (y-down) space
-
-    // fresnel: the rim gets a little brighter (much subtler than a milky band)
-    float rim = pow(clamp(1.0 - inside / (thickness * 1.15), 0.0, 1.0), 3.0);
-#ifdef ZOOM_MENU
-    rim *= edgeLight * 0.15;
-#endif
-    col = mix(col, vec3(1.0), rim * (0.07 + 0.30 * lensAmount));
-
-    // thin specular edge: strong where the edge faces the light, faint on the far side
-    float band = exp(-insidePx / max(1.4, thickPx * 0.09));
-    float facing = dot(normalize(g.yz + vec2(1e-5)), lightDir);
-#ifdef ZOOM_MENU
-    col += edgeLight * band * (0.05 * max(facing, 0.0) + 0.012 * max(-facing, 0.0)) * (1.0 + lensAmount);
-#else
-    col += band * (0.50 * max(facing, 0.0) + 0.16 * max(-facing, 0.0) + 0.06) * (1.0 + lensAmount);
-#endif
-
-    // depth: a soft inner shade just inside the rim
-    float inner = (1.0 - smoothstep(thickPx * 0.25, thickPx * 1.6, insidePx)) * (1.0 - band);
-    col *= 1.0 - 0.055 * inner;
-
-    // light from above
-    col += 0.03 * (0.5 - 0.5 * clamp(localPos.y / max(halfSize.y, 1.0), -1.0, 1.0));
-
-    fragColor = vec4(col, coverage * vertexColor.a) * ColorModulator;
 }

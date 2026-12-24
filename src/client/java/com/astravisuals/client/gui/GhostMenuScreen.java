@@ -223,7 +223,7 @@ public class GhostMenuScreen extends Screen {
             Glass.frost(ctx, x, y, w, h, radius, alpha, .42f);
         } else if (GlassBackdrop.ready()) {
             float bevel = Math.clamp(Math.min(w, h) * .34f, .5f, 16f);
-            Glass.menu(ctx, x, y, w, h, radius, Glass.tint(.20f), alpha, 14f, bevel, 0f);
+            Glass.menu(ctx, x, y, w, h, radius, Glass.tint(.20f), alpha, 14f, bevel);
             RenderUtils.border(ctx, x, y, w, h, radius, Theme.withAlpha(0xFFFFFF, .10f * alpha));
         } else {
             RenderUtils.rounded(ctx, x, y, w, h, radius, Theme.withAlpha(0x101116, .62f * alpha));

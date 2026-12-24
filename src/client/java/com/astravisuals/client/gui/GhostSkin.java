@@ -432,7 +432,7 @@ public final class GhostSkin {
             Glass.frost(ctx, x, y, w, h, radius, alpha, .50f);
         } else if (GlassBackdrop.ready()) {
             float bevel = Math.clamp(Math.min(w, h) * .34f, .5f, 16f);
-            Glass.menu(ctx, x, y, w, h, radius, Glass.tint(.28f), alpha, 14f, bevel, 0f);
+            Glass.menu(ctx, x, y, w, h, radius, Glass.tint(.28f), alpha, 14f, bevel);
             RenderUtils.border(ctx, x, y, w, h, radius, white(.12f * alpha));
         } else {
             RenderUtils.rounded(ctx, x, y, w, h, radius, Theme.withAlpha(0x101116, .72f * alpha));

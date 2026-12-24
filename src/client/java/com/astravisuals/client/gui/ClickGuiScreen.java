@@ -82,8 +82,6 @@ public class ClickGuiScreen extends Screen {
     private final Animation sheetScroll = new Animation(0f);
     private float sheetTarget;
     private Module sheetModule;
-    private final Animation pointerX = new Animation(0.5f);
-    private final Animation pointerY = new Animation(0.5f);
 
     // ── State ─────────────────────────────────────────────────────────
     private final SettingsPopup popup = new SettingsPopup();
@@ -163,7 +161,7 @@ public class ClickGuiScreen extends Screen {
     private static final float DROP = 150f;          // droplet diameter the window grows out of / collapses into
     // current window shape (design units, centred in the window frame) and glass optics
     private float shapeW = WIN_W, shapeH = WIN_H, shapeR = WIN_R + 8f;
-    private float glassBlur = Glass.BLUR, glassThick = 18f, glassTint = Glass.TINT, glassLens = 0f;
+    private float glassBlur = Glass.BLUR, glassThick = 18f, glassTint = Glass.TINT;
     private long openStart;
     private long closeStart;
     /** Seconds since the menu started opening (large when animations are off). */
@@ -530,7 +528,6 @@ public class ClickGuiScreen extends Screen {
             glassBlur = 2f + (Glass.BLUR - 2f) * (1f - smooth(0.55f, 1f, t));
             glassThick = Math.min(18f, Math.min(shapeW, shapeH) * 0.3f);
             glassTint = Glass.TINT * (1f - smooth(0.4f, 0.95f, t));
-            glassLens = smooth(0.35f, 0.9f, t);
             dim = 1f - easeOutN(t, 2f);
             contentFade = 1f - smooth(0f, 0.32f, t);
         } else if (anim) {
@@ -546,7 +543,6 @@ public class ClickGuiScreen extends Screen {
             glassBlur = 2f + (Glass.BLUR - 2f) * easeOutN(openSec / 0.5f, 4f);
             glassThick = Math.min(10f + 8f * easeOutN(openSec / 0.45f, 3f), Math.min(shapeW, shapeH) * 0.45f);
             glassTint = Glass.TINT * smooth(0.05f, 0.45f, openSec);
-            glassLens = 1f - smooth(0f, 0.42f, openSec);
             dim = easeOut(clamp01(openSec / 0.3f));
         } else {
             shapeW = WIN_W;
@@ -556,7 +552,6 @@ public class ClickGuiScreen extends Screen {
             glassBlur = Glass.BLUR;
             glassThick = 18f;
             glassTint = Glass.TINT;
-            glassLens = 0f;
             dim = open;
         }
 
@@ -574,8 +569,6 @@ public class ClickGuiScreen extends Screen {
         float contentA = winA * contentFade;
 
         al = winA;
-        pointerX.update(anim ? clamp01(lx / WIN_W) : 0.5f, dt, 7f);
-        pointerY.update(anim ? clamp01(ly / WIN_H) : 0.5f, dt, 7f);
         drawWindow(ctx);
 
         // the content sits at its final place and is revealed by the growing shape
@@ -1307,8 +1300,7 @@ public class ClickGuiScreen extends Screen {
         float sheetH = shapeH;
         RenderUtils.shadow(ctx, x, y, shapeW, sheetH, shapeR, 32, 0, al * 0.42f);
         if (glassOn()) {
-            Glass.sheet(ctx, x, y, shapeW, sheetH, shapeR, Glass.tint(glassTint), al, glassBlur, glassThick,
-                    glassLens, pointerX.get(), pointerY.get());
+            Glass.menu(ctx, x, y, shapeW, sheetH, shapeR, Glass.tint(glassTint), al, glassBlur, glassThick);
         } else {
             float r = full ? WIN_R : Math.max(WIN_R, shapeR);
             if (Theme.isBlur()) Glass.frost(ctx, x, y, shapeW, sheetH, r, al, .58f);
@@ -1363,7 +1355,7 @@ public class ClickGuiScreen extends Screen {
         float w = dockWidth(), x = (WIN_W - w) / 2f, y = DOCK_Y + 14f * (1f - show);
         float cy = y + DOCK_H / 2f;
         RenderUtils.shadow(ctx, x, y, w, DOCK_H, 32f, 18, 0, al * 0.46f);
-        if (glassOn()) Glass.menu(ctx, x, y, w, DOCK_H, 32f, Glass.tint(Glass.TINT), al, Glass.BLUR, 9f, 0f);
+        if (glassOn()) Glass.menu(ctx, x, y, w, DOCK_H, 32f, Glass.tint(Glass.TINT), al, Glass.BLUR, 9f);
         else if (Theme.isBlur()) Glass.frost(ctx, x, y, w, DOCK_H, 32f, al, .58f);
         else Glass.solid(ctx, x, y, w, DOCK_H, 32f, al);
         int over = paletteOpen || popup.isOpen() || ctxOpen ? -1 : dockHit(mx, my);
@@ -1838,8 +1830,7 @@ public class ClickGuiScreen extends Screen {
         RenderUtils.shadow(ctx, x, y, w, h, 18f, 30, 0x000000, 0.6f * al);
         if (glass) {
             // the same liquid glass as the main window: blurred, refracting, with a bright rim
-            Glass.sheet(ctx, x, y, w, h, WIN_R + 8f, Glass.tint(Glass.TINT), al, Glass.BLUR, 18f,
-                    0f, pointerX.get(), pointerY.get());
+            Glass.menu(ctx, x, y, w, h, WIN_R + 8f, Glass.tint(Glass.TINT), al, Glass.BLUR, 18f);
         } else if (Theme.isBlur()) {
             Glass.frost(ctx, x, y, w, h, 18f, al, .62f);
         } else {
