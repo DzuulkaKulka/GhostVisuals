@@ -1796,14 +1796,19 @@ public class ClickGuiScreen extends Screen {
         return h - TILE_GAP;
     }
 
+    /** Space under the tiles: the padding, and the credit line of modules that have one. */
+    private static float sheetFoot(Module module) {
+        return SHEET_PAD + (module.getCredit().isEmpty() ? 0f : 20f);
+    }
+
     /** x, y, width, height; centred in the menu window and no taller than it. */
     private float[] sheetRect() {
-        float h = Math.min(WIN_H - 32f, SHEET_HEAD + sheetBody(sheetModule) + SHEET_PAD);
+        float h = Math.min(WIN_H - 32f, SHEET_HEAD + sheetBody(sheetModule) + sheetFoot(sheetModule));
         return new float[]{(WIN_W - SHEET_W) / 2f, (WIN_H - h) / 2f, SHEET_W, h};
     }
 
     private float sheetLimit() {
-        return Math.max(0f, sheetBody(sheetModule) - (sheetRect()[3] - SHEET_HEAD - SHEET_PAD));
+        return Math.max(0f, sheetBody(sheetModule) - (sheetRect()[3] - SHEET_HEAD - sheetFoot(sheetModule)));
     }
 
     private void drawSheet(GuiGraphicsExtractor ctx, float mx, float my, float alpha, float dt) {
@@ -1849,7 +1854,7 @@ public class ClickGuiScreen extends Screen {
         RenderUtils.dot(ctx, cx, cy, 13f, m(hit(mx, my, cx - 14f, cy - 14f, 28f, 28f) ? 0x30FFFFFF : 0x14FFFFFF));
         RenderUtils.lucide(ctx, Msdf.CROSS, cx, cy, 13f, m(INK));
 
-        float top = y + SHEET_HEAD, bottom = y + h - SHEET_PAD;
+        float top = y + SHEET_HEAD, bottom = y + h - sheetFoot(module);
         ctx.enableScissor(Math.round(x), Math.round(top), Math.round(x + w), Math.round(bottom));
         float ty = top - scroll;
         for (RowHit row : buildRows(module)) {
@@ -1865,6 +1870,9 @@ public class ClickGuiScreen extends Screen {
             ty += th + TILE_GAP;
         }
         ctx.disableScissor();
+        if (!module.getCredit().isEmpty()) {
+            RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, module.getCredit(), x + 22f, y + h - 17f, m(MUTED), s(10.5f));
+        }
         float limit = sheetLimit();
         if (limit > 0f) {
             float view = bottom - top, thumb = view * view / (view + limit);
@@ -1885,7 +1893,7 @@ public class ClickGuiScreen extends Screen {
             expandedModule.toggle();
             return;
         }
-        if (my < y + SHEET_HEAD || my > y + h - SHEET_PAD) return;
+        if (my < y + SHEET_HEAD || my > y + h - sheetFoot(expandedModule)) return;
         float ty = y + SHEET_HEAD - sheetScroll.get();
         for (RowHit row : buildRows(expandedModule)) {
             float th = row.h + TILE_PAD * 2f;

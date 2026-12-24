@@ -30,6 +30,11 @@ public abstract class Module {
         return description;
     }
 
+    /** Credit line for third-party work, shown at the bottom of the settings window; empty when there is none. */
+    public String getCredit() {
+        return "";
+    }
+
     public Category getCategory() {
         return category;
     }

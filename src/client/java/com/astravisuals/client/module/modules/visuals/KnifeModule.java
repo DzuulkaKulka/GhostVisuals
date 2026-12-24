@@ -34,7 +34,7 @@ public class KnifeModule extends Module {
     private boolean styleDown;
 
     public KnifeModule() {
-        super("Nóż", "Your sword looks and moves like a karambit or a butterfly knife", Category.VISUALS);
+        super("KnifeChanger", "Your sword looks and moves like a karambit or a butterfly knife", Category.VISUALS);
         knife = add(new ModeSetting("Nóż", new String[] {"Karambit", "Butterfly"}, KARAMBIT));
         style = add(new ModeSetting("Styl", STYLES, 0));
         volume = add(new NumberSetting("Głośność", 1f, 0f, 1f, 0.05f));
@@ -42,6 +42,12 @@ public class KnifeModule extends Module {
         cancel = add(new KeySetting("Anuluj animację", GLFW.GLFW_KEY_R));
         closeOpen = add(new KeySetting("Zamknij / otwórz", GLFW.GLFW_KEY_G).showWhen(() -> knife.getIndex() == BUTTERFLY));
         nextStyle = add(new KeySetting("Następny styl", GLFW.GLFW_KEY_UNKNOWN));
+    }
+
+    /** The licence of the karambit model asks for this line. */
+    @Override
+    public String getCredit() {
+        return "Karambit: model Yukio (Sketchfab), CC BY 4.0, zmieniony";
     }
 
     /**
