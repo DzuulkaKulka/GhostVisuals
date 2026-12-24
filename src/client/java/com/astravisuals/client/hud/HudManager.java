@@ -44,13 +44,15 @@ public final class HudManager {
 
     private final HudElement scoreboard;
     private final HudElement hotbar;
+    private final NotificationsHud notifications;
+    private final ArmorWatch armorWatch = new ArmorWatch();
 
     public HudManager(BooleanSetting watermark, BooleanSetting fps, BooleanSetting coords,
                       BooleanSetting speed, BooleanSetting keystrokes, BooleanSetting effects, BooleanSetting cooldowns,
                       BooleanSetting moduleList, BooleanSetting islandVis, BooleanSetting lyrics,
                       BooleanSetting enemy, BooleanSetting armor, BooleanSetting music,
                       BooleanSetting scoreboard, BooleanSetting hotbar, BooleanSetting inventory,
-                      BooleanSetting ping) {
+                      BooleanSetting ping, BooleanSetting notifications) {
         instance = this;
         host = new InfoHost(watermark);
         island = new Island(islandVis);
@@ -73,6 +75,8 @@ public final class HudManager {
         this.hotbar = new HotbarHud(hotbar);
         elements.add(this.hotbar);
         elements.add(new InventoryHud(inventory));
+        this.notifications = new NotificationsHud(notifications, island);
+        elements.add(this.notifications);
         elements.add(island);
     }
 
@@ -202,6 +206,8 @@ public final class HudManager {
         // Layout editor: every enabled element shows, with sample content if idle. An open chat looks like the game.
         boolean editing = editor;
         boolean reserveIsland = only == null && island.isShown() && (editing || !island.hiddenByBoss());
+        if (!editor && !bodyPass && only == null)
+            armorWatch.check(mc, island.watchesArmor() ? island.durabilityLimit() : notifications.durabilityLimit());
         if (reserveIsland) island.measure(mc, editor);
         for (HudElement e : elements) {
             if (only != null && e != only) continue;

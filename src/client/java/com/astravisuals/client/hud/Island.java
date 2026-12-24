@@ -31,6 +31,8 @@ public final class Island extends HudElement {
     private static final float SIDE_W = 34f;
     /** Height of the small states; the status bar is centred on it. */
     private static final float PILL_H = 16f;
+    /** A notification has two lines. */
+    private static final float NOTE_H = 25f, NOTE_TEXT = 27f, GAUGE_W = 24f;
     private static final float IDLE_W = 56f;
     private static final String BRAND = "GhostVisuals";
     private static final float MARK = 12f, MARK_GAP = 2.5f;
@@ -82,6 +84,7 @@ public final class Island extends HudElement {
     private float notifW = COMPACT_W;
     private float expandedH = 56f;
     private Notifications.Note note;
+    private String noteTitle = "";
 
     /** Hit boxes of the transport buttons (screen coordinates), only set while the card is open. */
     public final float[] prevBox = new float[4];
@@ -97,7 +100,6 @@ public final class Island extends HudElement {
     private final BooleanSetting durabilityAlert = option(new BooleanSetting("Durability alert", true));
     private final NumberSetting durabilityBelow = option(new NumberSetting("Alert below", 5f, 1f, 50f, 1f, "%"))
             .showWhen(durabilityAlert::get);
-    private final boolean[] lowArmor = new boolean[4];
     private final BooleanSetting nowPlaying = option(new BooleanSetting("Now playing", true));
 
     private final ModeSetting bossbar = option(new ModeSetting("Bossbar",
@@ -180,12 +182,12 @@ public final class Island extends HudElement {
         boolean lyricTitle = lyricsMode.getIndex() == LYRICS_TITLE && ticker.has();
         boolean lyricBelow = lyricsMode.getIndex() == LYRICS_BELOW && ticker.has();
 
-        if (!editor) checkDurability(mc);
         Notifications.Note active = notifications.get() ? Notifications.active() : null;
         if (active != null) {
-            note = active;
-            notifW = 17f + HudStyle.width(Msdf.Face.MEDIUM, note.title(), 7f)
-                    + 6f + badgeWidth() + 3f;
+            if (note != active) {
+                note = active;
+                fitNote();
+            }
         }
 
         Mode next;
@@ -219,7 +221,7 @@ public final class Island extends HudElement {
             if (Math.abs(want - bossShift) < .05f) bossShift = want;
         }
         expandedH = media.hasSession() && media.duration() > 0f ? 64f : 54f;
-        float targetH = mode == Mode.EXPANDED ? expandedH : PILL_H;
+        float targetH = height(mode);
         if (lyricBelow) humpW = Math.min(LYRIC_MAX, ticker.width(LYRIC_EM)) + 16f;
         lyricCompactW = lyricTitle ? Math.clamp(ticker.width(7f), 40f, LYRIC_MAX) + 38f : 0f;
         if (!init) {
@@ -249,33 +251,24 @@ public final class Island extends HudElement {
         levelS += (lvl - levelS) * (lvl > levelS ? 0.5f : 0.08f);
     }
 
-    /** One notification per armor piece when it drops under the chosen durability; it re-arms once the piece is repaired or swapped. */
-    private void checkDurability(Minecraft mc) {
-        var player = mc.player;
-        if (player == null || !durabilityAlert.get()) {
-            java.util.Arrays.fill(lowArmor, false);
-            return;
-        }
-        net.minecraft.world.entity.EquipmentSlot[] slots = {
-                net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST,
-                net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET };
-        String[] names = { "Helmet", "Chestplate", "Leggings", "Boots" };
-        float limit = durabilityBelow.get() / 100f;
-        for (int i = 0; i < 4; i++) {
-            var stack = player.getItemBySlot(slots[i]);
-            boolean damageable = !stack.isEmpty() && stack.isDamageableItem() && stack.getMaxDamage() > 0;
-            float left = damageable ? 1f - (float) stack.getDamageValue() / stack.getMaxDamage() : 1f;
-            boolean low = damageable && left < limit;
-            if (low && !lowArmor[i]) {
-                Notifications.custom(names[i] + " durability", Math.max(0, Math.round(left * 100f)) + "%", false);
-            }
-            // hysteresis so a piece hovering at the limit does not notify twice
-            if (low) lowArmor[i] = true;
-            else if (!damageable || left >= limit + 0.02f) lowArmor[i] = false;
-        }
+    /** True while the island reports worn out armor itself. */
+    boolean watchesArmor() {
+        return isShown() && notifications.get() && durabilityAlert.get();
+    }
+
+    float durabilityLimit() {
+        return durabilityBelow.get() / 100f;
     }
 
     private float lyricCompactW, bumpShownW = 40f;
+
+    private float height(Mode m) {
+        return switch (m) {
+            case IDLE, COMPACT -> PILL_H;
+            case NOTIFICATION -> NOTE_H;
+            case EXPANDED -> expandedH;
+        };
+    }
 
     private float width(Mode m) {
         float base = baseWidth(m);
@@ -374,18 +367,20 @@ public final class Island extends HudElement {
         controlsShown = false;
 
         float left = x + sideW, mid = left + centerW / 2f, right = left + centerW;
-        float cy = y + PILL_H / 2f;
+        // what sits beside the island stays centred on it, also while a notification makes it taller
+        float beside = Math.max(0f, Math.min(pillH, NOTE_H) - PILL_H) / 2f;
+        float cy = y + beside + PILL_H / 2f;
         float out = Math.max(0f, split.get());
 
         // the status bar leaves while the card is open
         float side = alpha * (1f - shown[Mode.EXPANDED.ordinal()]) * (mode == Mode.EXPANDED ? 0f : 1f);
         statusBar(ctx, mc, left, right + out * (PILL_H + BUBBLE_GAP), cy, side);
 
-        if (out > 0.02f) bubble(ctx, right, y, out, alpha);
+        if (out > 0.02f) bubble(ctx, right, y + beside, out, alpha);
         if (combatShown > 0.02f) {
             // past the ping bars; they leave while the card is open, so the tile moves in next to it
             float bars = showPing.get() ? 18f * (1f - shown[Mode.EXPANDED.ordinal()]) : 0f;
-            combat(ctx, right + out * (PILL_H + BUBBLE_GAP) + bars + 5f, y, alpha * combatShown);
+            combat(ctx, right + out * (PILL_H + BUBBLE_GAP) + bars + 5f, y + beside, alpha * combatShown);
         }
 
         float r = Math.min(pillH / 2f, 18f);
@@ -407,7 +402,7 @@ public final class Island extends HudElement {
             float v = shown[m.ordinal()];
             if (v <= 0.02f) continue;
             float cw = width(m);
-            float ch = m == Mode.EXPANDED ? expandedH : PILL_H;
+            float ch = height(m);
             // content is laid out at the final size and scaled with the shape, so it never spills out
             float k = Math.min(1f, Math.min(centerW / cw, pillH / ch)) * (0.85f + 0.15f * v);
             var pose = ctx.pose();
@@ -465,10 +460,6 @@ public final class Island extends HudElement {
         cover(ctx, bx + 2.5f, y + 2.5f, 11f, 5.5f, alpha * Math.min(1f, out));
     }
 
-    private float badgeWidth() {
-        return Math.max(20f, HudStyle.width(Msdf.Face.MEDIUM, note.sub(), 6f) + 10f);
-    }
-
     private int lastCombatSecond = Integer.MIN_VALUE;
     private String combatLabel = "PvP";
     private float combatShown, combatPulse;
@@ -496,23 +487,46 @@ public final class Island extends HudElement {
         HudStyle.text(ctx, Msdf.Face.MEDIUM, combatLabel, x + 16f + (cw - 20f - tw) / 2f, cy, HudStyle.a(red, a), 7.5f);
     }
 
+    /** A round icon with the time running out around it, two lines of text and a switch or a gauge. */
     private void notification(GuiGraphicsExtractor ctx, float cw, float cy, float a) {
         if (note == null) return;
-        int color = note.positive() ? HudStyle.GREEN : HudStyle.RED;
-        float enter = Math.min(1f, note.elapsedMs() / 180f);
-        float size = 6f + 1.5f * (1f - (1f - enter) * (1f - enter));
-        RenderUtils.rounded(ctx, 3f, cy - 5.5f, 11f, 11f, 5.5f, HudStyle.a(color, a * .19f));
-        RenderUtils.lucide(ctx, note.positive() ? Msdf.CHECK : Msdf.CROSS, 8.5f, cy, size, HudStyle.a(color, a));
+        int color = NoteArt.color(note);
+        float r = NOTE_H / 2f;
+        // light from the icon, a flash when something changed
+        float flash = 1f - NoteArt.ease(note.elapsedMs() / 650f);
+        Sdf.drawH(ctx, 0f, cy - r, cw, NOTE_H, r, HudStyle.a(color, a * (.13f + .22f * flash)), HudStyle.a(color, a * .2f * flash));
+        NoteArt.ring(ctx, r, cy, 8.4f, 1.2f, 1f - note.progress(), color, a);
+        RenderUtils.rounded(ctx, r - 6.8f, cy - 6.8f, 13.6f, 13.6f, 6.8f, HudStyle.a(color, a * .2f));
+        NoteArt.icon(ctx, note, r, cy, 8.2f, color, a);
 
-        float titleW = HudStyle.width(Msdf.Face.MEDIUM, note.title(), 7f);
-        HudStyle.text(ctx, Msdf.Face.MEDIUM, note.title(), 17f, cy, HudStyle.a(HudStyle.INK, a), 7f);
-        float left = titleW * (1f - note.progress());
-        if (left >= 1f) RenderUtils.rounded(ctx, 17f, cy + 5.4f, left, .8f, .4f, HudStyle.a(color, a * .65f));
+        // the text of the next note rolls in from below
+        float roll = NoteArt.ease(note.elapsedMs() / 260f), ta = a * (.25f + .75f * roll), ty = cy + 3f * (1f - roll);
+        HudStyle.text(ctx, Msdf.Face.MEDIUM, noteTitle, NOTE_TEXT, ty - 3.9f, HudStyle.a(HudStyle.INK, ta), 7.5f);
+        HudStyle.text(ctx, Msdf.Face.REGULAR, note.sub(), NOTE_TEXT, ty + 4.5f, HudStyle.a(NoteArt.SUB, ta), 5.8f);
 
-        float w = badgeWidth(), x = cw - 3f - w;
-        RenderUtils.rounded(ctx, x, cy - 5.5f, w, 11f, 5.5f, HudStyle.a(color, a * .18f));
-        float sw = HudStyle.width(Msdf.Face.MEDIUM, note.sub(), 6f);
-        HudStyle.text(ctx, Msdf.Face.MEDIUM, note.sub(), x + (w - sw) / 2f, cy, HudStyle.a(color, a), 6f);
+        float end = cw - 9f;
+        switch (note.kind()) {
+            case MODULE -> NoteArt.toggle(ctx, end - 19f, cy, 19f, 11f, NoteArt.flip(note), a);
+            case DURABILITY -> {
+                String value = NoteArt.percent(note);
+                float tw = HudStyle.width(Msdf.Face.MEDIUM, value, 8.5f);
+                HudStyle.text(ctx, Msdf.Face.MEDIUM, value, end - (GAUGE_W + tw) / 2f, cy - 2.6f, HudStyle.a(color, a), 8.5f);
+                NoteArt.gauge(ctx, end - GAUGE_W, cy + 5f, GAUGE_W, 2.2f, note.value() * NoteArt.ease(note.elapsedMs() / 700f), color, a);
+            }
+            default -> {
+            }
+        }
+    }
+
+    private void fitNote() {
+        noteTitle = RenderUtils.clip(Minecraft.getInstance().font, note.title(), 110f, HudStyle.s(7.5f));
+        float text = Math.max(HudStyle.width(Msdf.Face.MEDIUM, noteTitle, 7.5f), HudStyle.width(Msdf.Face.REGULAR, note.sub(), 5.8f));
+        float tail = switch (note.kind()) {
+            case MODULE -> 8f + 19f;
+            case DURABILITY -> 8f + GAUGE_W;
+            default -> 0f;
+        };
+        notifW = NOTE_TEXT + text + tail + 9f;
     }
 
     private void card(GuiGraphicsExtractor ctx, float cw, float ch, float a) {

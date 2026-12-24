@@ -7,6 +7,7 @@ public final class ColorSetting extends Setting {
     private static final int[] OLD_CHOICES = {AUTO, RAINBOW, 0xFFFFFF, 0xFF4455, 0x55FF88, 0x55AAFF, 0xFF77CC, 0xFFC933};
 
     private int value;
+    private int auto = -1;
 
     public ColorSetting(String name) {
         this(name, AUTO);
@@ -15,6 +16,17 @@ public final class ColorSetting extends Setting {
     public ColorSetting(String name, int defaultValue) {
         super(name);
         this.value = defaultValue;
+    }
+
+    /** For settings whose automatic colour is a fixed one instead of the client accent. */
+    public ColorSetting withAuto(int rgb) {
+        auto = rgb & 0xFFFFFF;
+        return this;
+    }
+
+    /** The colour shown for "automatic" in the GUI. */
+    public int auto(int accent) {
+        return auto >= 0 ? auto : accent;
     }
 
     public int get() {
@@ -46,6 +58,13 @@ public final class ColorSetting extends Setting {
 
     private static int rainbow(float hue) {
         return java.awt.Color.HSBtoRGB(hue - (float) Math.floor(hue), 0.75f, 1f) & 0xFFFFFF;
+    }
+
+    /** Reads "#RRGGBB", "RRGGBB" or the short "RGB"; -1 when it is none of them. */
+    public static int parseHex(String text) {
+        String hex = text.trim().replaceFirst("^(#|0[xX])", "");
+        if (hex.matches("[0-9a-fA-F]{3}")) hex = hex.replaceAll("(.)", "$1$1");
+        return hex.matches("[0-9a-fA-F]{6}") ? Integer.parseInt(hex, 16) : -1;
     }
 
     public String save() {

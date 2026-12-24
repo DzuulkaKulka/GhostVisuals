@@ -106,14 +106,21 @@ public abstract class Module {
         return false;
     }
 
+    /** Held-for-a-moment helpers: no notification, no toggle sound and no entry in the module list. */
+    public boolean isQuiet() {
+        return false;
+    }
+
     public void toggle() {
         if (!enabled && isRisky() && SafeMode.isOn()) {
-            com.astravisuals.client.hud.Notifications.module(name + " (blocked by Safe mode)", false);
+            com.astravisuals.client.hud.Notifications.blocked(name);
             return;
         }
         enabled = !enabled;
-        com.astravisuals.client.hud.Notifications.module(name, enabled);
-        com.astravisuals.client.hud.ToggleSound.play(enabled);
+        if (!isQuiet()) {
+            com.astravisuals.client.hud.Notifications.module(this, enabled);
+            com.astravisuals.client.hud.ToggleSound.play(enabled);
+        }
         if (enabled) {
             onEnable();
         } else {

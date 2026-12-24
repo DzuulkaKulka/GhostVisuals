@@ -79,6 +79,9 @@ public final class Msdf {
     public static final int CHECK = 0xE10A;
     public static final int CROSS = 0xE10B;
     public static final int GLOBE = 0xE11C;
+    public static final int INFO = 0xE10C;
+    public static final int SHIELD = 0xE119;
+    public static final int LOCK = 0xE12C;
 
     /** Cap height as a fraction of the em; used to centre text on a line. */
     public static final float CAP_HEIGHT = 0.72f;

@@ -8,7 +8,7 @@ A client-side **Fabric** mod for **Minecraft 26.2** that adds a liquid-glass int
 
 - **Main Menu**: a Liquid Glass title screen with living backgrounds (blurred album art, accent color or an Ambience sky), a mini music player, a card that takes you back to your last server or world, its own Singleplayer and Multiplayer pages with four layouts (tiles, list, cards, small tiles), search, sorting, pinning and drag to reorder, server details on hover, a reconnect button, a planet you can poke with the mouse, synced song lyrics, glass versions of the server edit, direct connection, delete, connecting and disconnect screens, quick access to ViaFabricPlus, vProxyManager and In-Game Account Switcher when installed, and a button on the classic title screen to switch back.
 - **Liquid Glass GUI**: translucent, blurred, animated menus and widgets.
-- **HUD editor**: drag, hide and reset every element. Includes a Dynamic Island (media, notifications, boss bar handling), Armor HUD, Enemy HUD, a glass hotbar, inventory and scoreboard, keystrokes with CPS and more.
+- **HUD editor**: drag, hide and reset every element. Includes a Dynamic Island (media, notifications, boss bar handling), notification cards, Armor HUD, Enemy HUD, a glass hotbar, inventory and scoreboard, keystrokes with CPS and more.
 - **Ambience**: custom sky, fog, darkness, weather and time of day (visual only).
 - **Lyrics**: synced song lyrics in the HUD, plus **Lyrics 3D** that places lyrics in the world around you with animations.
 - **Particles**: configurable particle types and amounts for the map, walking, jumping and hitting.
