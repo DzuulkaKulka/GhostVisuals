@@ -114,31 +114,74 @@ void main() {
     float inside = max(-dist, 0.0);
     vec2 n = vec2(g.y, -g.z);
 #ifdef LIQUID_V2
-    // A rounded bevel transitions to a flat centre without bending the text layer.
-    float slope = 1.0 - smoothstep(0.0, thickness, inside);
-    float depth = min(thickness, min(halfSize.x, halfSize.y) * 0.42);
-    vec2 shift = -n * slope * depth * pxPerUnit * lensAmount * 0.88;
-    vec2 sampleUV = uv + shift * texel;
-    vec3 scene = blurred(sampleUV, texel, blurAmount * mix(21.0, 6.0, slope), vec3(0.0));
-    float lum = dot(scene, vec3(0.2126, 0.7152, 0.0722));
+    {
+    // A clear slab with a rounded edge: the middle stays sharp, the rim folds the scene back in like a lens.
+    // Distance and direction blend smoothly around the corners, otherwise the bent picture shows a diagonal seam.
+    float soft = max(min(thickness, min(halfSize.x, halfSize.y)) * 0.38, 0.001);
+    vec2 near = exp((abs(localPos) - halfSize) / soft);
+    float depth = min(inside, max(-soft * log(near.x + near.y), 0.0));
+    vec2 across = sign(localPos) * (near - exp(-(abs(localPos) + halfSize) / soft));
+    across /= max(length(across), 1e-5);
+    float t = clamp(depth / max(thickness, 0.001), 0.0, 1.0);
+    float curve = 1.0 - sqrt(max(1.0 - (1.0 - t) * (1.0 - t), 0.0));
+    float slope = (1.0 - t) * (1.0 - t);
+    vec2 turn = mix(vec2(across.x, -across.y), n, slope * slope);
+    float minHalf = min(halfSize.x, halfSize.y);
+    float bend = min(thickness * 1.9, minHalf * 1.1) * lensAmount * curve;
+    vec2 pos = localPos / max(halfSize, vec2(1.0));
+    vec2 swell = -vec2(localPos.x, -localPos.y) * 0.07 * lensAmount * (1.0 - 0.5 * min(dot(pos, pos), 1.0));
+    vec2 shift = (swell - turn * bend) * pxPerUnit * texel;
+    // colours part only where light is bent
+    vec2 split = -turn * (bend * 0.045 + slope * thickness * 0.05 * lensAmount) * pxPerUnit * texel;
+    float radius = blurAmount * blurAmount * 20.0 * mix(1.0, 0.3, slope);
+    vec3 scene = vec3(0.0);
+    float total = 0.0;
+    const int TAPS = 24;
+    bool parted = dot(split * texSize, split * texSize) > 0.06;
+    for (int i = 0; i < TAPS; i++) {
+        float f = (float(i) + 0.5) / float(TAPS);
+        float a = float(i) * 2.39996323;
+        vec2 at = uv + shift + vec2(cos(a), sin(a)) * sqrt(f) * radius * texel;
+        float w = 1.0 - f * 0.6;
+        if (parted) {
+            scene += vec3(texture(Sampler0, at - split).r, texture(Sampler0, at).g, texture(Sampler0, at + split).b) * w;
+        } else {
+            scene += texture(Sampler0, at).rgb * w;
+        }
+        total += w;
+    }
+    scene /= total;
+    const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+    // Contrast for text follows the brightness of the area, not of each pixel, so details stay crisp.
+    float area = 0.0;
+    for (int i = 0; i < 8; i++) {
+        float a = float(i) * 2.39996323;
+        area += dot(texture(Sampler0, uv + vec2(cos(a), sin(a)) * (12.0 + 7.0 * float(i)) * texel).rgb, LUMA);
+    }
+    area /= 8.0;
     float controls = floor(vertexColor.b * 255.0 + 0.5);
     float shine = floor(controls / 16.0) / 15.0;
     float adapt = mod(controls, 16.0) / 15.0;
-    float shade = tintAmount * 0.68 + adapt * (0.50 * smoothstep(0.16, 0.94, lum) - 0.09);
-    vec3 glassColor = mix(mix(vec3(lum), scene, 0.75), vec3(0.038,0.043,0.058), clamp(shade,0.0,0.86));
-    vec2 pos = localPos / max(halfSize, vec2(1.0));
+    float shade = tintAmount * tintAmount * tintAmount * 1.5 + adapt * 0.42 * smoothstep(0.12, 0.85, area);
+    shade *= 1.0 - 0.55 * slope;
+    vec3 glassColor = max(mix(vec3(dot(scene, LUMA)), scene, 1.22), vec3(0.0));
+    glassColor = mix(glassColor, vec3(0.030, 0.034, 0.046), clamp(shade, 0.0, 0.82));
+
     vec2 light = vertexColor.rg * 2.0 - 1.0;
-    vec2 ray = light * 0.68 - pos + vec2(-0.45,-0.83);
-    ray /= max(length(ray), 0.001);
-    float incidence = dot(g.yz, -ray);
-    float line = exp(-inside * pxPerUnit / 1.26);
+    vec2 ray = normalize(vec2(-0.55, -0.85) + light * 0.55);
+    float facing = dot(g.yz, ray);
+    float insidePx = inside * pxPerUnit;
+    float line = exp(-insidePx * insidePx / 2.6);
+    float glow = exp(-insidePx / max(thickness * pxPerUnit * 0.16, 1.5));
+    float lit = 0.75 * pow(max(facing, 0.0), 2.0) + 0.50 * pow(max(-facing, 0.0), 3.0);
+    // shade under the bevel gives the slab its thickness, the thin lit edge sits on top of it
+    glassColor *= 1.0 - 0.24 * smoothstep(0.0, 0.16, t) * slope * (0.55 - 0.45 * facing);
+    glassColor += shine * (line * (0.16 + lit) + glow * lit * 0.26);
     float stripe = pos.x + 0.42 * pos.y - light.x * 0.94 - light.y * 0.33;
-    float caustic = exp(-6.0 * stripe * stripe);
-    float specular = line * (0.17 + 0.64 * pow(max(-incidence, 0.0), 3.0) + 0.26 * max(incidence, 0.0));
-    glassColor += shine * (specular + 0.13 * slope * slope + caustic * (0.043 + 0.16 * slope));
-    glassColor *= 1.0 - 0.065 * slope * (1.0 - line);
+    glassColor += shine * exp(-7.0 * stripe * stripe) * (0.022 + 0.10 * slope);
     fragColor = vec4(glassColor, coverage * vertexColor.a) * ColorModulator;
     return;
+    }
 #endif
     float xR = 1.0 - inside / thickness;
     float thetaI = asin(pow(clamp(xR, 0.0, 1.0), 2.0));
