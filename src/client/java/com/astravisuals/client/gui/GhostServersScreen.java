@@ -2,7 +2,6 @@ package com.astravisuals.client.gui;
 
 import com.astravisuals.AstraMod;
 import com.mojang.blaze3d.platform.NativeImage;
-import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.ConnectScreen;
@@ -19,27 +18,17 @@ import net.minecraft.client.server.LanServer;
 import net.minecraft.client.server.LanServerDetection;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.network.EventLoopGroupHolder;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /** Multiplayer: every saved (and LAN) server is a tile. */
 public class GhostServersScreen extends GhostGridScreen {
-
-    /** Name lookups can block for seconds, so they never run on the game thread. */
-    private static final ExecutorService PINGS = Executors.newFixedThreadPool(4, task -> {
-        Thread thread = new Thread(task, "Ghost server ping");
-        thread.setDaemon(true);
-        return thread;
-    });
 
     private record Icon(byte[] bytes, FaviconTexture texture) {}
 
@@ -49,6 +38,8 @@ public class GhostServersScreen extends GhostGridScreen {
     private LanServerDetection.LanServerDetector lanDetector;
     private final List<LanServer> lan = new ArrayList<>();
     private final Map<ServerData, Icon> icons = new HashMap<>();
+    /** Names for the tiles that survive a refresh and a new order. */
+    private final Map<ServerData, String> keys = new HashMap<>();
 
     public GhostServersScreen(Screen parent) {
         super(parent, "Multiplayer");
@@ -73,7 +64,10 @@ public class GhostServersScreen extends GhostGridScreen {
         } catch (Exception e) {
             AstraMod.LOGGER.warn("LAN server search is not available", e);
         }
-        for (int i = 0; i < servers.size(); i++) ping(servers.get(i), servers, pinger);
+        for (int i = 0; i < servers.size(); i++) {
+            ServerList list = servers;
+            ServerPings.ping(servers.get(i), pinger, list::save);
+        }
     }
 
     private void stop() {
@@ -84,24 +78,8 @@ public class GhostServersScreen extends GhostGridScreen {
         pinger = null;
         icons.values().forEach(icon -> icon.texture().close());
         icons.clear();
+        keys.clear();
         servers = null;
-    }
-
-    private void ping(ServerData data, ServerList list, ServerStatusPinger with) {
-        Minecraft mc = Minecraft.getInstance();
-        data.setState(ServerData.State.PINGING);
-        data.ping = -1;
-        data.motd = CommonComponents.EMPTY;
-        EventLoopGroupHolder group = EventLoopGroupHolder.remote(mc.options.useNativeTransport());
-        PINGS.submit(() -> {
-            try {
-                with.pingServer(data, () -> mc.execute(list::save), () -> data.setState(
-                        data.protocol == SharedConstants.getCurrentVersion().protocolVersion()
-                                ? ServerData.State.SUCCESSFUL : ServerData.State.INCOMPATIBLE), group);
-            } catch (Exception e) {
-                data.setState(ServerData.State.UNREACHABLE);
-            }
-        });
     }
 
     @Override
@@ -130,10 +108,23 @@ public class GhostServersScreen extends GhostGridScreen {
 
     @Override
     protected String summary() {
-        if (servers != null && servers.size() == 0 && lan.isEmpty()) {
+        if (servers == null || servers.size() == 0 && lan.isEmpty()) {
             return tr("Dodaj pierwszy serwer kafelkiem z plusem", "Add your first server with the plus tile");
         }
-        return tr("Kliknij, żeby dołączyć. Prawy przycisk: więcej", "Click to join. Right click for more");
+        int up = lan.size(), waiting = 0, players = 0, all = servers.size() + lan.size();
+        for (int i = 0; i < servers.size(); i++) {
+            ServerData data = servers.get(i);
+            if (ServerPings.answered(data)) {
+                up++;
+                if (data.players != null) players += data.players.online();
+            } else if (!ServerPings.unreachable(data)) waiting++;
+        }
+        String count = polish ? all + " " + MenuText.count(all, "serwer", "serwery", "serwerów")
+                : all + (all == 1 ? " server" : " servers");
+        if (waiting > 0) return count + tr("  ·  sprawdzam ", "  ·  checking ") + waiting;
+        return count + "  ·  " + up + tr(MenuText.count(up, " działa", " działają", " działa"), " online") + "  ·  "
+                + MenuText.number(players) + tr(MenuText.count(players, " gracz", " graczy", " graczy"),
+                players == 1 ? " player" : " players");
     }
 
     private Identifier icon(ServerData data) {
@@ -157,52 +148,105 @@ public class GhostServersScreen extends GhostGridScreen {
         }
     }
 
-    private static boolean unreachable(ServerData data) {
-        return data.state() == ServerData.State.UNREACHABLE
-                || data.motd != null && data.motd.getContents() instanceof TranslatableContents text
-                && text.getKey().startsWith("multiplayer.status.cannot");
-    }
-
     private void join(Screen from, ServerData data) {
         ConnectScreen.startConnecting(from, Minecraft.getInstance(), ServerAddress.parseString(data.ip), data,
                 false, null);
     }
 
     @Override
+    protected List<Sort> sorts() {
+        return List.of(new Sort(tr("Moja kolejność", "My order"), null),
+                new Sort(tr("Najwięcej graczy", "Most players"), Comparator.comparingInt(t -> -t.info().players())),
+                new Sort(tr("Najniższy ping", "Lowest ping"),
+                        Comparator.comparingLong(t -> t.info().ping() < 0 ? Long.MAX_VALUE : t.info().ping())),
+                new Sort(tr("Nazwa", "Name"), Comparator.comparing(Tile::name, String.CASE_INSENSITIVE_ORDER)));
+    }
+
+    private String key(ServerData data) {
+        return keys.computeIfAbsent(data, d -> {
+            int n = 0;
+            while (keys.containsValue(d.ip + " " + n)) n++;
+            return d.ip + " " + n;
+        });
+    }
+
+    private Info info(ServerData data) {
+        boolean answered = ServerPings.answered(data), off = ServerPings.unreachable(data);
+        int players = answered && data.players != null ? data.players.online() : -1;
+        int most = answered && data.players != null ? data.players.max() : 0;
+        long ping = answered ? data.ping : -1;
+        List<String[]> facts = new ArrayList<>();
+        facts.add(new String[]{tr("Adres", "Address"), data.ip});
+        if (off) facts.add(new String[]{"Status", tr("Niedostępny", "Offline")});
+        if (players >= 0) facts.add(new String[]{tr("Gracze", "Players"),
+                MenuText.number(players) + (most > 0 ? " / " + MenuText.number(most) : "")});
+        if (ping >= 0) facts.add(new String[]{"Ping", ping + " ms"});
+        String version = answered ? MenuText.plain(data.version) : "";
+        if (!version.isEmpty()) facts.add(new String[]{tr("Wersja", "Version"), version});
+        long joined = MenuStore.joinedAt(data.ip);
+        if (joined > 0) facts.add(new String[]{tr("Ostatnio", "Last joined"), MenuText.ago(joined)});
+        String side = off ? tr("Niedostępny", "Offline") : answered ? "" : tr("Sprawdzam...", "Pinging...");
+        return new Info("s:" + data.ip, data.ip + " " + MenuText.plain(answered ? data.motd : null),
+                answered ? data.motd : null, data.ip, players, most, ping, !off && !answered, side, facts,
+                answered && data.playerList != null ? data.playerList : List.of());
+    }
+
+    @Override
     protected List<Tile> tiles() {
         List<Tile> tiles = new ArrayList<>();
-        tiles.add(new Tile("+", tr("Dodaj serwer", "Add server"), "", null, -1, 0, this::add, List.of()));
+        tiles.add(new Tile("+", tr("Dodaj serwer", "Add server"), "", null, -1, 0, this::add, List.of(), Info.NONE));
         if (servers == null) return tiles;
         for (int i = 0; i < servers.size(); i++) {
             ServerData data = servers.get(i);
-            String sub;
-            int dot;
-            if (unreachable(data)) {
-                sub = tr("Niedostępny", "Offline");
-                dot = 0xFF6464;
-            } else if (data.state() == ServerData.State.SUCCESSFUL || data.state() == ServerData.State.INCOMPATIBLE) {
-                int online = data.players == null ? -1 : data.players.online();
-                String players = online < 0 ? "" : online < 1000 ? online + (polish ? " os." : " on") : (online + 500) / 1000 + (polish ? " tys." : "k");
-                String delay = data.ping >= 0 ? data.ping + " ms" : "";
-                sub = players.isEmpty() || delay.isEmpty() ? players + delay : players + " · " + delay;
-                dot = data.state() == ServerData.State.INCOMPATIBLE ? 0xFFB347
-                        : data.ping > 180 ? 0xFFD966 : 0x6BE38A;
-            } else {
-                sub = tr("Sprawdzam…", "Pinging…");
-                dot = 0x9A9DAA;
-            }
             Runnable play = () -> join(this, data);
-            tiles.add(new Tile(i + " " + data.ip, data.name, sub, icon(data), 0, dot, play, actions(
-                    new Action(tr("Dołącz", "Join"), false, play),
-                    new Action(tr("Edytuj", "Edit"), false, () -> edit(data)),
-                    new Action(tr("Usuń", "Delete"), true, () -> delete(data)))));
+            tiles.add(new Tile(key(data), data.name, ServerPings.brief(data), icon(data), 0, ServerPings.colour(data),
+                    play, actions(
+                    new Action(tr("Dołącz", "Join"), Msdf.PLAY, false, play),
+                    new Action(tr("Kopiuj adres", "Copy address"), Msdf.COPY, false, () -> {
+                        Minecraft.getInstance().keyboardHandler.setClipboard(data.ip);
+                        say(tr("Skopiowano adres", "Address copied"));
+                    }),
+                    new Action(tr("Edytuj", "Edit"), -1, false, () -> edit(data)),
+                    new Action(tr("Usuń", "Delete"), Msdf.TRASH, true, () -> delete(data))), info(data)));
         }
         for (LanServer server : lan) {
             ServerData data = new ServerData(server.getMotd(), server.getAddress(), ServerData.Type.LAN);
-            tiles.add(new Tile("lan " + server.getAddress(), server.getMotd(), "LAN", null, Msdf.GLOBE, 0x6BE38A,
-                    () -> join(this, data), List.of()));
+            tiles.add(new Tile("lan " + server.getAddress(), server.getMotd(), "LAN", null, Msdf.GLOBE,
+                    ServerPings.GOOD, () -> join(this, data), List.of(), new Info("", server.getAddress(), null,
+                    tr("Świat otwarty w Twojej sieci", "A world open on your network"), -1, 0, -2, false, "LAN",
+                    List.of(), List.of())));
         }
         return tiles;
+    }
+
+    @Override
+    protected boolean movable(Tile tile) {
+        return keys.containsValue(tile.key());
+    }
+
+    @Override
+    protected void move(String key, String to) {
+        int from = -1, target = -1;
+        for (int i = 0; i < servers.size(); i++) {
+            String name = key(servers.get(i));
+            if (name.equals(key)) from = i;
+            if (name.equals(to)) target = i;
+        }
+        if (from < 0 || target < 0) return;
+        for (int i = from; i != target; i += Integer.signum(target - from)) {
+            servers.swap(i, i + Integer.signum(target - from));
+        }
+    }
+
+    @Override
+    protected void moved() {
+        if (servers != null) servers.save();
+    }
+
+    @Override
+    protected void refresh() {
+        stop();
+        start();
     }
 
     private void add() {
@@ -273,10 +317,7 @@ public class GhostServersScreen extends GhostGridScreen {
         Minecraft mc = Minecraft.getInstance();
         return List.of(
                 new Button(tr("Połącz po adresie", "Direct connect"), this::direct),
-                new Button(tr("Odśwież", "Refresh"), () -> {
-                    stop();
-                    start();
-                }),
+                new Button(tr("Odśwież", "Refresh"), this::refresh),
                 // an anonymous subclass is not swapped back to this page
                 new Button(tr("Klasyczna lista", "Classic list"),
                         () -> mc.setScreenAndShow(new JoinMultiplayerScreen(this) {})));

@@ -3,12 +3,16 @@ package com.astravisuals.client.gui;
 import com.astravisuals.client.Version;
 import com.astravisuals.client.hud.Lyrics;
 import com.astravisuals.client.hud.MediaBridge;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import com.mojang.realmsclient.RealmsMainScreen;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.gui.screens.FaviconTexture;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
@@ -16,17 +20,26 @@ import net.minecraft.client.gui.screens.multiplayer.SafetyScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.ServerList;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.level.storage.LevelStorageSource;
+import net.minecraft.world.level.storage.LevelSummary;
 import org.lwjgl.glfw.GLFW;
 
+import java.io.InputStream;
+import java.nio.file.Files;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 /** The Ghost title screen: large type on the left, one glass pill that glides between entries. */
 public class GhostMenuScreen extends Screen {
@@ -76,6 +89,7 @@ public class GhostMenuScreen extends Screen {
 
     /** Catches the title screen that the game opens by itself. */
     public static void tick(Minecraft mc) {
+        GhostSkin.tidy(mc);
         if (mc.level != null) {
             classic = false;
             return;
@@ -105,6 +119,7 @@ public class GhostMenuScreen extends Screen {
     public static void registerReturnButton() {
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen) {
+                GhostSkin.offerReconnect(screen);
                 // long disconnect reasons scroll on the Ghost version of that screen
                 ScreenMouseEvents.afterMouseScroll(screen).register((s, x, y, sx, sy, used) -> {
                     GhostSkin.scroll(s, sy);
@@ -150,6 +165,8 @@ public class GhostMenuScreen extends Screen {
         polish = mc.options.languageCode.startsWith("pl");
         MediaBridge.get().start();
         boolean multi = mc.allowsMultiplayer();
+        picker = false;
+        resume();
         entries.clear();
         entries.add(new Entry(tr("Jeden gracz", "Singleplayer"), true,
                 () -> mc.setScreenAndShow(new GhostWorldsScreen(this))));
@@ -161,6 +178,215 @@ public class GhostMenuScreen extends Screen {
         entries.add(new Entry(tr("Opcje", "Options"), true,
                 () -> mc.setScreenAndShow(new OptionsScreen(this, mc.options, false))));
         entries.add(new Entry(tr("Wyjdź z gry", "Quit game"), true, mc::stop));
+    }
+
+    // ---- pick up where you left off
+
+    /** The last server and the last world, newest first. */
+    private record Resume(String key, String name, long at, Runnable open) {}
+
+    private static final float RESUME_ROW = 31f;
+
+    private ServerPings.Probe probe;
+    private ServerData lastServer;
+    private CompletableFuture<List<LevelSummary>> worlds;
+    private final Map<String, FaviconTexture> icons = new HashMap<>();
+    private final float[] warm = new float[2];
+    private float resumeY = -1f, resumeIn;
+
+    private void resume() {
+        Minecraft mc = Minecraft.getInstance();
+        String address = MenuStore.lastAddress();
+        if (probe == null && !address.isBlank() && mc.allowsMultiplayer()) {
+            ServerList list = new ServerList(mc);
+            list.load();
+            lastServer = list.get(address);
+            if (lastServer == null) {
+                String unnamed = Component.translatable("selectServer.defaultName").getString(), name = MenuStore.lastName();
+                lastServer = new ServerData(name.isBlank() || name.equals(unnamed) ? address : name, address,
+                        ServerData.Type.OTHER);
+            }
+            probe = new ServerPings.Probe(lastServer);
+        }
+        if (worlds == null) {
+            try {
+                LevelStorageSource source = mc.getLevelSource();
+                worlds = source.loadLevelSummaries(source.findLevelCandidates());
+            } catch (Exception e) {
+                worlds = CompletableFuture.completedFuture(List.of());
+            }
+        }
+    }
+
+    @Override
+    public void removed() {
+        if (probe != null) probe.close();
+        probe = null;
+        worlds = null;
+        icons.values().forEach(icon -> {
+            if (icon != null) icon.close();
+        });
+        icons.clear();
+        super.removed();
+    }
+
+    private LevelSummary lastWorld() {
+        if (worlds == null || !worlds.isDone() || worlds.isCompletedExceptionally()) return null;
+        LevelSummary latest = null;
+        for (LevelSummary world : worlds.join()) {
+            if (world.primaryActionActive() && (latest == null || world.getLastPlayed() > latest.getLastPlayed())) latest = world;
+        }
+        return latest;
+    }
+
+    private List<Resume> resumes() {
+        Minecraft mc = Minecraft.getInstance();
+        List<Resume> list = new ArrayList<>();
+        if (probe != null) {
+            ServerData data = lastServer;
+            list.add(new Resume("server", data.name, MenuStore.joinedAt(data.ip), () -> ConnectScreen.startConnecting(this,
+                    mc, ServerAddress.parseString(data.ip), data, false, null)));
+        }
+        LevelSummary world = lastWorld();
+        if (world != null) list.add(new Resume("world", world.getLevelName(), world.getLastPlayed(),
+                () -> mc.createWorldOpenFlows().openWorld(world.getLevelId(), () -> mc.setScreenAndShow(this))));
+        list.sort(Comparator.comparingLong(r -> -r.at()));
+        return list;
+    }
+
+    private Identifier icon(String key) {
+        if (!icons.containsKey(key)) {
+            Minecraft mc = Minecraft.getInstance();
+            FaviconTexture texture = null;
+            try {
+                NativeImage image = null;
+                LevelSummary world = key.equals("world") ? lastWorld() : null;
+                if (world != null && world.getIcon() != null && Files.isRegularFile(world.getIcon())) {
+                    try (InputStream in = Files.newInputStream(world.getIcon())) {
+                        image = NativeImage.read(in);
+                    }
+                    texture = FaviconTexture.forWorld(mc.getTextureManager(), world.getLevelId());
+                } else if (key.equals("server")) {
+                    // it may still arrive with the server's answer
+                    if (lastServer.getIconBytes() == null) return null;
+                    image = NativeImage.read(lastServer.getIconBytes());
+                    texture = FaviconTexture.forServer(mc.getTextureManager(), lastServer.ip);
+                }
+                if (image != null) texture.upload(image);
+            } catch (Exception e) {
+                if (texture != null) texture.close();
+                texture = null;
+            }
+            icons.put(key, texture);
+        }
+        FaviconTexture texture = icons.get(key);
+        return texture == null ? null : texture.textureLocation();
+    }
+
+    private float resumeHeight(int rows) {
+        return 20f + rows * RESUME_ROW + 4f;
+    }
+
+    private float resumeTop(int rows) {
+        float bottom = MediaBridge.get().hasSession() ? vh - CARD_H - 32 - 8 : vh - 32;
+        return bottom - resumeHeight(rows);
+    }
+
+    private int resumeAt(double mx, double my, int rows) {
+        float x = vw - CARD_W - 20, y = resumeTop(rows) + 20f;
+        int row = (int) Math.floor((my - y) / RESUME_ROW);
+        return mx >= x && mx < x + CARD_W && row >= 0 && row < rows ? row : -1;
+    }
+
+    private void resumeCard(GuiGraphicsExtractor ctx, double mx, double my, float intro, float ease) {
+        if (probe != null) probe.tick();
+        List<Resume> list = resumes();
+        resumeIn += ((list.isEmpty() ? 0f : 1f) - resumeIn) * ease;
+        if (list.isEmpty()) return;
+        float alpha = intro * resumeIn;
+        float x = vw - CARD_W - 20, top = resumeTop(list.size()), h = resumeHeight(list.size());
+        resumeY = resumeY < 0f ? top : resumeY + (top - resumeY) * ease;
+        float y = resumeY;
+        glass(ctx, x, y, CARD_W, h, 16f, alpha);
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, tr("Graj dalej", "Keep playing"), x + 12, y + 12.5f,
+                white(.6f * alpha), .74f);
+        int hover = picker ? -1 : resumeAt(mx, my, list.size());
+        for (int i = 0; i < list.size(); i++) {
+            Resume r = list.get(i);
+            boolean server = r.key().equals("server");
+            float ry = y + 20f + i * RESUME_ROW;
+            warm[i] += ((i == hover ? 1f : 0f) - warm[i]) * ease;
+            if (warm[i] > .02f) RenderUtils.rounded(ctx, x + 4, ry, CARD_W - 8, RESUME_ROW, 12f, white(.13f * warm[i] * alpha));
+            Identifier icon = icon(r.key());
+            if (icon != null) ImgSdf.draw(ctx, icon, x + 10, ry + 4, 23, 23, 6f, white(alpha));
+            else {
+                RenderUtils.rounded(ctx, x + 10, ry + 4, 23, 23, 6f, white(.11f * alpha));
+                if (server) RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, GhostGridScreen.letter(r.name()), x + 21.5f,
+                        ry + 15.5f, white(.9f * alpha), .95f);
+                else RenderUtils.lucide(ctx, Msdf.GLOBE, x + 21.5f, ry + 15.5f, 11f, white(.85f * alpha));
+            }
+            float room = CARD_W - 40 - 26;
+            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, fit(r.name(), room, .82f), x + 40, ry + 11, white(alpha), .82f);
+            float tx = x + 40;
+            if (server) {
+                MenuDraw.light(ctx, tx + 2f, ry + 21.5f, 4f, ServerPings.colour(lastServer), alpha);
+                tx += 8f;
+            }
+            String sub = server ? ServerPings.brief(lastServer) : tr("Świat", "World") + "  ·  " + MenuText.ago(r.at());
+            RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, fit(sub, room, .68f), tx, ry + 21.5f, white(.6f * alpha), .68f);
+            RenderUtils.lucide(ctx, Msdf.PLAY, x + CARD_W - 17 + warm[i] * 1.5f, ry + RESUME_ROW / 2f, 11f,
+                    white((.35f + .65f * warm[i]) * alpha));
+        }
+        if (hover >= 0) ctx.requestCursor(CursorTypes.POINTING_HAND);
+    }
+
+    // ---- choosing the background
+
+    private static final float SWATCH_W = 27f, SWATCH_H = 19f, SWATCH_GAP = 5f;
+    private boolean picker;
+    private float pickerIn;
+
+    private float pickerW() {
+        return 7 * (SWATCH_W + SWATCH_GAP) - SWATCH_GAP + 20f;
+    }
+
+    private float pickerY() {
+        return vh - 34 - 7 - pickerH();
+    }
+
+    private float pickerH() {
+        return 2 * (SWATCH_H + SWATCH_GAP) - SWATCH_GAP + 34f;
+    }
+
+    private int swatchAt(double mx, double my) {
+        float x = LEFT - 13 + 10, y = pickerY() + 10;
+        for (int i = 0; i < MenuOptions.BACKGROUNDS.length; i++) {
+            if (inside(mx, my, x + i % 7 * (SWATCH_W + SWATCH_GAP), y + i / 7 * (SWATCH_H + SWATCH_GAP),
+                    SWATCH_W + SWATCH_GAP - 1, SWATCH_H + SWATCH_GAP - 1)) return i;
+        }
+        return -1;
+    }
+
+    private void drawPicker(GuiGraphicsExtractor ctx, double mx, double my, float ease) {
+        pickerIn += ((picker ? 1f : 0f) - pickerIn) * Math.min(1f, ease * 1.3f);
+        if (pickerIn < .02f) return;
+        ctx.nextStratum();
+        float a = pickerIn, x = LEFT - 13, y = pickerY() + (1f - a) * 7f;
+        MenuDraw.floating(ctx, x, y, pickerW(), pickerH(), 14f, a);
+        int hover = picker ? swatchAt(mx, my) : -1, chosen = MenuOptions.background().getIndex();
+        for (int i = 0; i < MenuOptions.BACKGROUNDS.length; i++) {
+            float sx = x + 10 + i % 7 * (SWATCH_W + SWATCH_GAP), sy = y + 10 + i / 7 * (SWATCH_H + SWATCH_GAP);
+            int[] c = MenuBackground.colours(i);
+            RenderUtils.roundedGradient(ctx, sx, sy, SWATCH_W, SWATCH_H, 6f, Theme.withAlpha(c[0], a), Theme.withAlpha(c[1], a));
+            if (i == 0) RenderUtils.lucide(ctx, Msdf.MUSIC, sx + SWATCH_W / 2f, sy + SWATCH_H / 2f, 10f, white(.95f * a));
+            if (i == chosen) RenderUtils.border(ctx, sx - 2f, sy - 2f, SWATCH_W + 4, SWATCH_H + 4, 8f, white(.95f * a), 1.3f);
+            else if (i == hover) RenderUtils.border(ctx, sx - 1.5f, sy - 1.5f, SWATCH_W + 3, SWATCH_H + 3, 7.5f, white(.5f * a));
+        }
+        int named = hover >= 0 ? hover : chosen;
+        String name = named == 0 ? tr("Auto: okładka piosenki, bez muzyki kolor motywu", "Auto: album art, accent color without music")
+                : backgroundName(named);
+        RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, fit(name, pickerW() - 22, .7f), x + 11, y + pickerH() - 11, white(.72f * a), .7f);
+        if (hover >= 0) ctx.requestCursor(CursorTypes.POINTING_HAND);
     }
 
     /** Mod Menu's list, when that mod is installed. */
@@ -216,18 +442,8 @@ public class GhostMenuScreen extends Screen {
         ctx.blurBeforeThisStratum();
     }
 
-    private void glass(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius, float alpha) {
-        if (Theme.background() == 0) {
-            Glass.solid(ctx, x, y, w, h, radius, alpha);
-        } else if (Theme.isBlur()) {
-            Glass.frost(ctx, x, y, w, h, radius, alpha, .42f);
-        } else if (GlassBackdrop.ready()) {
-            float bevel = Math.clamp(Math.min(w, h) * .34f, .5f, 16f);
-            Glass.menu(ctx, x, y, w, h, radius, Glass.tint(.20f), alpha, 14f, bevel);
-            RenderUtils.border(ctx, x, y, w, h, radius, Theme.withAlpha(0xFFFFFF, .10f * alpha));
-        } else {
-            RenderUtils.rounded(ctx, x, y, w, h, radius, Theme.withAlpha(0x101116, .62f * alpha));
-        }
+    private static void glass(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius, float alpha) {
+        MenuDraw.glass(ctx, x, y, w, h, radius, alpha);
     }
 
     private static int white(float alpha) {
@@ -262,7 +478,8 @@ public class GhostMenuScreen extends Screen {
         RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, "GhostVisuals", LEFT + 23, 30, white(intro), 1.2f);
 
         float top = listTop();
-        int hover = keyboard >= 0 ? keyboard : entryAt(mx, my);
+        int hover = keyboard >= 0 ? keyboard : picker ? -1 : entryAt(mx, my);
+        if (hover >= 0 && keyboard < 0 && entries.get(hover).active()) ctx.requestCursor(CursorTypes.POINTING_HAND);
         if (hover >= 0 && entries.get(hover).active()) {
             float ty = top + hover * ITEM + 1.5f;
             float tw = labelWidth(entries.get(hover)) + 34f;
@@ -290,12 +507,14 @@ public class GhostMenuScreen extends Screen {
         clock(ctx, intro);
         switcher(ctx, mx, my, intro);
         player(ctx, mx, my, intro);
+        resumeCard(ctx, mx, my, intro, ease);
         lyrics(ctx, intro, ease);
 
         RenderUtils.textRight(ctx, Msdf.Face.REGULAR, "GhostVisuals " + Version.get() + "  ·  Minecraft "
                 + SharedConstants.getCurrentVersion().name(), vw - 20, vh - 21, white(.45f * intro), .72f);
         RenderUtils.textRight(ctx, Msdf.Face.REGULAR, "Copyright Mojang AB. Do not distribute!",
                 vw - 20, vh - 11, white(.32f * intro), .66f);
+        drawPicker(ctx, mx, my, ease);
 
         ctx.pose().popMatrix();
         super.extractRenderState(ctx, mouseX, mouseY, delta);
@@ -323,15 +542,19 @@ public class GhostMenuScreen extends Screen {
         float x = LEFT - 13, y = vh - 34, w = 150, h = 21;
         glass(ctx, x, y, w, h, h / 2f, intro);
         boolean over = inside(mx, my, x, y, w, h);
+        int part = !over ? -1 : mx < x + 26 ? 0 : mx >= x + w - 26 ? 2 : 1;
+        if (part == 1 || picker) RenderUtils.rounded(ctx, x + 24, y + 2, w - 48, h - 4, (h - 4) / 2f, white(.11f * intro));
         RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, "‹", x + 12, y + h / 2f - .5f,
-                white((over && mx < x + w / 2f ? 1f : .5f) * intro), 1.2f);
+                white((part == 0 ? 1f : .5f) * intro), 1.2f);
         RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, "›", x + w - 12, y + h / 2f - .5f,
-                white((over && mx >= x + w / 2f ? 1f : .5f) * intro), 1.2f);
-        RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, tr("Tło: ", "Background: ")
-                + backgroundName(MenuOptions.background().getIndex()), x + w / 2f, y + h / 2f, white(.9f * intro), .82f);
+                white((part == 2 ? 1f : .5f) * intro), 1.2f);
+        RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, fit(tr("Tło: ", "Background: ")
+                + backgroundName(MenuOptions.background().getIndex()), w - 50, .82f), x + w / 2f, y + h / 2f,
+                white((part == 1 || picker ? 1f : .9f) * intro), .82f);
         boolean overClassic = inside(mx, my, x + w + 8, y, classicWidth(), h);
         RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, classicLabel(), x + w + 12, y + h / 2f,
                 white((overClassic ? .95f : .42f) * intro), .76f);
+        if (over || overClassic) ctx.requestCursor(CursorTypes.POINTING_HAND);
     }
 
     private String classicLabel() {
@@ -364,6 +587,10 @@ public class GhostMenuScreen extends Screen {
         for (int i = 0; i < 3; i++) {
             float cx = tx + 9 + i * 28;
             boolean over = inside(mx, my, cx - 10, y + 34, 20, 18);
+            if (over) {
+                RenderUtils.rounded(ctx, cx - 9, y + 34, 18, 18, 9f, white(.13f * intro));
+                ctx.requestCursor(CursorTypes.POINTING_HAND);
+            }
             RenderUtils.lucide(ctx, icons[i], cx, y + 43, i == 1 ? 13 : 11, white((over ? 1f : .66f) * intro));
         }
         double duration = media.duration();
@@ -479,15 +706,11 @@ public class GhostMenuScreen extends Screen {
     }
 
     private static String fit(String text, float room, float size) {
-        if (text == null) return "";
-        if (RenderUtils.stringWidth(Msdf.Face.MEDIUM, text) * size <= room) return text;
-        int n = text.length();
-        while (n > 1 && RenderUtils.stringWidth(Msdf.Face.MEDIUM, text.substring(0, n) + "...") * size > room) n--;
-        return text.substring(0, n).stripTrailing() + "...";
+        return MenuText.fit(Msdf.Face.MEDIUM, text, room, size);
     }
 
     private static void click() {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1f));
+        MenuDraw.click();
     }
 
     private void run(int i) {
@@ -501,6 +724,21 @@ public class GhostMenuScreen extends Screen {
         if (event.button() != 0) return super.mouseClicked(event, consumed);
         layout();
         double mx = event.x() / scale, my = event.y() / scale;
+        if (picker) {
+            int swatch = swatchAt(mx, my);
+            if (swatch >= 0) {
+                MenuOptions.background().setIndex(swatch);
+                click();
+                return true;
+            }
+            if (inside(mx, my, LEFT - 13, pickerY(), pickerW(), pickerH())) return true;
+            // the arrows still work while the picker is open, anything else only closes it
+            boolean arrows = inside(mx, my, LEFT - 13, vh - 34, 26, 21) || inside(mx, my, LEFT - 13 + 124, vh - 34, 26, 21);
+            if (!arrows) {
+                picker = false;
+                return true;
+            }
+        }
         int entry = entryAt(mx, my);
         if (entry >= 0) {
             run(entry);
@@ -508,7 +746,9 @@ public class GhostMenuScreen extends Screen {
         }
         float x = LEFT - 13, y = vh - 34;
         if (inside(mx, my, x, y, 150, 21)) {
-            MenuOptions.background().cycle(mx < x + 75 ? -1 : 1);
+            if (mx < x + 26) MenuOptions.background().cycle(-1);
+            else if (mx >= x + 124) MenuOptions.background().cycle(1);
+            else picker = true;
             click();
             return true;
         }
@@ -516,6 +756,13 @@ public class GhostMenuScreen extends Screen {
             click();
             classic = true;
             Minecraft.getInstance().setScreenAndShow(new TitleScreen());
+            return true;
+        }
+        List<Resume> resume = resumes();
+        int row = resumeAt(mx, my, resume.size());
+        if (row >= 0) {
+            click();
+            resume.get(row).open().run();
             return true;
         }
         MediaBridge media = MediaBridge.get();
@@ -541,6 +788,10 @@ public class GhostMenuScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
+        if (key == GLFW.GLFW_KEY_ESCAPE && picker) {
+            picker = false;
+            return true;
+        }
         if (key == GLFW.GLFW_KEY_DOWN || key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_TAB) {
             int step = key == GLFW.GLFW_KEY_UP ? -1 : 1;
             int i = keyboard;
