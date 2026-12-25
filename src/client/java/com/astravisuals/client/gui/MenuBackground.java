@@ -7,6 +7,8 @@ import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -21,7 +23,7 @@ import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fc;
 
-/** The living background of the main menu: blurred album art, a flow in the accent colour or an ambience sky. */
+/** The living background of the main menu: blurred album art, a flow in the accent colour or a photo that moves. */
 final class MenuBackground {
 
     private MenuBackground() {}
@@ -36,76 +38,103 @@ final class MenuBackground {
             .withPrimitiveTopology(PrimitiveTopology.QUADS)
             .build();
 
-    // zenith, horizon, star strength (percent) in the order of the ambience styles
-    private static final int[][] SKIES = {
-            {0x300D32, 0xFF9953, 30}, {0x030C24, 0x367787, 100}, {0xA9BCD1, 0xFFFCF6, 0}, {0x1D0B49, 0xC598EB, 95},
-            {0x825EA2, 0xFFD4C8, 35}, {0x103686, 0xB6F4FF, 55}, {0x060610, 0xB54939, 0}, {0x00416D, 0x84E9D1, 5},
-            {0x803035, 0xFFDF90, 10}, {0x020415, 0x26366A, 100}, {0x444587, 0xFFC8DB, 65}, {0x0C101A, 0x9299A8, 70}};
-    private static final int FLOW = 100;
+    private static final RenderPipeline PHOTO = RenderPipeline.builder()
+            .withLocation(Identifier.fromNamespaceAndPath("astravisuals", "pipeline/menu_photo"))
+            .withBindGroupLayout(BindGroupLayouts.MATRICES_PROJECTION)
+            .withVertexShader(Identifier.fromNamespaceAndPath("astravisuals", "core/menu_photo"))
+            .withFragmentShader(Identifier.fromNamespaceAndPath("astravisuals", "core/menu_photo"))
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+            .withVertexBinding(0, DefaultVertexFormat.ENTITY)
+            .withPrimitiveTopology(PrimitiveTopology.QUADS)
+            .build();
+
     private static final Identifier BLUR_ID = Identifier.fromNamespaceAndPath("astravisuals", "media/menu_blur");
     private static final Identifier SOFT_ID = Identifier.fromNamespaceAndPath("astravisuals", "media/menu_blur_soft");
 
     private static Identifier blurredFrom;
     private static boolean blurReady;
     private static float pulse;
-    /** The planet's current displacement, only while the main menu draws. */
-    private static PlanetPoke pushed;
-
-    /** @param choice index into {@code MenuOptions.BACKGROUNDS} */
-    static void draw(GuiGraphicsExtractor ctx, int width, int height, int choice) {
-        draw(ctx, width, height, choice, true);
-    }
-
-    /** True when this choice draws the ringed planet. */
-    static boolean hasPlanet(int choice) {
-        int id = choice - 2;
-        return id == 3 || id == 6 || id == 9 || id == 11;
-    }
-
-    static void draw(GuiGraphicsExtractor ctx, int width, int height, int choice, PlanetPoke poke) {
-        pushed = hasPlanet(choice) ? poke : null;
-        draw(ctx, width, height, choice, true);
-        pushed = null;
-    }
-
-    private static int last = -1;
+    /** What is on screen, what it covers while it fades in, and since when. */
+    private static int front = -1, back = -1;
     private static long changed;
+    private static float leanX, leanY;
+    private static long leaned;
 
-    /** Zenith and horizon of a choice, for the picker. */
+    /** Two colours of a choice without a photo, for the picker. */
     static int[] colours(int choice) {
-        if (choice >= 2) return new int[]{SKIES[choice - 2][0], SKIES[choice - 2][1]};
+        if (choice >= 2) return new int[]{Sky.previewColor(choice - 2, false) & 0xFFFFFF, Sky.previewColor(choice - 2, true) & 0xFFFFFF};
         int accent = Theme.isMono() ? 0x8E96A8 : Theme.accent() & 0xFFFFFF;
         return new int[]{Theme.mix(0xFF080910, 0xFF000000 | accent, .35f) & 0xFFFFFF, accent};
     }
 
-    static void draw(GuiGraphicsExtractor ctx, int width, int height, int choice, boolean planet) {
-        paint(ctx, width, height, choice, planet);
-        long now = System.nanoTime();
-        if (choice != last) {
-            // a new sky comes up out of the dark instead of jumping in
-            changed = last < 0 ? 0L : now;
-            last = choice;
-        }
-        float rest = changed == 0L || !Theme.guiAnimations() ? 0f : 1f - (now - changed) / 4.5e8f;
-        if (rest > 0f) ctx.fill(0, 0, width, height, Theme.withAlpha(0x05060A, .85f * rest * rest));
+    /** The small picture of a choice for the picker, or null while there is none. */
+    static Identifier thumb(int choice) {
+        return choice < 2 ? null : Photos.get("thumb/" + Sky.photoName(choice - 2));
     }
 
-    private static void paint(GuiGraphicsExtractor ctx, int width, int height, int choice, boolean planet) {
+    private static Identifier photo(int choice) {
+        return Photos.get("menu/" + Sky.photoName(choice - 2));
+    }
+
+    /** @param choice index into {@code MenuOptions.BACKGROUNDS} */
+    static void draw(GuiGraphicsExtractor ctx, int width, int height, int choice) {
+        long now = System.nanoTime();
+        boolean animate = Theme.guiAnimations();
+        lean(now, animate);
+        if (choice != front && (choice < 2 || photo(choice) != null)) {
+            // a new picture comes up over the old one, and only once it is there
+            back = front;
+            front = choice;
+            changed = now;
+        }
+        float shown = !animate ? 1f : Math.min(1f, (now - changed) / 5.5e8f);
+        shown = shown * shown * (3f - 2f * shown);
+        if (front < 0) {
+            ctx.fillGradient(0, 0, width, height, Theme.mix(0xFF05060A, 0xFF000000 | colours(choice)[0], .5f),
+                    Theme.mix(0xFF05060A, 0xFF000000 | colours(choice)[1], .35f));
+        } else if (front < 2) {
+            paint(ctx, width, height, front, 1f);
+            if (shown < 1f) ctx.fill(0, 0, width, height, Theme.withAlpha(0x05060A, .85f * (1f - shown)));
+        } else {
+            if (shown < 1f) {
+                if (back < 0) ctx.fill(0, 0, width, height, 0xFF05060A);
+                else paint(ctx, width, height, back, 1f);
+            }
+            paint(ctx, width, height, front, shown);
+        }
+    }
+
+    /** The near part of a photo leans a little after the pointer. */
+    private static void lean(long now, boolean animate) {
+        Minecraft mc = Minecraft.getInstance();
+        float dt = Math.min(.1f, (now - leaned) / 1e9f);
+        leaned = now;
+        float x = 0f, y = 0f;
+        if (animate) {
+            x = Math.clamp((float) (mc.mouseHandler.xpos() / Math.max(1, mc.getWindow().getScreenWidth())) * 2f - 1f, -1f, 1f);
+            y = 1f - Math.clamp((float) (mc.mouseHandler.ypos() / Math.max(1, mc.getWindow().getScreenHeight())) * 2f, 0f, 2f);
+        }
+        float k = 1f - (float) Math.exp(-dt * 3.2f);
+        leanX += (x - leanX) * k;
+        leanY += (y - leanY) * k;
+    }
+
+    private static void paint(GuiGraphicsExtractor ctx, int width, int height, int choice, float alpha) {
+        if (choice >= 2) {
+            Identifier photo = photo(choice);
+            if (photo == null) ctx.fill(0, 0, width, height, 0xFF05060A);
+            else picture(ctx, width, height, photo, choice - 2, alpha);
+            return;
+        }
         Identifier cover = choice == 0 ? coverBlur() : null;
         if (cover != null) {
             drawCover(ctx, width, height, cover);
-        } else if (choice >= 2) {
-            int[] s = SKIES[Math.min(SKIES.length - 1, choice - 2)];
-            sky(ctx, width, height, s[0], s[1], choice - 2 | (planet ? 0 : 32), s[2] / 100f);
-            // bright skies get a veil so the white letters stay readable
-            int h = s[1];
-            float lum = ((h >> 16 & 255) * .3f + (h >> 8 & 255) * .6f + (h & 255) * .1f) / 255f;
-            ctx.fill(0, 0, width, height, Theme.withAlpha(0x05060A, Math.max(0f, lum - .45f) * .65f));
         } else {
             boolean mono = Theme.isMono();
             int accent = mono ? 0x8E96A8 : Theme.accent() & 0xFFFFFF;
             int deep = Theme.mix(0xFF080910, 0xFF000000 | accent, mono ? .16f : .30f) & 0xFFFFFF;
-            sky(ctx, width, height, deep, accent, FLOW, 0f);
+            flow(ctx, width, height, deep, accent);
         }
     }
 
@@ -208,28 +237,32 @@ final class MenuBackground {
         return out;
     }
 
-    private static void sky(GuiGraphicsExtractor ctx, int width, int height, int zenith, int horizon, int id,
-                            float stars) {
+    private static void flow(GuiGraphicsExtractor ctx, int width, int height, int deep, int accent) {
+        int time = (int) (System.currentTimeMillis() / 20L % 32000L);
+        short packed = (short) ((accent >> 8 & 0xF800) | (accent >> 5 & 0x07E0) | (accent >> 3 & 0x1F));
+        add(ctx, width, height, 0xFF000000 | deep, packed, 0, 0, time, 1f, PIPELINE, TextureSetup.noTexture());
+    }
+
+    private static void picture(GuiGraphicsExtractor ctx, int width, int height, Identifier photo, int id, float alpha) {
+        // the colour carries the clock in milliseconds
+        int time = Theme.guiAnimations() ? (int) (System.currentTimeMillis() % 7_200_000L) : 1_000_000;
+        AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(photo);
+        add(ctx, width, height, id << 24 | time, 0, Math.round(leanX * 16384f), Math.round(leanY * 16384f), 0, alpha, PHOTO,
+                TextureSetup.singleTexture(texture.getTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)));
+    }
+
+    private static void add(GuiGraphicsExtractor ctx, int width, int height, int color, int packed, int leanX, int leanY,
+                            int time, float alpha, RenderPipeline pipeline, TextureSetup texture) {
         Matrix3x2f pose = new Matrix3x2f(ctx.pose());
         ScreenRectangle bounds = Sdf.clip(ctx, pose, 0, 0, width, height);
         if (bounds == null) return;
-        int time = (int) (System.currentTimeMillis() / 20L % 32000L);
-        PlanetPoke p = pushed;
-        int shiftX = p == null ? 0 : fixed(p.shiftX(height));
-        int shiftY = p == null ? 0 : fixed(p.shiftY(height));
-        float squash = p == null ? 0f : p.squash();
-        float spin = p == null ? 0f : (float) (Math.IEEEremainder(p.spin(), Math.PI * 2) / Math.PI);
-        ctx.guiRenderState.addGuiElement(new State(pose, width, height, id << 24 | zenith, horizon, time, stars,
-                shiftX, shiftY, squash, spin, ctx.scissorStack.peek(), bounds));
+        ctx.guiRenderState.addGuiElement(new State(pose, width, height, color, packed, leanX, leanY, time, alpha,
+                pipeline, texture, ctx.scissorStack.peek(), bounds));
     }
 
-    /** A small signed length as a short. */
-    private static int fixed(float value) {
-        return Math.clamp(Math.round(value * 16384f), -32000, 32000);
-    }
-
-    private record State(Matrix3x2fc pose, float w, float h, int color, int horizon, int time, float stars,
-                         int shiftX, int shiftY, float squash, float spin, ScreenRectangle scissorArea, ScreenRectangle bounds) implements GuiElementRenderState {
+    private record State(Matrix3x2fc pose, float w, float h, int color, int packed, int leanX, int leanY, int time,
+                         float alpha, RenderPipeline pipeline, TextureSetup textureSetup, ScreenRectangle scissorArea,
+                         ScreenRectangle bounds) implements GuiElementRenderState {
 
         @Override
         public void buildVertices(VertexConsumer vc) {
@@ -244,19 +277,9 @@ final class MenuBackground {
             vc.addVertexWith2DPose(pose, px, py)
                     .setColor(color)
                     .setUv(u, v)
-                    .setUv1((short) ((horizon >> 8 & 0xF800) | (horizon >> 5 & 0x07E0) | (horizon >> 3 & 0x1F)), shiftX)
-                    .setUv2(shiftY, time)
-                    .setNormal(stars, squash, spin);
-        }
-
-        @Override
-        public RenderPipeline pipeline() {
-            return PIPELINE;
-        }
-
-        @Override
-        public TextureSetup textureSetup() {
-            return TextureSetup.noTexture();
+                    .setUv1(packed, leanX)
+                    .setUv2(leanY, time)
+                    .setNormal(alpha, 0f, 0f);
         }
     }
 }

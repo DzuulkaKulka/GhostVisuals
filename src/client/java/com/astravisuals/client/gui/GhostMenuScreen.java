@@ -65,7 +65,6 @@ public class GhostMenuScreen extends Screen {
     private long last = System.nanoTime();
     private final long opened = System.nanoTime();
     private float scale = 1f, vw, vh;
-    private final PlanetPoke planet = new PlanetPoke();
     private String lyricLine = "", lyricBefore = "";
     private long lyricSince;
     private float lyricShown;
@@ -342,7 +341,7 @@ public class GhostMenuScreen extends Screen {
 
     // ---- choosing the background
 
-    private static final float SWATCH_W = 27f, SWATCH_H = 19f, SWATCH_GAP = 5f;
+    private static final float SWATCH_W = 36f, SWATCH_H = 25f, SWATCH_GAP = 5f;
     private boolean picker;
     private float pickerIn;
 
@@ -378,6 +377,8 @@ public class GhostMenuScreen extends Screen {
             float sx = x + 10 + i % 7 * (SWATCH_W + SWATCH_GAP), sy = y + 10 + i / 7 * (SWATCH_H + SWATCH_GAP);
             int[] c = MenuBackground.colours(i);
             RenderUtils.roundedGradient(ctx, sx, sy, SWATCH_W, SWATCH_H, 6f, Theme.withAlpha(c[0], a), Theme.withAlpha(c[1], a));
+            Identifier thumb = MenuBackground.thumb(i);
+            if (thumb != null) ImgSdf.draw(ctx, thumb, sx, sy, SWATCH_W, SWATCH_H, 6f, white(a));
             if (i == 0) RenderUtils.lucide(ctx, Msdf.MUSIC, sx + SWATCH_W / 2f, sy + SWATCH_H / 2f, 10f, white(.95f * a));
             if (i == chosen) RenderUtils.border(ctx, sx - 2f, sy - 2f, SWATCH_W + 4, SWATCH_H + 4, 8f, white(.95f * a), 1.3f);
             else if (i == hover) RenderUtils.border(ctx, sx - 1.5f, sy - 1.5f, SWATCH_W + 3, SWATCH_H + 3, 7.5f, white(.5f * a));
@@ -430,12 +431,13 @@ public class GhostMenuScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
-        MenuBackground.draw(ctx, width, height, MenuOptions.background().getIndex(), planet);
+        MenuBackground.draw(ctx, width, height, MenuOptions.background().getIndex());
         // soft shade behind the words
-        for (int i = 0; i < 40; i++) {
-            int x0 = Math.round(width * .55f * i / 40f), x1 = Math.round(width * .55f * (i + 1) / 40f);
-            float f = 1f - i / 40f;
-            ctx.fill(x0, 0, x1, height, Math.round(105f * f * f) << 24);
+        // one strip for every step of darkness, so no stripes show
+        for (int a = 105, x0 = 0; a > 0; a--) {
+            int x1 = Math.round(width * .55f * (1f - (float) Math.sqrt((a - .5f) / 105f)));
+            if (x1 > x0) ctx.fill(x0, 0, x1, height, a << 24);
+            x0 = Math.max(x0, x1);
         }
         // everything from here on sits above the copy that the glass looks through
         ctx.nextStratum();
@@ -465,10 +467,6 @@ public class GhostMenuScreen extends Screen {
             if (lastMouseX >= 0) keyboard = -1;
             lastMouseX = mouseX;
             lastMouseY = mouseY;
-        }
-
-        if (planetShown()) {
-            planet.update(mouseX, mouseY, width, height, animate ? dt : 0f);
         }
 
         ctx.pose().pushMatrix();
@@ -695,16 +693,6 @@ public class GhostMenuScreen extends Screen {
         return x + RenderUtils.stringWidth(Msdf.Face.MEDIUM, text) * size;
     }
 
-    private boolean planetShown() {
-        return MenuBackground.hasPlanet(MenuOptions.background().getIndex());
-    }
-
-    @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
-        planet.release();
-        return super.mouseReleased(event);
-    }
-
     private static String fit(String text, float room, float size) {
         return MenuText.fit(Msdf.Face.MEDIUM, text, room, size);
     }
@@ -776,11 +764,6 @@ public class GhostMenuScreen extends Screen {
                 click();
                 return true;
             }
-        }
-        if (planetShown() && planet.over(event.x(), event.y(), width, height)) {
-            planet.press(event.x(), event.y(), width, height);
-            click();
-            return true;
         }
         return super.mouseClicked(event, consumed);
     }

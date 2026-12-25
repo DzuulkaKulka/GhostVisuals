@@ -412,7 +412,7 @@ public abstract class GhostGridScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         int choice = MenuOptions.background().getIndex();
-        MenuBackground.draw(ctx, width, height, choice, false);
+        MenuBackground.draw(ctx, width, height, choice);
         ctx.fill(0, 0, width, height, 0x42000000);
         ctx.nextStratum();
         ctx.blurBeforeThisStratum();
