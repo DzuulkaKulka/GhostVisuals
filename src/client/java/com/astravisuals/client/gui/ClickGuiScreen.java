@@ -680,6 +680,8 @@ public class ClickGuiScreen extends Screen {
             boolean sky = Sky.isStyle(m);
             if (sky) RenderUtils.roundedGradient(ctx, x + 11f, iy + 6f, 12f, 12f, 6f,
                     m(Sky.previewColor(i, false)), m(Sky.previewColor(i, true)));
+            Identifier dot = sky ? Photos.get("dot/" + Sky.photoName(i)) : null;
+            if (dot != null) ImgSdf.draw(ctx, dot, x + 10f, iy + 5f, 14f, 14f, 7f, m(0xFFFFFFFF));
             RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, m.optionAt(i), x + (sky ? 31f : 14f),
                     iy + itemH / 2f, m(ink), s(12f));
             if (selected) {

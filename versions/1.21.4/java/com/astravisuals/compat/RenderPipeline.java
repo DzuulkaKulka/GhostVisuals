@@ -61,6 +61,13 @@ public final class RenderPipeline {
         end();
     }
 
+    /** The same with one smooth texture. */
+    public void run(String sampler, int texture, Runnable draw) {
+        begin(Map.of(sampler, new Bound(texture, Gpu.getSamplerCache().getClampToEdge(FilterMode.LINEAR))), Map.of());
+        draw.run();
+        end();
+    }
+
     /** Turns the program on, with its state, textures and blocks. */
     void begin(Map<String, Bound> textures, Map<String, GpuBuffer> buffers) {
         if (program == 0 && !broken) load();

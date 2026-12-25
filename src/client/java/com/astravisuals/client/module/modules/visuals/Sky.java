@@ -3,6 +3,7 @@ package com.astravisuals.client.module.modules.visuals;
 import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.astravisuals.client.gui.Photos;
 import com.astravisuals.client.module.Category;
 import com.astravisuals.client.module.Module;
 import com.astravisuals.client.module.setting.BooleanSetting;
@@ -10,6 +11,7 @@ import com.astravisuals.client.module.setting.ColorSetting;
 import com.astravisuals.client.module.setting.ModeSetting;
 import com.astravisuals.client.module.setting.NumberSetting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 //#if 26.2 1.21.11
@@ -19,28 +21,31 @@ import net.minecraft.world.level.dimension.DimensionType;
 //#endif
 
 import java.util.Arrays;
+import java.util.Locale;
 
 public final class Sky extends Module {
     // Configs store the style index. Append new entries to preserve saved selections.
+    // Zenith and horizon are measured from the photo of the same name, so the fog meets it without an edge.
     private record Style(String name, int zenith, int horizon, int clouds, float stars) {}
     private static final Style[] STYLES = {
-        new Style("Fire",      0x300D32, 0xFF9953, 0xFFC085, 0.30f),
-        new Style("Boreal",    0x030C24, 0x367787, 0x578893, 1.00f),
-        new Style("White",     0xA9BCD1, 0xFFFCF6, 0xFFFFFF, 0.00f),
-        new Style("Amethyst",  0x1D0B49, 0xC598EB, 0xCCA5F6, 0.95f),
-        new Style("Sakura",    0x825EA2, 0xFFD4C8, 0xFFE0EE, 0.35f),
-        new Style("Glacier",   0x103686, 0xB6F4FF, 0xDCFFFF, 0.55f),
-        new Style("Eclipse",   0x060610, 0xB54939, 0x613144, 0.00f),
-        new Style("Lagoon",    0x00416D, 0x84E9D1, 0xC3FFF3, 0.05f),
-        new Style("Honey",     0x803035, 0xFFDF90, 0xFFF0B7, 0.10f),
-        new Style("Midnight",  0x020415, 0x26366A, 0x3D487E, 1.00f),
-        new Style("Opal",      0x444587, 0xFFC8DB, 0xE2E0FF, 0.65f),
-        new Style("Graphite",  0x0C101A, 0x9299A8, 0xACB3C0, 0.70f)
+        new Style("Fire",      0x4A3C57, 0xB86641, 0xE0A080, 0.00f),
+        new Style("Boreal",    0x0F1A22, 0x3E525E, 0x578893, 0.80f),
+        new Style("White",     0xBBC3CF, 0xDCD6CD, 0xFFFFFF, 0.00f),
+        new Style("Amethyst",  0x1D1F3E, 0xA08CA4, 0xCCA5F6, 0.55f),
+        new Style("Sakura",    0x71667F, 0xCE9B88, 0xFFE0EE, 0.00f),
+        new Style("Glacier",   0x0D365F, 0xC3D6E1, 0xFFFFFF, 0.00f),
+        new Style("Eclipse",   0x070A13, 0x3F2620, 0x3A2A30, 0.55f),
+        new Style("Lagoon",    0x2F678E, 0xAAAB9F, 0xFFFFFF, 0.00f),
+        new Style("Honey",     0x5F3B30, 0xCA9251, 0xFFE0A7, 0.00f),
+        new Style("Midnight",  0x060D18, 0x1E3649, 0x3D487E, 1.00f),
+        new Style("Opal",      0x505778, 0xD4C4C6, 0xF2EAFF, 0.00f),
+        new Style("Graphite",  0x121417, 0x535658, 0x8C9098, 0.00f)
     };
     public static final RenderPipeline PIPELINE = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
             .withLocation(Identifier.fromNamespaceAndPath("astravisuals", "pipeline/sky"))
             .withVertexShader(Identifier.fromNamespaceAndPath("astravisuals", "core/sky"))
             .withFragmentShader(Identifier.fromNamespaceAndPath("astravisuals", "core/sky"))
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
             .withVertexBinding(0, DefaultVertexFormat.POSITION)
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLE_FAN).build();
 
@@ -126,11 +131,40 @@ public final class Sky extends Module {
         return active() ? instance.darkness.get() : 0f;
     }
 
-    // Only the sky disc uses this packed colour. Its opaque shader reads the style from alpha.
+    private static String shown;
+
+    /** The name of a style's photo: {@code photos/sky/<name>.jpg}, {@code photos/dot/<name>.jpg}. */
+    public static String photoName(int index) {
+        return STYLES[index].name().toLowerCase(Locale.ROOT);
+    }
+
+    /** The photo to draw on the sky disc, or null: no custom sky, or not read yet. A new style waits behind the old one. */
+    public static Identifier photo() {
+        if (!skyOn()) return null;
+        String wanted = photoName(instance.style.getIndex());
+        Identifier id = Photos.get("sky/" + wanted);
+        if (id != null) {
+            shown = wanted;
+            return id;
+        }
+        return shown == null ? null : Photos.get("sky/" + shown);
+    }
+
+    // Only the sky disc uses this packed colour. Its opaque shader reads the style and its stars from alpha.
+    // Black means: meet the fog at the horizon. With a fog colour of the user's own the photo keeps its horizon instead.
     public static int disc(int original) {
         if (!skyOn()) return original;
-        int id = instance.style.getIndex();
-        return (id << 24) | STYLES[id].zenith();
+        if (photo() == null) return 0xFF000000 | STYLES[instance.style.getIndex()].zenith();
+        int id = 0;
+        for (int i = 0; i < STYLES.length; i++) if (photoName(i).equals(shown)) id = i;
+        // coloured stars are the game's own ones, the small ones in the shader are white
+        float small = instance.starColor.isAuto() ? STYLES[id].stars() * instance.stars.get() : 0f;
+        return (Math.round(small * 15f) << 4 | id) << 24 | (instance.fogColor.isAuto() ? 0 : STYLES[id].horizon());
+    }
+
+    /** The photos have a light of their own, so the game's square sun and moon stay away. */
+    public static boolean hidesSun() {
+        return skyOn();
     }
 
     public static float rainLevel(float original) {
@@ -177,7 +211,7 @@ public final class Sky extends Module {
         }
         if (custom) {
             if (key == EnvironmentAttributes.CLOUD_COLOR) return instance.clouds.get() ? 0xFF000000 | s.clouds() : 0;
-            if (key == EnvironmentAttributes.STAR_BRIGHTNESS) return s.stars() * instance.stars.get();
+            if (key == EnvironmentAttributes.STAR_BRIGHTNESS) return s.stars() * .55f * instance.stars.get();
             if (key == EnvironmentAttributes.SUNRISE_SUNSET_COLOR) return 0;
         }
         return null;
@@ -203,7 +237,7 @@ public final class Sky extends Module {
 //$     }
 //$
 //$     public static float starBrightness(float original) {
-//$         return skyOn() ? STYLES[instance.style.getIndex()].stars() * instance.stars.get() : original;
+//$         return skyOn() ? STYLES[instance.style.getIndex()].stars() * .55f * instance.stars.get() : original;
 //$     }
 //#endif
 

@@ -137,7 +137,7 @@ public final class GhostSkin {
 
     private static void background(GuiGraphicsExtractor ctx, int width, int height) {
         int choice = MenuOptions.background().getIndex();
-        MenuBackground.draw(ctx, width, height, choice, false);
+        MenuBackground.draw(ctx, width, height, choice);
         ctx.fill(0, 0, width, height, 0x5C000000);
         ctx.nextStratum();
         ctx.blurBeforeThisStratum();
