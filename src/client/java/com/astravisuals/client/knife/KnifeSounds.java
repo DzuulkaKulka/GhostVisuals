@@ -20,7 +20,7 @@ final class KnifeSounds {
 	static void play(String animation) {
 		stop();
 		last = animation;
-		if (volume <= 0 || animation.equals("idle") || animation.startsWith("attack_")) {
+		if (volume <= 0 || animation.equals("idle")) {
 			return;
 		}
 		playing = new SimpleSoundInstance(Knife.id(animation), SoundSource.PLAYERS, volume, 1.0F, SoundInstance.createUnseededRandom(),
