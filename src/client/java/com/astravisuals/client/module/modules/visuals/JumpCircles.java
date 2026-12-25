@@ -6,6 +6,8 @@ import com.astravisuals.client.module.setting.BooleanSetting;
 import com.astravisuals.client.module.setting.ColorSetting;
 import com.astravisuals.client.module.setting.ModeSetting;
 import com.astravisuals.client.module.setting.NumberSetting;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
@@ -23,13 +25,15 @@ import java.util.Map;
 
 /** A circle spreading on the ground from where somebody jumped. It lies on the blocks, also over steps and slabs. */
 public final class JumpCircles extends Module {
-    private static final int SPIKES = 3, RUNE = 4;
+    private static final int SPIKES = 3, RUNE = 4, BLOCKS = 8;
+    /** The circle of blocks is wider, a ring needs a few of them to look round. */
+    private static final float BLOCKS_WIDER = 2.5f;
     /** Ground is looked up every half a block. */
     private static final float CELL = 0.5f;
     private static final int MAX_CIRCLES = 40;
 
     private final ModeSetting style = add(new ModeSetting("Style",
-            new String[]{"Ring", "Double", "Disc", "Spikes", "Magic circle", "Ripples", "Hexagons", "Flower"}, 0));
+            new String[]{"Ring", "Double", "Disc", "Spikes", "Magic circle", "Ripples", "Hexagons", "Flower", "Blocks"}, 0));
     private final ColorSetting color = add(new ColorSetting("Color"));
     private final ColorSetting second = add(new ColorSetting("Second color"));
     private final NumberSetting radius = add(new NumberSetting("Size", 1.4f, 0.6f, 3f, 0.1f));
@@ -39,7 +43,11 @@ public final class JumpCircles extends Module {
     private final BooleanSetting others = add(new BooleanSetting("Other players too", false));
 
     /** The ground around one jump: heights relative to it, NaN where there is nothing to lie on. */
-    private record Circle(Vec3 at, long born, int seed, int side, float startX, float startZ, float[] ground) {}
+    private record Circle(Vec3 at, long born, int seed, int side, float startX, float startZ, float[] ground,
+                          int mode, float size, List<Painted> blocks) {}
+
+    /** A block that changes colour when the circle gets to it, {@code away} from the middle (0..1). */
+    private record Painted(BlockTint block, float away, float angle) {}
 
     private final List<Circle> circles = new ArrayList<>();
     private final Map<Integer, Vec3> grounded = new HashMap<>();
@@ -85,7 +93,9 @@ public final class JumpCircles extends Module {
     }
 
     private void spawn(ClientLevel level, Vec3 at) {
-        float reach = radius.get() / 0.84f;
+        int mode = style.getIndex();
+        float size = mode == BLOCKS ? radius.get() * BLOCKS_WIDER : radius.get();
+        float reach = size / 0.84f;
         float startX = (float) (Math.floor((at.x - reach) / CELL) * CELL - at.x);
         float startZ = (float) (Math.floor((at.z - reach) / CELL) * CELL - at.z);
         int side = (int) Math.ceil(reach * 2 / CELL) + 1;
@@ -97,7 +107,36 @@ public final class JumpCircles extends Module {
             }
         }
         if (circles.size() >= MAX_CIRCLES) circles.removeFirst();
-        circles.add(new Circle(at, System.nanoTime(), counter++, side, startX, startZ, ground));
+        circles.add(new Circle(at, System.nanoTime(), counter++, side, startX, startZ, ground,
+                mode, size, mode == BLOCKS ? paint(level, at, size) : List.of()));
+    }
+
+    /** The blocks on top of the ground inside the circle. */
+    private static List<Painted> paint(ClientLevel level, Vec3 at, float size) {
+        List<Painted> blocks = new ArrayList<>();
+        for (int x = (int) Math.floor(at.x - size); x <= Math.floor(at.x + size); x++) {
+            for (int z = (int) Math.floor(at.z - size); z <= Math.floor(at.z + size); z++) {
+                double dx = x + 0.5 - at.x, dz = z + 0.5 - at.z, away = Math.sqrt(dx * dx + dz * dz);
+                if (away > size) continue;
+                BlockPos ground = ground(level, x, z, at.y);
+                if (ground == null) continue;
+                BlockTint block = new BlockTint(level, ground);
+                if (!block.isEmpty()) blocks.add(new Painted(block, (float) (away / size), (float) (Math.atan2(dz, dx) / WorldFx.TAU)));
+            }
+        }
+        return blocks;
+    }
+
+    /** The block one could stand on in this column, null for walls and holes. */
+    private static BlockPos ground(ClientLevel level, int x, int z, double y) {
+        int feet = (int) Math.floor(y + 0.01);
+        for (int by = feet + 1; by >= feet - 3; by--) {
+            BlockPos pos = new BlockPos(x, by, z);
+            var shape = level.getBlockState(pos).getCollisionShape(level, pos);
+            if (shape.isEmpty()) continue;
+            return by + shape.max(Direction.Axis.Y) > y + 1.05 ? null : pos;
+        }
+        return null;
     }
 
     /** The top of what one could stand on at this spot, at most one block up or one and a half down. */
@@ -125,13 +164,39 @@ public final class JumpCircles extends Module {
         circles.removeIf(c -> now - c.born > life);
         if (circles.isEmpty()) return;
         List<Circle> copy = List.copyOf(circles);
+        if (copy.stream().anyMatch(c -> c.mode == BLOCKS)) {
+            ctx.submitNodeCollector().submitCustomGeometry(ctx.poseStack(), BlockTint.TYPE, (pose, vc) -> {
+                for (Circle circle : copy) repaint(pose, vc, circle, (float) ((now - circle.born) / life));
+            });
+        }
         WorldFx.submit(ctx, fx -> {
             for (Circle circle : copy) draw(fx, circle, (float) ((now - circle.born) / life));
         });
     }
 
+    /** The colour runs outwards from block to block; each one flashes, keeps it for a moment and goes back to normal. */
+    private void repaint(PoseStack.Pose pose, VertexConsumer vc, Circle circle, float t) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) return;
+        boolean rainbow = color.get() == ColorSetting.RAINBOW;
+        int first = WorldFx.color(color, 0), other = WorldFx.second(second, first, 0);
+        for (Painted painted : circle.blocks) {
+            // the wave slows down towards the edge
+            float start = 0.5f * painted.away * (0.55f + 0.45f * painted.away);
+            float own = (t - start) / 0.48f;
+            if (own <= 0 || own >= 1) continue;
+            // broken or replaced in the meantime
+            if (level.getBlockState(painted.block.pos) != painted.block.state) continue;
+            float leave = Math.max(0, (own - 0.3f) / 0.7f);
+            float alpha = Math.min(1, own * 9) * (1 - leave * leave * (3 - 2 * leave)) * 0.94f;
+            float heat = Math.min(1, own * 9) * (float) Math.pow(1 - own, 5);
+            int rgb = rainbow ? WorldFx.color(color, painted.away * 0.5f + painted.angle) : WorldFx.mix(first, other, painted.away);
+            painted.block.draw(pose, vc, WorldDraw.relative(Vec3.atLowerCornerOf(painted.block.pos)), alpha, heat, rgb);
+        }
+    }
+
     private void draw(WorldFx fx, Circle circle, float t) {
-        int mode = style.getIndex();
+        int mode = circle.mode;
         float slow = 1 - t;
         float grow = 1 - slow * slow * slow;
         // the magic circle opens quickly and then stays for a while
@@ -146,7 +211,12 @@ public final class JumpCircles extends Module {
         float far = fx.at.length();
         // further away the depth buffer is coarser, so the picture has to float a little higher
         float lift = 0.012f + far * 0.0016f;
-        float reach = radius.get() / 0.84f;
+        if (mode == BLOCKS) {
+            if (sparks.get() && far < 24) sparks(fx, circle, Math.min(1, t * 1.3f), Math.min(1, t * 2), first, other, rainbow);
+            fx.fade = 1;
+            return;
+        }
+        float reach = circle.size / 0.84f;
         fx.second(other).shape(WorldFx.CIRCLE + mode + (rainbow ? 100 : 0), grow, spin, t);
         for (int i = 0; i < circle.side; i++) {
             for (int j = 0; j < circle.side; j++) {
@@ -170,7 +240,7 @@ public final class JumpCircles extends Module {
     /** Blades of light standing on the ring. */
     private void crown(WorldFx fx, Circle circle, float t, float grow, float spin, int first, int other, boolean rainbow) {
         int blades = 32;
-        float r = radius.get() * grow;
+        float r = circle.size * grow;
         for (int i = 0; i < blades; i++) {
             float a = WorldFx.TAU * i / blades - spin * WorldFx.TAU * 0.5f;
             float x = (float) Math.cos(a) * r, z = (float) Math.sin(a) * r;
@@ -185,11 +255,11 @@ public final class JumpCircles extends Module {
     }
 
     private void sparks(WorldFx fx, Circle circle, float t, float grow, int first, int other, boolean rainbow) {
-        int count = Math.round(10 + radius.get() * 6);
+        int count = Math.round(10 + circle.size * 6);
         for (int i = 0; i < count; i++) {
             int seed = circle.seed * 131 + i * 7;
             float a = WorldFx.TAU * WorldFx.hash(seed), speed = WorldFx.hash(seed + 1);
-            float r = radius.get() * grow * (0.72f + 0.34f * speed);
+            float r = circle.size * grow * (0.72f + 0.34f * speed);
             float x = (float) Math.cos(a) * r, z = (float) Math.sin(a) * r;
             float ground = groundAt(circle, x, z);
             if (Float.isNaN(ground)) ground = 0;
