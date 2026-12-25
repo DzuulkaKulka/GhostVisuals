@@ -18,7 +18,7 @@ A client-side **Fabric** mod for **Minecraft 26.2, 1.21.11 and 1.21.4** (one jar
 - **Skin Changer**: custom skin and capes (including transparent ones), visible only to you.
 - **Name Changer**: shows a different nickname for you on your screen.
 - **Kill Effects**: what happens to players you see die: a glowing angel, lightning, a ghost, a ragdoll or a blocky chess bishop that flies in from afar and knocks them into a ragdoll.
-- **KnifeChanger**: your sword looks and moves like a karambit, a butterfly knife or an M9 Bayonet, with your own skin on the hand, 11 styles, and draw and inspect sounds.
+- **KnifeChanger**: your sword looks and moves like a karambit, a butterfly knife or an M9 Bayonet, with your own skin on the hand, 11 styles, and draw, inspect and attack sounds.
 - **Hit Sounds**: separate sounds for hits, crits and sweeps, with custom `.ogg` support.
 - **Fake Player**: a client-side dummy to practise on.
 - **Combat and Scoreboard**: combat timer next to the Dynamic Island and a glass scoreboard.
@@ -57,6 +57,7 @@ Building needs Java 25. The jar in `build/libs/` works on every supported Minecr
 
 - Karambit: [model by Yukio (Sketchfab)](https://sketchfab.com/3d-models/karambit-cs2-reference-73735690ee6347c08df1484f258745d8), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified.
 - M9 Bayonet: [model by lokeig (Sketchfab)](https://sketchfab.com/3d-models/m9-bayonet-0abbb362974247478e99fefdea086cea), [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), modified. Noncommercial use only.
+- Menu photos enlarged with [4xBHI_dat2_real by Philip Hofmann](https://github.com/Phhofm/models/releases/tag/4xBHI_dat2_real), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## License
 

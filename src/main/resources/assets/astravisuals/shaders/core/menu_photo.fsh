@@ -70,13 +70,21 @@ vec2 petal(float n, vec2 move, float size) {
 }
 
 /** The bright edges of the waves in the photo itself catch the light one after another. */
-float crest(vec2 at, float light, float edge) {
-    vec2 o = vec2(.004,.009);
+float crest(vec2 at, float edge) {
+    vec2 o = vec2(.004,.009), e = vec2(.0007,.0012); // the crest itself is read softly too, or its rim turns into hard white dots
+    vec3 here = texture(Sampler0,at+e).rgb + texture(Sampler0,at-e).rgb + texture(Sampler0,at+vec2(e.x,-e.y)).rgb + texture(Sampler0,at+vec2(-e.x,e.y)).rgb;
     vec3 round4 = texture(Sampler0,at+vec2(0.,o.y)).rgb + texture(Sampler0,at-vec2(0.,o.y)).rgb
                 + texture(Sampler0,at+vec2(o.x,0.)).rgb + texture(Sampler0,at-vec2(o.x,0.)).rgb;
-    float rise = smoothstep(.012, edge, light - dot(round4,vec3(.3,.6,.1))*.25);
+    float rise = smoothstep(0.0, edge, dot(here-round4,vec3(.3,.6,.1))*.25);
     float twinkle = noise(at*vec2(46.,90.)+vec2(time*.55,-time*.8))*noise(at*vec2(21.,34.)-vec2(time*.35,time*.2));
-    return rise*smoothstep(.22,.55,twinkle);
+    return rise*rise*smoothstep(.18,.60,twinkle);
+}
+
+/** The photo itself. In a small window it is shrunk, and then four samples per pixel keep fine twigs and grass from flickering. */
+vec3 photo(vec2 at, vec2 dx, vec2 dy, float shrink) {
+    if (shrink < 1.15) return texture(Sampler0, at).rgb;
+    vec2 a = dx*.125 + dy*.375, b = dx*.375 - dy*.125;
+    return (texture(Sampler0, at+a).rgb + texture(Sampler0, at-a).rgb + texture(Sampler0, at+b).rgb + texture(Sampler0, at-b).rgb)*.25;
 }
 
 void main() {
@@ -86,6 +94,8 @@ void main() {
     float line = id==0 ? .62 : id==1 ? .50 : id==2 ? .55 : id==7 ? .58 : id==8 ? .30 : id==9 ? .80 : id==10 ? .24 : id==11 ? .62 : .60;
     vec2 p = screenPos/max(aspect/WIDE, 1.0)*0.94*(1.0 + 0.012*sin(time*0.05));
     vec2 uv = vec2(0.5 + 0.5*p.x/WIDE, 0.5 - 0.5*p.y);
+    vec2 dx = dFdx(uv), dy = dFdy(uv);
+    float shrink = abs(dy.y)*float(textureSize(Sampler0, 0).y);
     float near = smoothstep(line, 1.05, uv.y);
     if (id==3 || id==5) near = smoothstep(0.25, 1.0, length((uv-vec2(.62,.55))*vec2(1.0,1.2))*1.5); // caves: the walls are near
     uv += vec2(lean.x,-lean.y)*(0.004 + 0.012*near);
@@ -108,15 +118,14 @@ void main() {
     if (id==4) at += 0.0016*vec2(sin(time*0.8+uv.y*7.0+uv.x*5.0), cos(time*0.65+uv.x*8.0))*smoothstep(.12,.42,abs(uv.x-.47));
     if (id==1) at.y += 0.008*sin(uv.x*11.0+time*0.22)*sin(uv.x*6.0-time*0.13)*(1.0-smoothstep(.22,.38,uv.y));
 
-    vec3 col = texture(Sampler0, at).rgb;
     float slide = id==0 ? .022 : id==6 ? .020 : id==10 ? .02 : id==8 ? .015 : 0.0;
-    if (slide > 0.0) { // clouds: two copies take turns
+    if (slide > 0.0) { // clouds drift slowly there and back, as one picture, so they stay sharp
         float top = id==0 ? .42 : id==6 ? .40 : id==10 ? .17 : .12;
         float amount = slide*(1.0-smoothstep(top*.6, top, uv.y));
         if (id==6) amount *= smoothstep(.09,.24,length((uv-vec2(.5,.198))*vec2(WIDE,1.0)));
-        float turn = fract(time/50.0), other = fract(turn+.5);
-        col = mix(texture(Sampler0, at+vec2(amount*(other-.5),0.)).rgb, texture(Sampler0, at+vec2(amount*(turn-.5),0.)).rgb, 1.-abs(turn*2.-1.));
+        at.x += amount*.6*sin(time*.07);
     }
+    vec3 col = photo(at, dx, dy, shrink);
     float light = dot(col, vec3(.3,.6,.1));
 
     if (id==0) {
@@ -137,6 +146,7 @@ void main() {
         vec2 cell = floor(uv*vec2(260.,146.));
         float gem = smoothstep(.10,.26,min(col.r,col.b)-col.g*.95)*smoothstep(.25,.6,light+.15);
         float spark = pow(max(0., sin(time*(.6+hash(cell+2.)*1.1)+hash(cell)*6.28)), 24.);
+        spark *= (1.0-smoothstep(.05, .5, length(fract(uv*vec2(260.,146.))-.5))); // round, not a square
         col += vec3(.85,.65,1.)*gem*(spark*1.3*step(.72,hash(cell+8.))+.10*sin(time*.7+uv.x*9.));
         float glow = exp(-8.*length((uv-vec2(.665,.50))*vec2(1.3,1.6)));
         col += vec3(.50,.38,.78)*glow*(.10+.40*mist(uv*vec2(7.,6.)+vec2(-time*.05,time*.02)))*.5;
@@ -152,7 +162,7 @@ void main() {
         float r = length((uv-vec2(.5,.198))*vec2(WIDE,1.0));
         col += vec3(1.,.88,.72)*exp(-r*22.)*(.10+.07*sin(time*.4));
     } else if (id==7) {
-        col += col*vec3(1.0,1.15,1.1)*crest(at,light,.09)*wave*1.5;
+        col += col*vec3(1.0,1.15,1.1)*crest(at,.17)*wave*1.1*(1.0-.5*light);
     } else if (id==8) {
         col += vec3(1.,.80,.45)*exp(-2.6*length((uv-vec2(.02,.08))*vec2(1.4,1.)))*(.16+.05*sin(time*.3));
         col += vec3(1.,.86,.55)*(specks(6., vec2(.022,.010), .0050, .28, .04)*.5+specks(11., vec2(.014,.016), .0028, .35, .03))*.55;
@@ -174,7 +184,7 @@ void main() {
         float haze = mist(vec2(uv.x*4.0-time*.02, uv.y*14.0));
         col += vec3(.16,.21,.28)*box(uv.y,.86,.97,.05)*smoothstep(.40,.8,haze)*.35;
     } else if (id==10) {
-        col += col*vec3(1.1,1.0,.98)*crest(at,light,.07)*wave*.9;
+        col += col*vec3(1.1,1.0,.98)*crest(at,.15)*wave*.6*(1.0-.5*light);
     } else if (id==11) {
         float haze = mist(vec2(uv.x*3.5-time*.04, uv.y*9.0+time*.008));
         col += vec3(.42,.46,.50)*box(uv.y,.48,.80,.10)*smoothstep(.42,.85,haze)*.24;
