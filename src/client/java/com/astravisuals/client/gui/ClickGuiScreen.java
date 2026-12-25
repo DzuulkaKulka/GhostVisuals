@@ -193,10 +193,23 @@ public class ClickGuiScreen extends Screen {
     private List<ConfigInfo> configInfos = new ArrayList<>();
     private long configsRefreshed;
     private long dirtyChecked;
-    private String deleteArmed;
-    private long deleteArmedNanos;
     private boolean configDirty;
-    private String configInput = "";
+    private static final int F_NAME = 0, F_CODE = 1, F_RENAME = 2;
+    /** Text of the new-name, share-code and rename fields; {@link #cfgField} is the one being typed in. */
+    private final String[] cfgText = {"", "", ""};
+    private int cfgField;
+    private static final int ASK_NONE = 0, ASK_DELETE = 1, ASK_SWITCH = 2, ASK_RENAME = 3;
+    /** The row that waits for an answer, and what it asks. */
+    private String cfgAskName = "";
+    private int cfgAsk;
+    /** The config shared last and its code, shown in its row. */
+    private String cfgSharedName = "";
+    private String cfgSharedCode = "";
+    private String cfgHint = "";
+    private long cfgDrawnNanos;
+    /** What can be clicked in the last drawn frame. */
+    private record CfgHit(float[] r, Runnable action) {}
+    private final List<CfgHit> cfgHits = new ArrayList<>();
     private boolean configInputFocused;
     private String configMsg = "";
     private boolean configMsgError;
@@ -1426,6 +1439,9 @@ public class ClickGuiScreen extends Screen {
             for (CardLayout card : cards) if (card.module.isEnabled()) enabled++;
             RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, enabled + " active", after, 121f, m(TEXT_2), s(14f));
             drawFilterChips(ctx, mx, my, dt);
+        } else {
+            RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, "One config holds all your modules, HUD and colors",
+                    after, 121f, m(TEXT_2), s(14f));
         }
 
         // search
@@ -1977,8 +1993,12 @@ public class ClickGuiScreen extends Screen {
     // Configs view
     // ═════════════════════════════════════════════════════════════════
 
-    private static final float CFG_ROW = 52f;
-    private static final float CFG_GAP = 8f;
+    private static final float CFG_ROW = 48f;
+    private static final float CFG_GAP = 6f;
+    private static final float CFG_NOW_H = 58f;
+    private static final float CFG_NEW_H = 90f;
+    private static final float CFG_LIST = CFG_NOW_H + CFG_GAP + CFG_NEW_H + 32f;
+    private static final float CFG_BTN = 28f;
 
     private boolean isConfigsView() {
         return nav == configsNav() && searchQuery.isEmpty();
@@ -2004,165 +2024,249 @@ public class ClickGuiScreen extends Screen {
     }
 
     private float cfgRowY(int i) {
-        return cfgY0() + 2f * (CFG_ROW + CFG_GAP) + 28f + i * (CFG_ROW + CFG_GAP);
+        return cfgY0() + CFG_LIST + i * (CFG_ROW + CFG_GAP);
     }
 
     private float cfgContentHeight() {
-        return 2f * (CFG_ROW + CFG_GAP) + 28f + configInfos.size() * (CFG_ROW + CFG_GAP) - CFG_GAP;
+        return CFG_LIST + configInfos.size() * (CFG_ROW + CFG_GAP) - CFG_GAP;
     }
 
-    private float[] cfgInputRect() {
-        return new float[]{gridX + 14f, cfgY0() + CFG_ROW + CFG_GAP + 11f, gridW - 28f - 92f - 76f, 30f};
-    }
-
-    private float[] cfgImportRect() {
-        return new float[]{gridX + gridW - 14f - 80f - 76f, cfgY0() + CFG_ROW + CFG_GAP + 11f, 72f, 30f};
-    }
-
-    private float[] cfgShareRect(int i, boolean hasDelete) {
-        float[] m = cfgMainRect(i, hasDelete);
-        return new float[]{m[0] - 8f - 56f, m[1], 56f, 28f};
+    private static String cfgLabel(String name) {
+        return ConfigManager.DEFAULT.equals(name) ? "Default" : name;
     }
 
     /** Runs a cloud result on the game thread. */
-    private void cloudDone(com.astravisuals.client.config.CloudConfigs.Result r, boolean isLoad, String nameBase) {
+    private void cloudDone(com.astravisuals.client.config.CloudConfigs.Result r, String shared) {
         Minecraft.getInstance().execute(() -> {
-            if (!isLoad) {
-                if (!r.error() && r.code() != null) Minecraft.getInstance().keyboardHandler.setClipboard(r.code());
-                toast(r.message(), r.error());
-                return;
-            }
             if (r.error()) {
                 toast(r.message(), true);
                 return;
             }
+            if (shared != null) {
+                Minecraft.getInstance().keyboardHandler.setClipboard(r.code());
+                cfgSharedName = shared;
+                cfgSharedCode = r.code();
+                toast("Code " + r.code() + " copied. Send it to a friend", false);
+                return;
+            }
             String name = ConfigManager.importText("Cloud " + r.code(), r.message());
-            toast(name == null ? "That code is not a GhostVisuals config" : "Imported " + name, name == null);
-            configInput = "";
+            if (name == null) toast("That code is not a GhostVisuals config", true);
+            else {
+                toast(name.equals(ConfigManager.current()) ? "Added " + name + ". You are using it now"
+                        : "Added " + name + ". Press Use to switch to it", false);
+                cfgText[F_CODE] = "";
+            }
             refreshConfigs();
         });
     }
 
-    private float[] cfgCreateRect() {
-        return new float[]{gridX + gridW - 14f - 80f, cfgY0() + CFG_ROW + CFG_GAP + 11f, 80f, 30f};
+    /** A real button: filled when it is the main thing to press, red text when it removes something. */
+    private void cfgButton(GuiGraphicsExtractor ctx, String key, String label, float x, float y, float w,
+                           boolean primary, boolean danger, String hint, float mx, float my, float dt, Runnable action) {
+        float[] r = {x, y, w, CFG_BTN};
+        boolean over = in(mx, my, r);
+        float hv = anim("cfg" + key, over, dt);
+        if (over && hint != null) cfgHint = hint;
+        if (primary) {
+            float a = 0.88f + 0.12f * hv;
+            RenderUtils.roundedGradient(ctx, x, y, w, CFG_BTN, CTRL_R, m(Theme.mulAlpha(Theme.highlight(), a)),
+                    m(Theme.mulAlpha(Theme.isMono() ? 0xFFDCDCDC : Theme.accent(), a)));
+        } else {
+            RenderUtils.rounded(ctx, x, y, w, CFG_BTN, CTRL_R, m(Theme.mix(danger && hint == null ? 0x4DF43F5E : 0x14FFFFFF, danger ? 0x80F43F5E : 0x2EFFFFFF, hv)));
+        }
+        int ink = primary ? (Theme.isMono() ? 0xFF171717 : Theme.onAccent())
+                : danger ? Theme.mix(TEXT_2, Theme.mix(Theme.DANGER, INK, 0.45f), hv) : Theme.mix(TEXT_2, INK, hv);
+        RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, label, x + w / 2f, y + CFG_BTN / 2f, m(ink), s(12f));
+        cfgHits.add(new CfgHit(r, action));
     }
 
-    private float[] cfgDeleteRect(int i) {
-        return new float[]{gridX + gridW - 14f - 28f, cfgRowY(i) + 12f, 28f, 28f};
+    private void cfgInput(GuiGraphicsExtractor ctx, int field, String placeholder, float x, float y, float w) {
+        boolean focus = configInputFocused && cfgField == field;
+        RenderUtils.rounded(ctx, x, y, w, CFG_BTN, CTRL_R, m(0x40000000));
+        RenderUtils.border(ctx, x, y, w, CFG_BTN, CTRL_R, m(focus ? Theme.mulAlpha(INK, 0.55f) : 0x24FFFFFF));
+        float cy = y + CFG_BTN / 2f;
+        String text = cfgText[field];
+        if (text.isEmpty()) RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, placeholder, x + 11f, cy, m(MUTED), s(12.5f));
+        else RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, text, x + 11f, cy, m(INK), s(12.5f));
+        if (focus && cursorBlink < 0.5f) {
+            RenderUtils.vLine(ctx, x + 11f + RenderUtils.stringWidth(Msdf.Face.MEDIUM, text) * s(12.5f) + 1f, cy - 7f, 14f, m(INK));
+        }
+        cfgHits.add(new CfgHit(new float[]{x, y, w, CFG_BTN}, () -> cfgFocus(field)));
     }
 
-    private float[] cfgMainRect(int i, boolean hasDelete) {
-        float right = hasDelete ? gridX + gridW - 14f - 28f - 8f : gridX + gridW - 14f;
-        return new float[]{right - 64f, cfgRowY(i) + 12f, 64f, 28f};
-    }
-
-    private void button(GuiGraphicsExtractor ctx, float[] r, String label, boolean primary, float hv) {
-        float cx = r[0] + r[2] / 2f, cy = r[1] + r[3] / 2f;
-        RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, label, cx, cy, m(primary ? INK : TEXT_2), s(13f));
-        if (hv > 0.01f) RenderUtils.hLine(ctx, cx - 14f, cy + 10f, 28f, m(Theme.mulAlpha(INK, hv)));
+    private void cfgFocus(int field) {
+        cfgField = field;
+        configInputFocused = true;
+        searchFocused = false;
+        cursorBlink = 0f;
     }
 
     private void drawConfigs(GuiGraphicsExtractor ctx, float mx, float my, float dt) {
         long nowMs = System.currentTimeMillis();
+        if (since(cfgDrawnNanos) > 500f) cfgAsk = ASK_NONE; // the tab was left with a question open
+        cfgDrawnNanos = System.nanoTime();
         if (nowMs - configsRefreshed > 2000L) refreshConfigs();
         else if (nowMs - dirtyChecked > 1000L) {
             configDirty = ConfigManager.isDirty();
             dirtyChecked = nowMs;
         }
+        cfgHits.clear();
+        cfgHint = "";
+        if (my < LIST_TOP - 4f || my > LIST_BOTTOM) my = -10000f;
 
         float x = gridX, w = gridW, y0 = cfgY0();
-
-        // Auto save
-        {
-            boolean on = ConfigManager.isAutoSave();
-            float tg = autoAnim.update(on ? 1f : 0f, dt, 20f);
-            moduleShadow(ctx, x, y0, w, CFG_ROW);
-            float midY = y0 + CFG_ROW / 2f;
-            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, "Auto save", x + 14f, midY - 8f, m(INK), s(13f));
-            RenderUtils.textCentered(ctx, Msdf.Face.REGULAR,
-                    "Saves the loaded config when you close menus and every 5 minutes",
-                    x + 14f, midY + 9f, m(MUTED), s(11f));
-            float tx = x + w - 14f - TOGGLE_W;
-            if (on) {
-                long left = ConfigManager.millisToAutoSave() / 1000L;
-                RenderUtils.textRight(ctx, Msdf.Face.REGULAR,
-                        "Next check in " + (left / 60) + ":" + String.format("%02d", left % 60),
-                        tx - 12f, midY, m(MUTED), s(11f));
-            }
-            switchControl(ctx, tx, midY - TOGGLE_H / 2f, tg);
-        }
-
-        // New config
-        {
-            float ry = y0 + CFG_ROW + CFG_GAP;
-            moduleShadow(ctx, x, ry, w, CFG_ROW);
-            float[] inp = cfgInputRect();
-            if (configInputFocused) RenderUtils.hLine(ctx, inp[0], inp[1] + inp[3], inp[2], m(LINE_HI));
-            float cy = inp[1] + inp[3] / 2f;
-            if (configInput.isEmpty()) {
-                RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, "Config name or share code", inp[0] + 12f, cy, m(MUTED), s(12.5f));
-            } else {
-                RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, configInput, inp[0] + 12f, cy, m(INK), s(12.5f));
-            }
-            if (configInputFocused && cursorBlink < 0.5f) {
-                float cx = inp[0] + 12f + RenderUtils.stringWidth(Msdf.Face.MEDIUM, configInput) * s(12.5f) + 1f;
-                RenderUtils.vLine(ctx, cx, cy - 7f, 14f, m(INK));
-            }
-            float[] cr = cfgCreateRect();
-            button(ctx, cr, "Create", true, anim("create", in(mx, my, cr), dt));
-            float[] ir = cfgImportRect();
-            button(ctx, ir, "Import", false, anim("cimport", in(mx, my, ir), dt));
-        }
-
-        // Label
-        float labelY = y0 + 2f * (CFG_ROW + CFG_GAP) + 8f;
-        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, "SAVED CONFIGS", x + 2f, labelY, m(Theme.mulAlpha(MUTED, 0.85f)), s(9.5f));
-
-        // Rows
         String cur = ConfigManager.current();
-        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MMM d, HH:mm");
+        drawConfigNow(ctx, cur, x, y0, w, mx, my, dt);
+
+        float half = (w - CFG_GAP) / 2f, ny = y0 + CFG_NOW_H + CFG_GAP;
+        moduleShadow(ctx, x, ny, half, CFG_NEW_H);
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, "Make a new config", x + 18f, ny + 18f, m(INK), s(14f));
+        RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, "Copies the way everything is set right now", x + 18f, ny + 35f, m(MUTED), s(11.5f));
+        cfgInput(ctx, F_NAME, "Type a name, for example PvP", x + 18f, ny + 49f, half - 36f - 84f);
+        cfgButton(ctx, "create", "Create", x + half - 18f - 76f, ny + 49f, 76f, !cfgText[F_NAME].isBlank(), false, null, mx, my, dt, this::createConfig);
+
+        float x2 = x + half + CFG_GAP;
+        boolean busy = com.astravisuals.client.config.CloudConfigs.isBusy();
+        moduleShadow(ctx, x2, ny, half, CFG_NEW_H);
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, "Got a code from a friend?", x2 + 18f, ny + 18f, m(INK), s(14f));
+        RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, "Adds their config to your list, yours stay as they are", x2 + 18f, ny + 35f, m(MUTED), s(11.5f));
+        cfgInput(ctx, F_CODE, "Paste the 8-character code", x2 + 18f, ny + 49f, half - 36f - 84f);
+        cfgButton(ctx, "import", busy ? "Wait..." : "Add", x2 + half - 18f - 76f, ny + 49f, 76f, cfgText[F_CODE].length() == 8, false, null, mx, my, dt, this::importConfig);
+
         for (int i = 0; i < configInfos.size(); i++) {
-            ConfigInfo info = configInfos.get(i);
             float ry = cfgRowY(i);
             if (ry + CFG_ROW < LIST_TOP - 8f || ry > LIST_BOTTOM + 8f) continue;
+            drawConfigRow(ctx, configInfos.get(i), cur, x, ry, w, mx, my, dt);
+        }
 
-            boolean isCur = info.name().equals(cur);
-            boolean hasDelete = !ConfigManager.DEFAULT.equals(info.name());
-            moduleShadow(ctx, x, ry, w, CFG_ROW);
-            float midY = ry + CFG_ROW / 2f;
+        // drawn last: the hint explains the button under the mouse
+        float ly = y0 + CFG_LIST - 16f;
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, "Your configs", x + 6f, ly, m(INK), s(14f));
+        RenderUtils.textRight(ctx, Msdf.Face.REGULAR, cfgHint.isEmpty() ? "Point at a button to see what it does" : cfgHint,
+                x + w - 14f, ly, m(cfgHint.isEmpty() ? MUTED : INK), s(12f));
+    }
 
-            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, info.name(), x + 14f, midY - 8f, m(INK), s(13f));
-            float nameW = RenderUtils.stringWidth(Msdf.Face.MEDIUM, info.name()) * s(13f);
-            if (isCur) {
-                RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, "ACTIVE", x + 14f + nameW + 10f, midY - 8f,
-                        m(INK), s(9.5f));
-            }
-            String desc;
-            if (isCur) desc = configDirty ? "Unsaved changes" : "Up to date";
-            else desc = "Modified " + Instant.ofEpochMilli(info.modified()).atZone(ZoneId.systemDefault()).format(fmt);
-            if (!hasDelete) desc += " - default";
-            RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, desc, x + 14f, midY + 9f,
-                    m(isCur && configDirty ? INK : MUTED), s(11f));
+    /** The config in use, whether it is saved, and auto save. */
+    private void drawConfigNow(GuiGraphicsExtractor ctx, String cur, float x, float y, float w, float mx, float my, float dt) {
+        boolean on = ConfigManager.isAutoSave();
+        float mid = y + CFG_NOW_H / 2f;
+        moduleShadow(ctx, x, y, w, CFG_NOW_H);
+        RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, "You are using", x + 18f, mid - 11f, m(TEXT_2), s(14f));
+        float nx = x + 18f + RenderUtils.stringWidth(Msdf.Face.REGULAR, "You are using ") * s(14f) + 2f;
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, cfgLabel(cur), nx, mid - 11f, m(INK), s(16f));
+        RenderUtils.dot(ctx, x + 21.5f, mid + 11f, 3f, m(configDirty ? 0xFFF5B544 : Theme.ONLINE_GREEN));
+        String state = !configDirty ? "Everything is saved"
+                : on ? "New changes, they save when you close this menu" : "You have changes that are not saved";
+        RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, state, x + 31f, mid + 11f, m(configDirty ? INK : TEXT_2), s(12f));
 
-            float[] shr = cfgShareRect(i, hasDelete);
-            button(ctx, shr, "Share", false, anim("share" + info.name(), in(mx, my, shr), dt));
-            float[] mr = cfgMainRect(i, hasDelete);
-            boolean mh = in(mx, my, mr);
-            if (isCur) button(ctx, mr, "Save", configDirty, anim("main" + info.name(), mh, dt));
-            else button(ctx, mr, "Load", false, anim("main" + info.name(), mh, dt));
-
-            if (hasDelete) {
-                float[] dr = cfgDeleteRect(i);
-                float dv = anim("del" + info.name(), in(mx, my, dr), dt);
-                RenderUtils.lucide(ctx, Msdf.TRASH, dr[0] + dr[2] / 2f, dr[1] + dr[3] / 2f, 13f,
-                        m(Theme.mix(MUTED, Theme.DANGER, deleteArmed(info.name()) ? 1f : dv)));
-            }
+        float tx = x + w - 18f - TOGGLE_W;
+        float tg = autoAnim.update(on ? 1f : 0f, dt, 20f);
+        switchControl(ctx, tx, mid - TOGGLE_H / 2f, tg);
+        RenderUtils.textRight(ctx, Msdf.Face.MEDIUM, "Auto save", tx - 14f, mid - 9f, m(INK), s(13f));
+        RenderUtils.textRight(ctx, Msdf.Face.REGULAR, on ? "Changes save by themselves" : "Off, you press Save yourself", tx - 14f, mid + 9f, m(MUTED), s(11.5f));
+        float areaX = tx - 14f - 160f;
+        cfgHits.add(new CfgHit(new float[]{areaX, y + 6f, x + w - 10f - areaX, CFG_NOW_H - 12f}, () -> {
+            ConfigManager.setAutoSave(!ConfigManager.isAutoSave());
+            toast(ConfigManager.isAutoSave() ? "Auto save on" : "Auto save off, remember to press Save", false);
+        }));
+        if (configDirty) {
+            cfgButton(ctx, "save", on ? "Save now" : "Save", areaX - 18f - 86f, mid - CFG_BTN / 2f, 86f, true, false, null, mx, my, dt, () -> {
+                boolean saved = ConfigManager.save();
+                toast(saved ? "Saved " + cfgLabel(ConfigManager.current()) : "Could not save", !saved);
+                refreshConfigs();
+            });
         }
     }
 
-    /** The first click on the bin only arms it for as long as the message is shown. */
-    private boolean deleteArmed(String name) {
-        return name.equals(deleteArmed) && since(deleteArmedNanos) < 3000f;
+    private void drawConfigRow(GuiGraphicsExtractor ctx, ConfigInfo info, String cur, float x, float y, float w,
+                               float mx, float my, float dt) {
+        String name = info.name(), label = cfgLabel(name);
+        boolean isCur = name.equals(cur), isDefault = ConfigManager.DEFAULT.equals(name);
+        int ask = name.equals(cfgAskName) ? cfgAsk : ASK_NONE;
+        float mid = y + CFG_ROW / 2f, by = mid - CFG_BTN / 2f, right = x + w - 14f, tx = x + 48f;
+        moduleShadow(ctx, x, y, w, CFG_ROW);
+        if (isCur) {
+            RenderUtils.border(ctx, x + 3f, y + 3f, w - 6f, CFG_ROW - 6f, Math.min(14f, CFG_ROW * 0.3f), m(Theme.mulAlpha(Theme.highlight(), 0.55f)));
+            RenderUtils.dot(ctx, x + 27f, mid, 9f, m(Theme.highlight()));
+            RenderUtils.lucide(ctx, Msdf.CHECK, x + 27f, mid, 11f, m(Theme.isMono() ? 0xFF171717 : Theme.onAccent()));
+        } else {
+            RenderUtils.border(ctx, x + 18f, mid - 9f, 18f, 18f, 9f, m(0x38FFFFFF));
+        }
+
+        if (ask == ASK_RENAME) {
+            cfgInput(ctx, F_RENAME, "New name", tx - 6f, by, 300f);
+            cfgButton(ctx, "no" + name, "Cancel", right - 74f, by, 74f, false, false, null, mx, my, dt, this::cfgCancel);
+            cfgButton(ctx, "yes" + name, "Save name", right - 74f - 8f - 92f, by, 92f, true, false, null, mx, my, dt, this::renameConfig);
+            return;
+        }
+        String title = label, desc;
+        if (ask == ASK_DELETE) {
+            title = "Delete " + label + "?";
+            desc = isCur ? "It is gone for good, and you go back to Default" : "It is gone for good";
+            cfgButton(ctx, "no" + name, "Keep it", right - 74f, by, 74f, false, false, null, mx, my, dt, this::cfgCancel);
+            cfgButton(ctx, "yes" + name, "Delete", right - 74f - 8f - 74f, by, 74f, false, true, null, mx, my, dt, () -> {
+                cfgAsk = ASK_NONE;
+                boolean ok = ConfigManager.delete(name);
+                toast(ok ? "Deleted " + label : "Could not delete " + label, !ok);
+                refreshConfigs();
+            });
+        } else if (ask == ASK_SWITCH) {
+            title = "Switch to " + label + "?";
+            desc = cfgLabel(cur) + " has changes that are not saved";
+            cfgButton(ctx, "no" + name, "Cancel", right - 74f, by, 74f, false, false, null, mx, my, dt, this::cfgCancel);
+            cfgButton(ctx, "drop" + name, "Switch without saving", right - 74f - 8f - 154f, by, 154f, false, true, null, mx, my, dt, () -> useConfig(name));
+            cfgButton(ctx, "yes" + name, "Save and switch", right - 74f - 8f - 154f - 8f - 122f, by, 122f, true, false, null, mx, my, dt, () -> {
+                if (ConfigManager.save()) useConfig(name);
+                else toast("Could not save " + cfgLabel(ConfigManager.current()), true);
+            });
+        } else {
+            boolean busy = com.astravisuals.client.config.CloudConfigs.isBusy();
+            // the columns line up, also when Default has fewer buttons
+            float del = right - 66f, ren = del - 6f - 70f, share = ren - 6f - 88f, use = share - 6f - 66f;
+            if (name.equals(cfgSharedName)) desc = "Code " + cfgSharedCode + ", copied. Send it to a friend";
+            else if (isDefault) desc = "Always here, you cannot delete it";
+            else desc = "Saved " + Instant.ofEpochMilli(info.modified()).atZone(ZoneId.systemDefault()).format(CFG_DATE);
+            if (isCur) RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, "In use", use + 33f, mid, m(INK), s(12f));
+            else cfgButton(ctx, "use" + name, "Use", use, by, 66f, true, false, "Use: changes everything to how it is saved in " + label, mx, my, dt, () -> {
+                if (!ConfigManager.isAutoSave() && ConfigManager.isDirty()) cfgOpen(name, ASK_SWITCH);
+                else useConfig(name);
+            });
+            cfgButton(ctx, "share" + name, busy ? "Wait..." : "Share code", share, by, 88f, false, false,
+                    "Share code: copies a short code, a friend pastes it on this tab", mx, my, dt, () -> {
+                if (name.equals(ConfigManager.current()) && ConfigManager.isDirty()) ConfigManager.save();
+                toast("Making a code...", false);
+                com.astravisuals.client.config.CloudConfigs.share(name, r -> cloudDone(r, name));
+            });
+            if (!isDefault) {
+                cfgButton(ctx, "ren" + name, "Rename", ren, by, 70f, false, false, "Rename: only the name changes", mx, my, dt, () -> {
+                    cfgOpen(name, ASK_RENAME);
+                    cfgText[F_RENAME] = name;
+                    cfgFocus(F_RENAME);
+                });
+                cfgButton(ctx, "del" + name, "Delete", del, by, 66f, false, true, "Delete: asks you once more first", mx, my, dt, () -> cfgOpen(name, ASK_DELETE));
+            }
+        }
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, title, tx, mid - 9f, m(INK), s(14f));
+        RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, desc, tx, mid + 9f, m(MUTED), s(11.5f));
+    }
+
+    private static final DateTimeFormatter CFG_DATE = DateTimeFormatter.ofPattern("MMM d, HH:mm", java.util.Locale.ENGLISH);
+
+    private void cfgOpen(String name, int ask) {
+        cfgAskName = name;
+        cfgAsk = ask;
+    }
+
+    private void cfgCancel() {
+        cfgAsk = ASK_NONE;
+        configInputFocused = false;
+    }
+
+    private void useConfig(String name) {
+        cfgAsk = ASK_NONE;
+        boolean ok = ConfigManager.load(name);
+        toast(ok ? "You are using " + cfgLabel(name) + " now" : "Could not open " + cfgLabel(name), !ok);
+        refreshConfigs();
     }
 
     private void drawToast(GuiGraphicsExtractor ctx) {
@@ -2170,8 +2274,9 @@ public class ClickGuiScreen extends Screen {
         if (configMsg.isEmpty() || age > 3000f) return;
         float a = clamp01(Math.min(age / 120f, (3000f - age) / 300f));
         float tw = RenderUtils.stringWidth(Msdf.Face.MEDIUM, configMsg) * s(12f) + 32f;
-        float tx = gridX + gridW / 2f - tw / 2f;
-        float ty = LIST_BOTTOM - 36f;
+        // beside the title, where it never covers a button
+        float tx = gridX + gridW - tw - 4f;
+        float ty = 107f;
         float saved = al;
         al = a;
         com.astravisuals.client.hud.HudStyle.surface(ctx, tx, ty, tw, 28f, CTRL_R + 2f, 0xFF242424, al);
@@ -2182,76 +2287,64 @@ public class ClickGuiScreen extends Screen {
 
     private boolean configClick(float mx, float my, int button) {
         if (button != 0) return true;
-        configInputFocused = in(mx, my, cfgInputRect());
-        if (configInputFocused) {
-            searchFocused = false;
-            return true;
-        }
-
-        if (in(mx, my, cfgCreateRect())) {
-            createConfig();
-            return true;
-        }
-        if (in(mx, my, cfgImportRect())) {
-            toast("Importing...", false);
-            com.astravisuals.client.config.CloudConfigs.load(configInput, "Cloud",
-                    r -> cloudDone(r, true, "Cloud"));
-            return true;
-        }
-
-        if (hit(mx, my, gridX, cfgY0(), gridW, CFG_ROW)) {
-            ConfigManager.setAutoSave(!ConfigManager.isAutoSave());
-            toast(ConfigManager.isAutoSave() ? "Auto save on" : "Auto save off", false);
-            return true;
-        }
-
-        String cur = ConfigManager.current();
-        for (int i = 0; i < configInfos.size(); i++) {
-            ConfigInfo info = configInfos.get(i);
-            boolean isCur = info.name().equals(cur);
-            boolean hasDelete = !ConfigManager.DEFAULT.equals(info.name());
-            if (in(mx, my, cfgShareRect(i, hasDelete))) {
-                if (isCur && ConfigManager.isDirty()) ConfigManager.save();
-                toast("Sharing...", false);
-                com.astravisuals.client.config.CloudConfigs.share(info.name(), r -> cloudDone(r, false, null));
-                return true;
-            }
-            if (in(mx, my, cfgMainRect(i, hasDelete))) {
-                if (isCur) {
-                    boolean saved = ConfigManager.save();
-                    toast(saved ? "Saved " + info.name() : "Could not save", !saved);
-                } else {
-                    boolean ok = ConfigManager.load(info.name());
-                    toast(ok ? "Loaded " + info.name() : "Could not load " + info.name(), !ok);
-                }
-                refreshConfigs();
-                return true;
-            }
-            if (hasDelete && in(mx, my, cfgDeleteRect(i))) {
-                if (!deleteArmed(info.name())) {
-                    deleteArmed = info.name();
-                    deleteArmedNanos = System.nanoTime();
-                    toast("Click again to delete " + info.name(), true);
-                    return true;
-                }
-                deleteArmed = null;
-                boolean ok = ConfigManager.delete(info.name());
-                toast(ok ? "Deleted " + info.name() : "Could not delete", !ok);
-                refreshConfigs();
-                return true;
-            }
+        configInputFocused = false;
+        for (CfgHit h : cfgHits) {
+            if (!in(mx, my, h.r())) continue;
+            h.action().run();
+            break;
         }
         return true;
     }
 
     private void createConfig() {
-        String name = ConfigManager.create(configInput);
-        if (name == null) {
-            toast("Use a unique name (letters, numbers, - _)", true);
-        } else {
-            toast("Created " + name, false);
-            configInput = "";
-            refreshConfigs();
+        String name = nameError(cfgText[F_NAME], F_NAME) ? null : ConfigManager.create(cfgText[F_NAME]);
+        if (name == null) return;
+        toast("Created " + name + ". You are using it now", false);
+        cfgText[F_NAME] = "";
+        configInputFocused = false;
+        refreshConfigs();
+    }
+
+    private void renameConfig() {
+        String old = cfgAskName;
+        String wanted = cfgText[F_RENAME];
+        if (!ConfigManager.sanitize(wanted).equalsIgnoreCase(old) && nameError(wanted, F_RENAME)) return;
+        String name = ConfigManager.rename(old, wanted);
+        toast(name == null ? "Could not rename " + old : "Renamed to " + name, name == null);
+        if (name != null && old.equals(cfgSharedName)) cfgSharedName = name;
+        cfgCancel();
+        refreshConfigs();
+    }
+
+    /** Says what is wrong with a name and puts the cursor back in its field. */
+    private boolean nameError(String raw, int field) {
+        String name = ConfigManager.sanitize(raw);
+        String error = raw.isBlank() ? "Type a name first"
+                : name.isEmpty() ? "That name will not work, try another one"
+                : ConfigManager.exists(name) ? "You already have a config called " + name : null;
+        if (error == null) return false;
+        toast(error, true);
+        cfgFocus(field);
+        return true;
+    }
+
+    private void importConfig() {
+        if (cfgText[F_CODE].length() != 8) {
+            toast("A code has 8 letters and numbers", true);
+            cfgFocus(F_CODE);
+            return;
+        }
+        toast("Getting the config...", false);
+        com.astravisuals.client.config.CloudConfigs.load(cfgText[F_CODE], "Cloud", r -> cloudDone(r, null));
+    }
+
+    /** Adds typed or pasted text to the focused field, keeping only what a name or a code can hold. */
+    private void cfgType(String text) {
+        String all = cfgText[cfgField] + text;
+        if (cfgField == F_CODE) cfgText[F_CODE] = com.astravisuals.client.config.CloudConfigs.cleanCode(all);
+        else {
+            all = all.replaceAll("[^A-Za-z0-9 _\\-]", "");
+            cfgText[cfgField] = all.length() > 24 ? all.substring(0, 24) : all;
         }
     }
 
@@ -2738,7 +2831,7 @@ public class ClickGuiScreen extends Screen {
             return true;
         }
         if (configInputFocused && isConfigsView() && event.isAllowedChatCharacter()) {
-            if (configInput.length() < 24) configInput += event.codepointAsString();
+            cfgType(event.codepointAsString());
             return true;
         }
         if (searchFocused && event.isAllowedChatCharacter()) {
@@ -2794,23 +2887,32 @@ public class ClickGuiScreen extends Screen {
             if (key == GLFW.GLFW_KEY_V && (event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0) {
                 String clip = Minecraft.getInstance().keyboardHandler.getClipboard();
                 if (clip != null) {
-                    clip = clip.trim().replaceAll("[^A-Za-z0-9 _\\-]", "");
-                    configInput = clip.length() > 24 ? clip.substring(0, 24) : clip;
+                    if (cfgField == F_CODE) cfgText[F_CODE] = ""; // a pasted code replaces the old one
+                    cfgType(clip.trim());
                 }
                 return true;
             }
             if (key == GLFW.GLFW_KEY_BACKSPACE) {
-                if (!configInput.isEmpty()) configInput = configInput.substring(0, configInput.length() - 1);
+                String text = cfgText[cfgField];
+                if ((event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0) text = "";
+                if (!text.isEmpty()) text = text.substring(0, text.length() - 1);
+                cfgText[cfgField] = text;
                 return true;
             }
             if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-                createConfig();
+                if (cfgField == F_RENAME) renameConfig();
+                else if (cfgField == F_CODE) importConfig();
+                else createConfig();
                 return true;
             }
             if (key == GLFW.GLFW_KEY_ESCAPE) {
-                configInputFocused = false;
+                cfgCancel();
                 return true;
             }
+        }
+        if (isConfigsView() && cfgAsk != ASK_NONE && !searchFocused && key == GLFW.GLFW_KEY_ESCAPE) {
+            cfgCancel();
+            return true;
         }
 
         if (ctxOpen && key == GLFW.GLFW_KEY_ESCAPE) {

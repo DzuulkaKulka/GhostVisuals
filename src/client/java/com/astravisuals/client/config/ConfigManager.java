@@ -48,6 +48,8 @@ public final class ConfigManager {
     /** Everything as it is before any config is applied; fills in what a config does not mention. */
     private static JsonObject defaults = new JsonObject();
     private static String notice;
+    /** The live state right after the active config was loaded or saved; null when its file needs writing again. */
+    private static String baseline;
 
     private ConfigManager() {}
 
@@ -88,6 +90,7 @@ public final class ConfigManager {
                 data = defaults;
             }
             apply(data);
+            mark();
             ready = true;
             lastAutoCheck = System.currentTimeMillis();
             AstraMod.LOGGER.info("Loaded config '{}'", current);
@@ -162,13 +165,21 @@ public final class ConfigManager {
         return names;
     }
 
-    /** True when the active config on disk differs from the live state. */
+    /** True when something changed since the active config was loaded or saved. */
     public static boolean isDirty() {
+        return baseline == null || !snapshot().toString().equals(baseline);
+    }
+
+    /**
+     * Remembers the live state as saved. Comparing with this instead of the file keeps configs from an older
+     * version, which lack the newest settings, from showing up as changed when nothing was touched.
+     */
+    private static void mark() {
         try {
-            JsonObject onDisk = read(current);
-            return !snapshot().toString().equals(onDisk.toString());
+            read(current);
+            baseline = snapshot().toString();
         } catch (Exception e) {
-            return true;
+            baseline = null;
         }
     }
 
@@ -176,7 +187,9 @@ public final class ConfigManager {
 
     public static boolean save() {
         try {
-            write(current, snapshot());
+            JsonObject now = snapshot();
+            write(current, now);
+            baseline = now.toString();
             lastSaved = System.currentTimeMillis();
             lastAutoCheck = lastSaved;
             return true;
@@ -192,7 +205,9 @@ public final class ConfigManager {
         if (name.isEmpty()) return null;
         try {
             if (Files.exists(file(name))) return null;
-            write(name, snapshot());
+            JsonObject now = snapshot();
+            write(name, now);
+            baseline = now.toString();
             current = name;
             writeState();
             lastAutoCheck = System.currentTimeMillis();
@@ -216,6 +231,7 @@ public final class ConfigManager {
             if (data == null) return false;
             apply(data);
             current = name;
+            mark();
             writeState();
             lastAutoCheck = System.currentTimeMillis();
             return true;
@@ -223,6 +239,34 @@ public final class ConfigManager {
             AstraMod.LOGGER.error("Could not load config {}", name, e);
             return false;
         }
+    }
+
+    /** True when the name is taken by another config; the file system may ignore upper and lower case. */
+    public static boolean exists(String name) {
+        return Files.exists(file(name));
+    }
+
+    /** Gives a config a new name and returns it, or null when the name is empty, taken or the config is the default. */
+    public static String rename(String name, String rawName) {
+        String next = sanitize(rawName);
+        if (DEFAULT.equals(name) || next.isEmpty() || !Files.exists(file(name))) return null;
+        if (next.equals(name)) return name;
+        if (Files.exists(file(next)) && !next.equalsIgnoreCase(name)) return null;
+        try {
+            // through a third name, because Windows ignores a move that only changes upper and lower case
+            Path step = dir().resolve(next + ".renaming");
+            Files.move(file(name), step, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            Files.move(step, file(next));
+            Files.deleteIfExists(backup(name));
+        } catch (IOException e) {
+            AstraMod.LOGGER.error("Could not rename config {}", name, e);
+            if (!Files.exists(file(next))) return null;
+        }
+        if (name.equals(current)) {
+            current = next;
+            writeState();
+        }
+        return next;
     }
 
     public static boolean delete(String name) {
@@ -248,7 +292,10 @@ public final class ConfigManager {
         }
     }
 
-    /** Stores JSON text as a new config named after {@code base} (made unique) and loads it. Returns the name or null. */
+    /**
+     * Stores JSON text as a new config named after {@code base} (made unique) and returns the name or null.
+     * It is loaded too, unless that would throw away changes the player has not saved.
+     */
     public static String importText(String base, String json) {
         try {
             JsonElement parsed = JsonParser.parseString(json);
@@ -263,6 +310,7 @@ public final class ConfigManager {
                 unique = (name.length() + suffix.length() > 24 ? name.substring(0, 24 - suffix.length()) : name) + suffix;
             }
             write(unique, obj);
+            if (!autoSave && isDirty()) return unique;
             if (!load(unique)) {
                 Files.deleteIfExists(file(unique));
                 return null;

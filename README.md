@@ -22,7 +22,7 @@ A client-side **Fabric** mod for **Minecraft 26.2** that adds a liquid-glass int
 - **Hit Sounds**: separate sounds for hits, crits and sweeps, with custom `.ogg` support.
 - **Fake Player**: a client-side dummy to practise on.
 - **Combat and Scoreboard**: combat timer next to the Dynamic Island and a glass scoreboard.
-- **Configs**: all settings are saved and can be exported and imported.
+- **Configs**: named sets of all your settings with auto save, renaming, and 8-character codes to share them with friends.
 
 ## Requirements
 
