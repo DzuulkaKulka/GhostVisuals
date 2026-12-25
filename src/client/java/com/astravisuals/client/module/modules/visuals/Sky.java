@@ -12,9 +12,11 @@ import com.astravisuals.client.module.setting.NumberSetting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
+//#if 26.2 1.21.11
 import net.minecraft.world.attribute.EnvironmentAttribute;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.dimension.DimensionType;
+//#endif
 
 import java.util.Arrays;
 
@@ -108,7 +110,11 @@ public final class Sky extends Module {
         var level = Minecraft.getInstance().level;
         // Match SkyRenderer even when a server gives its arena a custom dimension key.
         // Translucent terrain (including glass) is composited over this sky by Minecraft.
+//#if 26.2 1.21.11
         return level != null && level.dimensionType().skybox() == DimensionType.Skybox.OVERWORLD;
+//#else
+//$         return level != null && level.effects().skyType() == net.minecraft.client.renderer.DimensionSpecialEffects.SkyType.OVERWORLD;
+//#endif
     }
 
     /** The custom sky itself (colours, shader) is on. Fog, weather, time and darkness only need {@link #active()}. */
@@ -155,6 +161,7 @@ public final class Sky extends Module {
         };
     }
 
+//#if 26.2 1.21.11
     public static Object attributeOverride(EnvironmentAttribute<?> key, Object original) {
         if (!active()) return null;
         boolean custom = instance.customSky.get();
@@ -175,6 +182,30 @@ public final class Sky extends Module {
         }
         return null;
     }
+//#else
+//$     public static int skyColor(int original) {
+//$         return skyOn() ? 0xFF000000 | STYLES[instance.style.getIndex()].zenith() : original;
+//$     }
+//$
+//$     /** Colour of the fog, or null for the game's own. */
+//$     public static Integer fogColor() {
+//$         if (!active()) return null;
+//$         if (!instance.fogColor.isAuto()) return instance.fogColor.rgb(0, 0);
+//$         return instance.customSky.get() ? STYLES[instance.style.getIndex()].horizon() : null;
+//$     }
+//$
+//$     public static int cloudColor(int original) {
+//$         return skyOn() ? 0xFF000000 | STYLES[instance.style.getIndex()].clouds() : original;
+//$     }
+//$
+//$     public static boolean noClouds() {
+//$         return skyOn() && !instance.clouds.get();
+//$     }
+//$
+//$     public static float starBrightness(float original) {
+//$         return skyOn() ? STYLES[instance.style.getIndex()].stars() * instance.stars.get() : original;
+//$     }
+//#endif
 
     /** Tints the game's stars; {@code color} carries their brightness in every channel. */
     public static org.joml.Vector4f starColor(org.joml.Vector4f color) {
@@ -185,6 +216,7 @@ public final class Sky extends Module {
     }
 
     /** Applies the Fog slider to the distances Minecraft is about to render with (above 1 = denser, below 1 = clearer). */
+//#if 26.2 1.21.11
     public static void scaleFog(net.minecraft.client.renderer.fog.FogData d) {
         if (!active()) return;
         float f = instance.fog.get();
@@ -206,4 +238,18 @@ public final class Sky extends Module {
         d.skyEnd *= k;
         d.cloudEnd *= k;
     }
+//#else
+//$     public static net.minecraft.client.renderer.FogParameters scaleFog(net.minecraft.client.renderer.FogParameters d) {
+//$         if (!active()) return d;
+//$         float f = instance.fog.get();
+//$         var mc = Minecraft.getInstance();
+//$         if (f == 1f || mc.player == null || mc.player.isUnderWater() || mc.player.isInLava()) return d;
+//$         float k = f <= 0.01f ? 40f : 1f / f;
+//$         // dense fog begins at the eye, the way the newest game mixes it
+//$         if (f > 1f) return new net.minecraft.client.renderer.FogParameters(0, d.end() * k,
+//$                 com.mojang.blaze3d.shaders.FogShape.SPHERE, d.red(), d.green(), d.blue(), d.alpha());
+//$         return new net.minecraft.client.renderer.FogParameters(d.start() * k, d.end() * k, d.shape(),
+//$                 d.red(), d.green(), d.blue(), d.alpha());
+//$     }
+//#endif
 }

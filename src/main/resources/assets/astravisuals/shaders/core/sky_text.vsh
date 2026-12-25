@@ -20,7 +20,11 @@ void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
 
     // Place the celestial sphere on the far plane of the reversed depth buffer.
+    //#if 26.2
     gl_Position.z = 0.0;
+    //#else
+    //$ gl_Position.z = gl_Position.w;
+    //#endif
     textColor = Color;
     texCoord = UV0;
     atlasSize = vec2(UV1);

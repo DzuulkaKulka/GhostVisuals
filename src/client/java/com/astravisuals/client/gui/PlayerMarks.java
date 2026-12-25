@@ -67,7 +67,11 @@ public final class PlayerMarks {
             target.resize(w, h);
         }
         RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(
+//#if 26.2
                 target.getColorTexture(), new Vector4f(), target.getDepthTexture(), 0.0);
+//#else
+//$                target.getColorTexture(), 0, target.getDepthTexture(), 1.0);
+//#endif
         world = true;
     }
 
@@ -91,22 +95,32 @@ public final class PlayerMarks {
     }
 
     private static Optional<RenderType> create(RenderType source) {
+//#if 26.2 1.21.11
         try {
             RenderSetup setup = ((RenderTypeAccessor) (Object) source).astravisuals$setup();
             Object binding = ((RenderSetupAccessor) (Object) setup).astravisuals$textures().get("Sampler0");
             if (binding == null) return Optional.empty();
-            var location = binding.getClass().getDeclaredMethod("location");
-            location.setAccessible(true);
-            Identifier texture = (Identifier) location.invoke(binding);
+            Identifier texture = null;
+            for (var part : binding.getClass().getRecordComponents()) {
+                if (part.getType() != Identifier.class) continue;
+                part.getAccessor().setAccessible(true);
+                texture = (Identifier) part.getAccessor().invoke(binding);
+            }
+//#else
+//$             Identifier texture = com.astravisuals.compat.PipelineType.texture(source);
+//#endif
+            if (texture == null) return Optional.empty();
             // an enchantment glint covers the whole model, holes included
             if (texture.getPath().contains("glint")) return Optional.empty();
             return Optional.of(BY_TEXTURE.computeIfAbsent(texture, id -> RenderTypeAccessor.astravisuals$create(
                     "ghostvisuals_player_mark",
                     RenderSetup.builder(PIPELINE).withTexture("Sampler0", id).setOutputTarget(OUTPUT)
                             .createRenderSetup())));
+//#if 26.2 1.21.11
         } catch (ReflectiveOperationException e) {
             com.astravisuals.AstraMod.LOGGER.warn("Player Chams cannot read a texture", e);
             return Optional.empty();
         }
+//#endif
     }
 }

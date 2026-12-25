@@ -1,0 +1,179 @@
+// Shared build of the older game versions: src/ is translated to build/port and compiled from there.
+import java.util.regex.Pattern
+
+def game = project.name.substring(2)
+def shared = rootProject.file('src')
+def port = layout.buildDirectory.dir('port')
+
+version = rootProject.mod_version
+group = rootProject.maven_group
+base { archivesName = "ghostvisuals-mc$game" }
+remapJar { from(rootProject.file("LICENSE")) { rename { "${it}_ghostvisuals" } } }
+
+/**
+ * Translates one tree. Three tools, used in this order:
+ *  1. //#if 26.2 1.21.11 ... //#else ... //#endif picks lines by game version; inactive lines start with //$
+ *  2. versions/<game>/rename.txt replaces names (regular expressions)
+ *  3. files in versions/<game>/java and resources replace whole files
+ *  shader_folder in its gradle.properties moves the shaders where the game does not look for them itself.
+ *  versions/<game>/skip.txt names shared files (hooks) that the version does without.
+ */
+abstract class PortSources extends DefaultTask {
+    @Input abstract Property<String> getGame()
+    @Input abstract Property<String> getShaderFolder()
+    @InputDirectory @PathSensitive(PathSensitivity.RELATIVE) abstract DirectoryProperty getShared()
+    @Internal abstract DirectoryProperty getOverlay()
+    @InputFiles @PathSensitive(PathSensitivity.RELATIVE) abstract ConfigurableFileCollection getOverlayFiles()
+    @OutputDirectory abstract DirectoryProperty getOutput()
+
+    @TaskAction
+    void translate() {
+        def out = output.get().asFile
+        def over = overlay.get().asFile
+        def rules = readRules(new File(over, 'rename.txt'))
+        def skip = new File(over, 'skip.txt')
+        def without = skip.exists() ? skip.readLines('UTF-8').findAll { !it.startsWith('#') && !it.isBlank() } as Set : [] as Set
+        def wanted = new HashSet<File>()
+        ['main', 'client'].each { side ->
+            def from = new File(shared.get().asFile, side)
+            from.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+                if (without.contains(f.name)) return
+                def path = from.toPath().relativize(f.toPath()).toString().replace('\\', '/')
+                def to = new File(out, place("$side/$path"))
+                wanted << to
+                if (path.endsWith('.java')) put(to, translate(f.getText('UTF-8'), f.name - '.java', rules).getBytes('UTF-8'))
+                else if (path ==~ /.*[.](vsh|fsh|glsl)/) put(to, shader(f.getText('UTF-8'), f.name).getBytes('UTF-8'))
+                else put(to, f.bytes)
+            }
+        }
+        // own files: everything goes to the client side, except what lives in main
+        ['java', 'resources'].each { kind ->
+            def from = new File(over, kind)
+            if (from.exists()) from.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+                def path = from.toPath().relativize(f.toPath()).toString().replace('\\', '/')
+                def side = new File(shared.get().asFile, "main/$kind/$path").exists() || path == 'fabric.mod.json' ? 'main' : 'client'
+                def to = new File(out, place("$side/$kind/$path"))
+                wanted << to
+                put(to, f.bytes)
+            }
+        }
+        out.eachFileRecurse(groovy.io.FileType.FILES) { if (!wanted.contains(it)) it.delete() }
+    }
+
+    String place(String path) {
+        return path.replace('/assets/astravisuals/shaders/', "/assets/astravisuals/${shaderFolder.get()}/")
+    }
+
+    // untouched files keep their date, so the compiler only sees what changed
+    static void put(File to, byte[] data) {
+        if (to.exists() && Arrays.equals(to.bytes, data)) return
+        to.parentFile.mkdirs()
+        to.bytes = data
+    }
+
+    static List readRules(File file) {
+        def rules = [], only = null
+        file.eachLine('UTF-8') { line, n ->
+            if (line.isBlank() || line.startsWith('#')) return
+            if (line.startsWith('[')) {
+                only = line == '[*]' ? null : Pattern.compile(line.substring(1, line.lastIndexOf(']')))
+                return
+            }
+            int at = line.indexOf(' => ')
+            if (at < 0) throw new GradleException("$file:$n: no ' => '")
+            rules << [Pattern.compile(line.substring(0, at)), line.substring(at + 4).replace('\\n', '\n'), only]
+        }
+        return rules
+    }
+
+    String translate(String text, String name, List rules) {
+        if (text.contains('//#if')) text = choose(text, name)
+        for (rule in rules) {
+            if (rule[2] == null || rule[2].matcher(name).matches()) text = rule[0].matcher(text).replaceAll(rule[1])
+        }
+        return text
+    }
+
+    String shader(String text, String name) {
+        return text.contains('//#if') ? choose(text, name) : text
+    }
+
+    String choose(String text, String name) {
+        def out = new StringBuilder(text.length())
+        Boolean take = null
+        text.split('\n', -1).eachWithIndex { line, i ->
+            def t = line.trim()
+            if (t.startsWith('//#if')) {
+                if (take != null) throw new GradleException("$name:${i + 1}: nested //#if")
+                take = t.substring(5).trim().split(/\s+/).contains(game.get())
+            } else if (t == '//#else') {
+                take = !take
+            } else if (t == '//#endif') {
+                take = null
+            } else if (take == null) {
+                out << line
+            } else if (take) {
+                out << (t.startsWith('//$') ? line.replaceFirst(/\/\/\$ ?/, '') : line)
+            }
+            out << '\n'
+        }
+        if (take != null) throw new GradleException("$name: //#if without //#endif")
+        out.setLength(out.length() - 1)
+        return out.toString()
+    }
+}
+
+def portSources = tasks.register('portSources', PortSources) {
+    it.game = game
+    shaderFolder = project.findProperty('shader_folder') ?: 'shaders'
+    it.shared = shared
+    overlay = projectDir
+    overlayFiles.from('java', 'resources', 'rename.txt', 'skip.txt')
+    output = port
+}
+
+sourceSets {
+    main {
+        java.srcDirs = [port.map { it.dir('main/java') }]
+        resources.srcDirs = [port.map { it.dir('main/resources') }]
+    }
+}
+
+loom {
+    splitEnvironmentSourceSets()
+    accessWidenerPath = file('resources/astravisuals.accesswidener')
+    mods {
+        "astravisuals" {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.client
+        }
+    }
+}
+
+sourceSets {
+    client {
+        java.srcDirs = [port.map { it.dir('client/java') }]
+        resources.srcDirs = [port.map { it.dir('client/resources') }]
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:$game"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    dependsOn portSources
+    options.release = 21
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xmaxerrs', '5000', '-Xmaxwarns', '200']
+}
+
+tasks.withType(ProcessResources).configureEach {
+    dependsOn portSources
+    def v = project.version
+    inputs.property 'version', v
+    filesMatching('fabric.mod.json') { expand 'version': v }
+}

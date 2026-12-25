@@ -1,0 +1,235 @@
+# pattern => replacement (Java regular expressions), from the names of Minecraft 26.2 to those of 1.21.4
+
+# drawing
+import com\.mojang\.blaze3d\.(PrimitiveTopology|pipeline\.ColorTargetState|pipeline\.DepthStencilState|pipeline\.BindGroupLayout|platform\.CompareOp|platform\.BlendFactor); => import com.astravisuals.compat.$1;
+com\.mojang\.blaze3d\.pipeline\.DepthStencilState => com.astravisuals.compat.DepthStencilState
+com\.mojang\.blaze3d\.platform\.CompareOp => com.astravisuals.compat.CompareOp
+import com\.astravisuals\.compat\.p[a-z]+\.(\w+); => import com.astravisuals.compat.$1;
+import net\.minecraft\.client\.renderer\.BindGroupLayouts; => import com.astravisuals.compat.BindGroupLayouts;
+\bRenderPipeline\.builder\( => com.astravisuals.compat.Pipelines.builder(
+\bRenderPipeline\.Builder\b => com.astravisuals.compat.Pipelines.Builder
+new BlendFunction\(BlendFactor\. => BlendFactor.function(BlendFactor.
+\bDefaultVertexFormat\.ENTITY\b => DefaultVertexFormat.NEW_ENTITY
+\bGuiGraphicsExtractor\b => GuiGraphics
+net\.minecraft\.client\.renderer\.state\.gui\. => net.minecraft.client.gui.render.state.
+net\.minecraft\.client\.renderer\.state\.level\. => net.minecraft.client.renderer.state.
+net\.minecraft\.client\.resources\.model\.geometry\.BakedQuad => net.minecraft.client.renderer.block.model.BakedQuad
+
+# the game around it
+\bnet\.minecraft\.client\.gui\.Hud\b => net.minecraft.client.gui.Gui
+\bHud\.class\b => Gui.class
+\.gui\.screen\(\) => .screen
+\.gui\.overlay\(\) => .getOverlay()
+\.gui\.setScreen\( => .setScreen(
+\bmc\.resizeGui\(\) => mc.resizeDisplay()
+\.gui\.hud\.isHidden\(\) => .options.hideGui
+\bsetScreenAndShow\( => setScreen(
+\bsendOverlayMessage\((.*)\); => displayClientMessage($1, true);
+new OptionsScreen\(this, mc\.options, false\) => new OptionsScreen(this, mc.options)
+\.getModelManager\(\)\.getBlockStateModelSet\(\)\.get\(state\) => .getBlockRenderer().getBlockModel(state)
+
+# screens
+\bextractBlurredBackground\( => renderBlurredBackground(
+\bextractBackground\( => renderBackground(
+\.PlayerFaceExtractor\.extractRenderState\( => .PlayerFaceRenderer.draw(
+\bextractRenderState\( => render(
+\bextractDeferredElements\(mx, my, delta\) => renderDeferredElements()
+\bctx\.text\( => ctx.drawString(
+\bctx\.centeredText\( => ctx.drawCenteredString(
+\bctx\.itemDecorations\( => ctx.renderItemDecorations(
+\bctx\.item\( => com.astravisuals.compat.Gui2d.item(ctx, 
+
+# frame buffers
+Minecraft\.getInstance\(\)\.gameRenderer\.mainRenderTarget\(\) => Minecraft.getInstance().getMainRenderTarget()
+\bmc\.gameRenderer\.mainRenderTarget\(\) => mc.getMainRenderTarget()
+\bgameRenderer\.mainCamera\(\) => gameRenderer.getMainCamera()
+\bpass\.draw\(3, 1, 0, 0\) => pass.draw(0, 3)
+(auraView\[next\]|main\.getColorTextureView\(\)), Optional\.empty\(\) => $1, java.util.OptionalInt.empty()
+
+# Fabric
+net\.fabricmc\.fabric\.api\.client\.rendering\.v1\.level\. => com.astravisuals.compat.
+net\.fabricmc\.fabric\.api\.client\.keymapping\.v1\.KeyMappingHelper => net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper
+\bKeyMappingHelper\.registerKeyMapping\( => KeyBindingHelper.registerKeyBinding(
+\bScreenEvents\.afterExtract\( => ScreenEvents.afterRender(
+\bScreens\.getWidgets\( => Screens.getButtons(
+
+# models of items
+SpecialModelRenderer\.Unbaked<(KnifeStyle|\?)> => SpecialModelRenderer.Unbaked
+public void submit\(KnifeStyle style, PoseStack => public void submit(KnifeStyle style, net.minecraft.world.item.ItemDisplayContext context, PoseStack
+
+
+# the newest way of drawing, rebuilt on top of the older one
+import com\.mojang\.blaze3d\.(?:pipeline\.(BlendFunction|RenderPipeline)|textures\.(FilterMode|GpuTexture|GpuTextureView|TextureFormat)|systems\.(CommandEncoder|RenderPass)|shaders\.(UniformType)|buffers\.(GpuBuffer)|(GpuFormat)); => import com.astravisuals.compat.$1$2$3$4$5$6;
+import com\.astravisuals\.compat\.(\w+?)null+; => import com.astravisuals.compat.$1;
+import net\.minecraft\.client\.gui\.render\.(?:state\.)?(TextureSetup|GuiElementRenderState); => import com.astravisuals.compat.$1;
+import net\.minecraft\.client\.renderer\.rendertype\.(RenderSetup|OutputTarget); => import com.astravisuals.compat.$1;
+import net\.minecraft\.client\.renderer\.(RenderPipelines|SubmitNodeCollector); => import com.astravisuals.compat.$1;
+net\.minecraft\.client\.input\.(KeyEvent|MouseButtonEvent|CharacterEvent|MouseButtonInfo) => com.astravisuals.compat.$1
+net\.fabricmc\.fabric\.api\.client\.rendering\.v1\.hud\.HudElementRegistry => com.astravisuals.compat.HudElementRegistry
+net\.fabricmc\.fabric\.api\.client\.rendering\.v1\.hud\.VanillaHudElements => net.fabricmc.fabric.api.client.rendering.v1.IdentifiedLayer
+\bVanillaHudElements\b => IdentifiedLayer
+import net\.minecraft\.client\.renderer\.rendertype\.RenderTypes;\R => 
+net\.minecraft\.client\.renderer\.rendertype\.RenderTypes?\b => net.minecraft.client.renderer.RenderType
+\bRenderTypes\.itemCutout\( => net.minecraft.client.renderer.RenderType.entityCutoutNoCull(
+\bRenderTypes\. => net.minecraft.client.renderer.RenderType.
+\bRenderSystem\.(getDevice|getSamplerCache)\(\) => com.astravisuals.compat.Gpu.$1()
+\b(main|target|marks)\.getColorTexture\(\) => com.astravisuals.compat.Gpu.color($1)
+\b(main|target|marks)\.getDepthTexture\(\) => com.astravisuals.compat.Gpu.depth($1)
+\b(main|target|marks)\.getColorTextureView\(\) => com.astravisuals.compat.Gpu.colorView($1)
+\b(main|target|marks)\.getDepthTextureView\(\) => com.astravisuals.compat.Gpu.depthView($1)
+new TextureTarget\("ghostvisuals players", w, h, true, .*\); => new TextureTarget(w, h, true);
+\b(?:SkyTextType\.ghost\$create|RenderTypeAccessor\.astravisuals\$create)\( => com.astravisuals.compat.PipelineType.create(
+source\.outputTarget\(\) == OUTPUT => com.astravisuals.compat.PipelineType.outputs(source, OUTPUT)
+\b(\w+)\.guiRenderState\.addGuiElement\( => com.astravisuals.compat.Gui2d.submit($1, 
+
+# flat drawing
+import org\.joml\.Matrix3x2fStack; => import com.astravisuals.compat.Gui2d;
+\bMatrix3x2fStack\b => Gui2d.Pose
+new Matrix3x2f\((ctx|g|graphics)\.pose\(\)\) => com.astravisuals.compat.Gui2d.matrix($1)
+\b(ctx|g|graphics)\.pose\(\) => com.astravisuals.compat.Gui2d.pose($1)
+\b(\w+)\.addVertexWith2DPose\( => com.astravisuals.compat.Gui2d.vertex($1, 
+\b(\w+)\.transformMaxBounds\( => com.astravisuals.compat.Gui2d.maxBounds($1, 
+\bctx\.scissorStack\.peek\(\) => com.astravisuals.compat.Gui2d.scissor(ctx)
+\bctx\.nextStratum\(\) => com.astravisuals.compat.Gui2d.nextStratum(ctx)
+\bctx\.blurBeforeThisStratum\(\) => com.astravisuals.compat.Gui2d.blur(ctx)
+\bctx\.renderDeferredElements\(\); => 
+\bctx\.requestCursor\([^;]*\); => ;
+\bRenderPipelines\.GUI_TEXTURED\b => net.minecraft.client.renderer.RenderType::guiTextured
+\bextends Screen\b => extends com.astravisuals.compat.EventScreen
+
+# other names
+\bIdentifier\b => ResourceLocation
+net\.minecraft\.util\.Util\b => net.minecraft.Util
+net\.minecraft\.world\.entity\.player\.PlayerSkin => net.minecraft.client.resources.PlayerSkin
+import net\.minecraft\.world\.entity\.player\.PlayerModelType;\R => 
+\bPlayerModelType\b => net.minecraft.client.resources.PlayerSkin.Model
+\.body\(\)\.texturePath\(\) => .texture()
+\bgetWindow\(\)\.handle\(\) => getWindow().getWindow()
+\bwindow\.handle\(\) => window.getWindow()
+getCurrentVersion\(\)\.name\(\) => getCurrentVersion().getName()
+getCurrentVersion\(\)\.protocolVersion\(\) => getCurrentVersion().getProtocolVersion()
+new DynamicTexture\(\(\) -> [^,]+, => new DynamicTexture(
+\bMobEffects\.SPEED\b => MobEffects.MOVEMENT_SPEED
+\bMobEffects\.STRENGTH\b => MobEffects.DAMAGE_BOOST
+\bsnapTo\( => moveTo(
+getInventory\(\)\.getSelectedSlot\(\) => getInventory().selected
+\b(cam|camera)\.position\(\) => $1.getPosition()
+\b(cam|camera)\.forwardVector\(\) => $1.getLookVector()
+\b(cam|camera)\.upVector\(\) => $1.getUpVector()
+\b(cam|camera)\.leftVector\(\) => $1.getLeftVector()
+\b(cam|camera)\.yRot\(\) => $1.getYRot()
+\b(cam|camera)\.xRot\(\) => $1.getXRot()
+\bManageServerScreen\b => EditServerScreen
+
+[ScoreboardHud]
+team\.getColor\(\)\.isPresent\(\) => team.getColor().isColor()
+team\.getColor\(\)\.get\(\)\.displaySlot\(\) => DisplaySlot.teamColorToSlot(team.getColor())
+[RainFx]
+world\.getPrecipitationAt\(pos\) => Sky.precipitation(world.getBiome(pos).value().getPrecipitationAt(pos, world.getSeaLevel()))
+[*]
+
+# hooks into the game
+[BossBarMixin]
+"extractRenderState" => "render"
+[HotbarMixin]
+"extract(\w+)" => "render$1"
+[ItemInHandRendererMixin|KnifeHandMixin]
+"submitArmWithItem" => "renderArmWithItem"
+[ScreenSkinMixin]
+"extractRenderStateWithTooltipAndSubtitles" => "renderWithTooltip"
+[RainSplashMixin]
+@Mixin\(ClientLevel\.class\) => @Mixin(net.minecraft.client.renderer.WeatherEffectRenderer.class)
+"tickWeatherEffects" => "tickRainParticles"
+[TitleSwapMixin]
+@Mixin\(Gui\.class\) => @Mixin(net.minecraft.client.Minecraft.class)
+[*]
+net/minecraft/client/renderer/state/level/ => net/minecraft/client/renderer/state/
+
+# what is left without a newer counterpart
+import com\.astravisuals\.client\.mixin\.(SkyTextType|RenderTypeAccessor|RenderSetupAccessor);\R => 
+import com\.mojang\.blaze3d\.platform\.cursor\.CursorTypes;\R => 
+\bmc\.gameRenderer\.projectPointToScreen\( => com.astravisuals.compat.Gui2d.toScreen(
+\b(getMainCamera\(\)|view)\.position\(\) => $1.getPosition()
+\b(getMainCamera\(\)|view)\.leftVector\(\) => $1.getLeftVector()
+\b(getMainCamera\(\)|view)\.upVector\(\) => $1.getUpVector()
+\b(getMainCamera\(\)|view)\.forwardVector\(\) => $1.getLookVector()
+\btexture\.getTextureView\(\) => com.astravisuals.compat.Gpu.view(texture.getId())
+import net\.minecraft\.world\.entity\.ItemOwner; => import net.minecraft.world.entity.LivingEntity;
+\bItemOwner owner => LivingEntity owner
+\bowner\.asLivingEntity\(\) => owner
+allowMouseClick\(screen\)\.register\(\(s, event\) -> \{ => allowMouseClick(screen).register((s, ex, ey, eb) -> { var event = new com.astravisuals.compat.MouseButtonEvent(ex, ey, eb);
+allowMouseRelease\(screen\)\.register\(\(s, event\) -> => allowMouseRelease(screen).register((s, ex, ey, eb) ->
+register\(\(s, x, y, sx, sy, used\) -> \{\s*GhostSkin\.scroll\(s, sy\);\s*return used;\s*\}\) => register((s, x, y, sx, sy) -> GhostSkin.scroll(s, sy))
+Math\.max\(1, (.*?getGuiScale\(\))\) => Math.max(1, (float) $1)
+
+[AstraClient]
+\b(emoteKey|openGui)\.matches\(event\) => $1.matches(event.key(), event.scancode())
+InputConstants\.getKey\(event\) => InputConstants.getKey(event.key(), event.scancode())
+new KeyMapping\.Category\(\s*ResourceLocation\.fromNamespaceAndPath\("astravisuals", "category"\)\) => "category.astravisuals"
+KeyMapping\.Category => String
+[ServerPings]
+import [\w.]+\.EventLoopGroupHolder;\R => 
+\R +EventLoopGroupHolder group = .*; => 
+, group\); => );
+[GhostServersScreen]
+new EditServerScreen\(this, Component\.translatable\("[^"]*"\), => new EditServerScreen(this,
+[GhostWorldsScreen]
+openFresh\(mc, \(\) -> mc\.setScreen\(this\)\) => openFresh(mc, this)
+[ModScreens]
+createLookup\(mc\.getGameProfile\(\), false\) => lookupInsecure(mc.getGameProfile())
+[RenderUtils]
+import net\.minecraft\.network\.chat\.FontDescription;\R => 
+FontDescription MODERN_FONT = new FontDescription\.Resource\(\s*(.*)\R\s*\); => ResourceLocation MODERN_FONT = $1;
+[WindowBrand]
+scaled\[i\]\.getPointer\(\) => scaled[i].pixels
+[Timers]
+ResourceLocation sprite, => net.minecraft.client.renderer.texture.TextureAtlasSprite sprite,
+net\.minecraft\.client\.gui\.Gui\.getMobEffectSprite\( => net.minecraft.client.Minecraft.getInstance().getMobEffectTextures().get(
+[KnifeArm]
+import net\.minecraft\.client\.renderer\.entity\.player\.AvatarRenderer; => import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+AvatarRenderer<AbstractClientPlayer> renderer = (.*)\.getPlayerRenderer\(player\) => PlayerRenderer renderer = (PlayerRenderer) (Object) $1.getRenderer(player)
+render(Left|Right)Hand\(poseStack, collector, => render$1Hand(poseStack, collector.buffers(),
+[KnifeSpecialRenderer]
+public void submit\((.*?), SubmitNodeCollector collector, int light, int overlay, boolean foil, int outlineColor\) \{ => public void render($1, net.minecraft.client.renderer.MultiBufferSource buffers, int light, int overlay, boolean foil) {\n        SubmitNodeCollector collector = new SubmitNodeCollector(buffers);
+@Override(\s+public void getExtents) => $1
+SpecialModelRenderer\.BakingContext context => net.minecraft.client.model.geom.EntityModelSet context
+[BlockTint]
+quad\.direction\(\) => quad.getDirection()
+[ModuleKeys]
+isKeyDown\(window, => isKeyDown(window.getWindow(),
+[KnifeModule]
+isKeyDown\(client\.getWindow\(\), => isKeyDown(client.getWindow().getWindow(),
+[HitSounds|TotemCustomizer]
+sound\.getIdentifier\(\) => sound.getLocation()
+[KillEffects]
+getGameProfile\(\)\.name\(\) => getGameProfile().getName()
+[Ragdoll]
+assetId\(\)\.get\(\)\.identifier\(\) => assetId().get().location()
+[TabSkinMixin]
+getProfile\(\)\.id\(\) => getProfile().getId()
+[WindowIconMixin]
+\.handle\(\) => .getWindow()
+[ItemInHandRendererMixin]
+SubmitNodeCollector collector, => net.minecraft.client.renderer.MultiBufferSource collector,
+import com\.astravisuals\.compat\.SubmitNodeCollector;\R => 
+getItemSwapScale => getAttackStrengthScale
+@Inject\(method = "swingArm" => @org.spongepowered.asm.mixin.Shadow private void applyItemArmTransform(PoseStack pose, HumanoidArm arm, float equip) {}\n\n    @Inject(method = "swingArm"
+if \(Swing\.apply\(pose, attack, dir, arm\)\) ci\.cancel\(\); => if (!Swing.custom()) return;\n        applyItemArmTransform(pose, arm, equip); // here swingArm also puts the hand in place\n        Swing.apply(pose, attack, dir, arm);\n        ci.cancel();
+float attack, PoseStack pose, int dir, HumanoidArm arm, CallbackInfo ci => float attack, float equip, PoseStack pose, int dir, HumanoidArm arm, CallbackInfo ci
+[KnifeHandMixin]
+PoseStack poseStack, SubmitNodeCollector collector, int light, CallbackInfo ci\) \{ => PoseStack poseStack, net.minecraft.client.renderer.MultiBufferSource buffers, int light, CallbackInfo ci) {\n        SubmitNodeCollector collector = new SubmitNodeCollector(buffers);
+[ClickRateMixin]
+"onButton" => "onPress"
+long window, MouseButtonInfo info, int action, => long window, int button, int action, int mods,
+info\.button\(\) => button
+[EmoteBodyMixin|EmoteModelMixin|CapeCutoutMixin]
+\bAvatarRenderer\b => PlayerRenderer
+\bAvatarRenderState\b => PlayerRenderState
+[CapeCutoutMixin]
+"submit\(.*\)V" => "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/renderer/entity/state/PlayerRenderState;FF)V"
+net/minecraft/client/renderer/rendertype/RenderTypes?; => net/minecraft/client/renderer/RenderType;
+[HitSoundMuteMixin]
+CallbackInfoReturnable<SoundEngine\.PlayResult> => CallbackInfo
+CallbackInfoReturnable => CallbackInfo
+cir\.setReturnValue\(SoundEngine\.PlayResult\.NOT_STARTED\) => cir.cancel()
+method = "play" => method = "play(Lnet/minecraft/client/resources/sounds/SoundInstance;)V"

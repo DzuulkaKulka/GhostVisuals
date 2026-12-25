@@ -10,3 +10,9 @@ pluginManagement {
 }
 
 rootProject.name = 'astravisuals'
+
+// The code in src is written for the newest game. The older ones are made from it, see versions/README.md.
+for (old in ['1.21.11', '1.21.4']) {
+	include "mc$old"
+	project(":mc$old").projectDir = file("versions/$old")
+}

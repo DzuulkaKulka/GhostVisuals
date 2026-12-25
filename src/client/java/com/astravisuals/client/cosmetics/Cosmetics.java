@@ -10,7 +10,9 @@ import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+//#if 26.2 1.21.11
 import net.minecraft.core.ClientAsset;
+//#endif
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.entity.player.PlayerSkin;
@@ -135,6 +137,7 @@ public final class Cosmetics {
         boolean noCape = capeSource.equals(NO_CAPE);
         if (s == null && c == null && !noCape && model == 0) return original;
 
+//#if 26.2 1.21.11
         ClientAsset.Texture body = s == null ? original.body() : asset(s.id());
         PlayerModelType type = model == 1 ? PlayerModelType.WIDE : model == 2 ? PlayerModelType.SLIM
                 : s == null ? original.model() : s.slim() ? PlayerModelType.SLIM : PlayerModelType.WIDE;
@@ -155,6 +158,22 @@ public final class Cosmetics {
     private static ClientAsset.Texture asset(Identifier id) {
         return new ClientAsset.ResourceTexture(id, id);
     }
+//#else
+//$         Identifier body = s == null ? original.texture() : s.id();
+//$         PlayerModelType type = model == 1 ? PlayerModelType.WIDE : model == 2 ? PlayerModelType.SLIM
+//$                 : s == null ? original.model() : s.slim() ? PlayerModelType.SLIM : PlayerModelType.WIDE;
+//$         Identifier capeAsset = original.capeTexture();
+//$         Identifier elytra = original.elytraTexture();
+//$         if (noCape) {
+//$             capeAsset = null;
+//$             elytra = null;
+//$         } else if (c != null) {
+//$             capeAsset = c.id();
+//$             elytra = c.elytra() ? capeAsset : Identifier.withDefaultNamespace("textures/entity/equipment/wings/elytra.png");
+//$         }
+//$         return new PlayerSkin(body, s == null ? original.textureUrl() : null, capeAsset, elytra, type, original.secure());
+//$     }
+//#endif
 
     public static Identifier capeTexture() {
         Cape c = cape;

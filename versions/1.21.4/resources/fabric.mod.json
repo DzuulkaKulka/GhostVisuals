@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "astravisuals",
+  "version": "${version}",
+  "name": "GhostVisuals",
+  "description": "Animated skies, glass menu and HUD.",
+  "authors": [
+    "juliusz"
+  ],
+  "contact": {},
+  "license": "MIT",
+  "icon": "assets/astravisuals/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "main": [
+      "com.astravisuals.AstraMod"
+    ],
+    "client": [
+      "com.astravisuals.client.AstraClient"
+    ]
+  },
+  "accessWidener": "astravisuals.accesswidener",
+  "mixins": [
+    "astravisuals.mixins.json",
+    "astravisuals.client.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.10",
+    "minecraft": "1.21.4",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

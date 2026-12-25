@@ -40,7 +40,8 @@ import java.util.UUID;
 
 /**
  * A farewell for a player you see die. Client side only, in one of several kinds: an angel carries
- * the body away, lightning strikes it, a ghost leaves it, or it goes limp and flies (see Ragdoll).
+ * the body away, lightning strikes it, a ghost leaves it, it goes limp and flies (see Ragdoll), or a
+ * chess bishop takes its square (see BishopStrike).
  */
 public class KillEffects extends Module {
 
@@ -55,13 +56,14 @@ public class KillEffects extends Module {
     private static final Identifier GLOW = Identifier.fromNamespaceAndPath("astravisuals", "angel/glow.png");
 
     private static final Identifier ECHO = logo("echo"), GHOST = logo("body"), SHADE = logo("shade"), FACE = logo("face");
-    private static final int ANGEL = 0, LIGHTNING = 1, SPIRIT = 2, RAGDOLL = 3, RANDOM = 4;
+    private static final int ANGEL = 0, LIGHTNING = 1, SPIRIT = 2, RAGDOLL = 3, RANDOM = 4, BISHOP = 5;
     private static final int STRIKE_AT = 3, LIGHTNING_END = 30, SPIRIT_AT = 6, SPIRIT_END = 75, LIMP_FADE = 100, LIMP_END = 120;
 
     private static KillEffects instance;
 
+    // configs keep the number of the effect, so new ones go to the end
     private final ModeSetting effect = new ModeSetting("Effect",
-            new String[]{"Angel", "Lightning", "Ghost", "Ragdoll", "Random"}, ANGEL);
+            new String[]{"Angel", "Lightning", "Ghost", "Ragdoll", "Random", "Bishop"}, ANGEL);
 
     /** The picked colour, or the part's own colour while none is picked. */
     private static int tinted(int fallback) {
@@ -90,6 +92,7 @@ public class KillEffects extends Module {
         int age;
         int kind;
         Ragdoll ragdoll;
+        BishopStrike bishop;
         long seed;
     }
 
@@ -175,7 +178,11 @@ public class KillEffects extends Module {
         level = mc.level;
 
         Show show = new Show();
-        show.kind = effect.getIndex() == RANDOM ? (int) (Math.random() * RANDOM) : effect.getIndex();
+        show.kind = effect.getIndex();
+        if (show.kind == RANDOM) {
+            int any = (int) (Math.random() * (effect.count() - 1));
+            show.kind = any < RANDOM ? any : any + 1;
+        }
         show.at = victim.position();
         show.yaw = victim.yBodyRot;
         show.seed = (long) (Math.random() * Long.MAX_VALUE);
@@ -183,9 +190,7 @@ public class KillEffects extends Module {
         if (show.kind == RAGDOLL) {
             Vec3 away = victim.position().subtract(mc.player.position()).multiply(1, 0, 1);
             away = away.lengthSqr() < 1e-4 ? Vec3.ZERO : away.normalize();
-            show.ragdoll = new Ragdoll(show.at, show.yaw, skin,
-                    victim.getItemBySlot(EquipmentSlot.HEAD).copy(), victim.getItemBySlot(EquipmentSlot.CHEST).copy(),
-                    victim.getItemBySlot(EquipmentSlot.LEGS).copy(), victim.getItemBySlot(EquipmentSlot.FEET).copy(), away);
+            show.ragdoll = limp(show, victim, skin, away, 0.1, 0.66);
             shows.add(show);
             sound(show.at, SoundEvents.WIND_CHARGE_BURST.value(), 1f, 0.9f);
             return true;
@@ -201,8 +206,18 @@ public class KillEffects extends Module {
         level.addEntity(body);
         show.body = body;
         shows.add(show);
+        if (show.kind == BISHOP) {
+            show.bishop = new BishopStrike(level, show.at, mc.player.position());
+            sound(show.at, SoundEvents.NOTE_BLOCK_BASEDRUM.value(), 1.5f, 0.6f);
+        }
         if (show.kind == ANGEL) sound(show.at, SoundEvents.BEACON_ACTIVATE, 0.8f, 1.6f);
         return true;
+    }
+
+    private static Ragdoll limp(Show show, Player from, PlayerSkin skin, Vec3 away, double force, double rise) {
+        return new Ragdoll(show.at, show.yaw, skin,
+                from.getItemBySlot(EquipmentSlot.HEAD).copy(), from.getItemBySlot(EquipmentSlot.CHEST).copy(),
+                from.getItemBySlot(EquipmentSlot.LEGS).copy(), from.getItemBySlot(EquipmentSlot.FEET).copy(), away, force, rise);
     }
 
     private void sound(Vec3 at, SoundEvent event, float volume, float pitch) {
@@ -279,10 +294,34 @@ public class KillEffects extends Module {
         return true;
     }
 
+    private boolean tickBishop(Show show, int age) {
+        if (age == 2) sound(show.at, SoundEvents.TRIDENT_RIPTIDE_3.value(), 1.6f, 1.25f);
+        if (age < BishopStrike.HIT_AT && age > 1) {
+            burst(ParticleTypes.CLOUD, show.bishop.middle(age), 1, 0.4, 0.04);
+        }
+        if (age == BishopStrike.HIT_AT) {
+            show.ragdoll = limp(show, show.body, show.body.getSkin(), show.bishop.direction(), 0.62, 0.56);
+            remove(show.body);
+            Vec3 middle = show.at.add(0, 1.1, 0);
+            sound(show.at, SoundEvents.MACE_SMASH_GROUND_HEAVY, 1.8f, 1.05f);
+            sound(show.at, SoundEvents.PLAYER_ATTACK_CRIT, 2f, 0.8f);
+            burst(ParticleTypes.CRIT, middle, 45, 0.7, 1.3);
+            burst(ParticleTypes.POOF, middle, 7, 0.8, 0.25);
+        }
+        // the piece is put down on the square it took
+        if (age == BishopStrike.STAND_AT) {
+            sound(show.at, SoundEvents.WOOD_PLACE, 2f, 0.55f);
+            burst(ParticleTypes.POOF, show.at.add(0, 0.1, 0), 7, 1.4, 0.08);
+        }
+        if (age == BishopStrike.END - 3) burst(ParticleTypes.END_ROD, show.at.add(0, 1, 0), 18, 0.8, 0.15);
+        return age > BishopStrike.HIT_AT && tickRagdoll(show, age - BishopStrike.HIT_AT);
+    }
+
     /** @return true once the show is over */
     private boolean tick(Show show) {
         int age = ++show.age;
         if (show.kind == RAGDOLL) return tickRagdoll(show, age);
+        if (show.kind == BISHOP) return tickBishop(show, age);
         if (show.kind == LIGHTNING) {
             boolean over = tickLightning(show, age);
             if (over) remove(show.body);
@@ -318,6 +357,12 @@ public class KillEffects extends Module {
             float age = show.age + partial;
             if (show.kind == RAGDOLL) {
                 show.ragdoll.render(ctx, partial, 1 - smooth(LIMP_FADE, LIMP_END, age));
+                continue;
+            }
+            if (show.kind == BISHOP) {
+                float limp = age - BishopStrike.HIT_AT;
+                if (show.ragdoll != null) show.ragdoll.render(ctx, partial, 1 - smooth(LIMP_FADE, LIMP_END, limp));
+                show.bishop.render(ctx, age, tinted(0xFFFFFF), !tint.isAuto());
                 continue;
             }
             if (show.kind == LIGHTNING) {
