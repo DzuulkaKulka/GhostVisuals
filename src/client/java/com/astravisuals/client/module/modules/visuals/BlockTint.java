@@ -57,8 +57,8 @@ final class BlockTint {
     private final List<BakedQuad> quads = new ArrayList<>();
     private final List<Float> light = new ArrayList<>();
 
-    /** Remembers the sides of the block that can be seen. */
-    BlockTint(ClientLevel level, BlockPos pos) {
+    /** Remembers the sides of the block that can be seen, or also the ones around it when it is going to {@code rise}. */
+    BlockTint(ClientLevel level, BlockPos pos, boolean rise) {
         this.pos = pos;
         state = level.getBlockState(pos);
         List<BlockStateModelPart> parts = new ArrayList<>();
@@ -67,8 +67,9 @@ final class BlockTint {
         float own = light(level, pos.above());
         for (BlockStateModelPart part : parts) {
             for (Direction side : Direction.values()) {
-                if (!Block.shouldRenderFace(state, level.getBlockState(pos.relative(side)), side)) continue;
-                add(part.getQuads(side), light(level, pos.relative(side)));
+                boolean around = rise && side != Direction.DOWN;
+                if (!around && !Block.shouldRenderFace(state, level.getBlockState(pos.relative(side)), side)) continue;
+                add(part.getQuads(side), Math.max(light(level, pos.relative(side)), around ? own : 0));
             }
             add(part.getQuads(null), own);
         }
