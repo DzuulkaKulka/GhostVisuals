@@ -1070,6 +1070,8 @@ public class ClickGuiScreen extends Screen {
                 Minecraft.getInstance().setScreenAndShow(new HudEditorScreen(this));
             }
         }, null, new int[0], 0f));
+        all.add(new PaletteItem("GhostVisuals online: " + (com.astravisuals.client.online.GhostOnline.isOn() ? "ON" : "OFF"), "Action", Msdf.GLOBE,
+                () -> com.astravisuals.client.online.GhostOnline.set(!com.astravisuals.client.online.GhostOnline.isOn()), null, new int[0], 0f));
         // modules
         for (Module mod : ModuleManager.getInstance().getModules()) {
             String hint = mod.getCategory().getDisplayName()
@@ -2355,9 +2357,9 @@ public class ClickGuiScreen extends Screen {
     // Three-dots menu
     // ═════════════════════════════════════════════════════════════════
 
-    private static final String[] MENU_ITEMS = {"Appearance", "HUD layout", "Safe mode", "GUI key", "Emote key"};
-    private static final String[] MENU_HINTS = {"Colors, glass and size", "Move and resize widgets", "", "Click to change", "Click to change"};
-    private static final int[] MENU_GLYPHS = {Msdf.PALETTE, Msdf.PANEL, Msdf.CHECK, Msdf.KEYBOARD, Msdf.KEYBOARD};
+    private static final String[] MENU_ITEMS = {"Appearance", "HUD layout", "Safe mode", "GhostVisuals online", "GUI key", "Emote key"};
+    private static final String[] MENU_HINTS = {"Colors, glass and size", "Move and resize widgets", "", "", "Click to change", "Click to change"};
+    private static final int[] MENU_GLYPHS = {Msdf.PALETTE, Msdf.PANEL, Msdf.CHECK, Msdf.GLOBE, Msdf.KEYBOARD, Msdf.KEYBOARD};
     private static final float MENU_W = 238f;
     private static final float MENU_ITEM_H = 48f;
     private static final float MENU_PAD = 6f;
@@ -2366,15 +2368,17 @@ public class ClickGuiScreen extends Screen {
     private long safeWarnNanos;
 
     private String menuItem(int i) {
-        if (i == 3) return bindingGui ? "Press a key..." : "GUI key: " + com.astravisuals.client.AstraClient.guiKeyLabel();
-        if (i == 4) return bindingEmote ? "Press a key..." : "Emote key: " + com.astravisuals.client.AstraClient.emoteKeyLabel();
+        if (i == 4) return bindingGui ? "Press a key..." : "GUI key: " + com.astravisuals.client.AstraClient.guiKeyLabel();
+        if (i == 5) return bindingEmote ? "Press a key..." : "Emote key: " + com.astravisuals.client.AstraClient.emoteKeyLabel();
         if (i == 2) return com.astravisuals.client.module.SafeMode.isOn() ? "Safe mode: ON" : "Safe mode: OFF";
+        if (i == 3) return com.astravisuals.client.online.GhostOnline.isOn() ? "GhostVisuals online: ON" : "GhostVisuals online: OFF";
         return MENU_ITEMS[i];
     }
 
     private String menuHint(int i) {
-        if (i == 3 && bindingGui) return "Esc to cancel";
-        if (i == 4 && bindingEmote) return "Esc to cancel";
+        if (i == 3) return com.astravisuals.client.online.GhostOnline.hint();
+        if (i == 4 && bindingGui) return "Esc to cancel";
+        if (i == 5 && bindingEmote) return "Esc to cancel";
         if (i != 2) return MENU_HINTS[i];
         if (safeConfirm()) return "Warning! Click again to turn OFF";
         return com.astravisuals.client.module.SafeMode.hint();
@@ -2446,8 +2450,12 @@ public class ClickGuiScreen extends Screen {
         for (int i = 0; i < MENU_ITEMS.length; i++) {
             float iy = y + MENU_PAD + i * MENU_ITEM_H;
             if (button == 0 && hit(mx, my, x + MENU_PAD, iy, MENU_W - MENU_PAD * 2f, MENU_ITEM_H)) {
-                if (i == 3 || i == 4) {
-                    if (i == 3) bindingGui = true;
+                if (i == 3) {
+                    com.astravisuals.client.online.GhostOnline.set(!com.astravisuals.client.online.GhostOnline.isOn());
+                    return true;
+                }
+                if (i == 4 || i == 5) {
+                    if (i == 4) bindingGui = true;
                     else bindingEmote = true;
                     searchFocused = configInputFocused = false;
                     bindingModule = null;

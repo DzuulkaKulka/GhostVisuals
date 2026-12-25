@@ -1,0 +1,15 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": { "\uE001": 2 }
+    },
+    {
+      "type": "bitmap",
+      "file": "astravisuals:font/badge.png",
+      "height": 8,
+      "ascent": 7,
+      "chars": ["\uE000"]
+    }
+  ]
+}

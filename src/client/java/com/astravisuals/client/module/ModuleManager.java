@@ -47,7 +47,6 @@ public class ModuleManager {
         register(new com.astravisuals.client.module.modules.visuals.AspectRatio());
         register(new com.astravisuals.client.module.modules.player.HitSounds());
         register(new com.astravisuals.client.module.modules.player.NameChanger());
-        register(new com.astravisuals.client.module.modules.player.OnlineCounter());
     }
 
     private void register(Module module) {

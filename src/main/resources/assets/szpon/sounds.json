@@ -30,37 +30,5 @@
     "preload": true
    }
   ]
- },
- "attack_light": {
-  "sounds": [
-   {
-    "name": "szpon:attack_light1",
-    "preload": true
-   },
-   {
-    "name": "szpon:attack_light2",
-    "preload": true
-   },
-   {
-    "name": "szpon:attack_light3",
-    "preload": true
-   }
-  ]
- },
- "attack_heavy": {
-  "sounds": [
-   {
-    "name": "szpon:attack_heavy1",
-    "preload": true
-   },
-   {
-    "name": "szpon:attack_heavy2",
-    "preload": true
-   },
-   {
-    "name": "szpon:attack_heavy3",
-    "preload": true
-   }
-  ]
  }
 }
