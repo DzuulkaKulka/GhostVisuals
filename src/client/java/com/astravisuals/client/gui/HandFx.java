@@ -77,6 +77,11 @@ public final class HandFx {
         return builder.build();
     }
 
+    /** Whether the hand needs a pass of its own this frame. */
+    public static boolean wanted() {
+        return HandChams.active() != null && Minecraft.getInstance().options.getCameraType().isFirstPerson();
+    }
+
     public static void apply() {
         Minecraft mc = Minecraft.getInstance();
         Chams chams = HandChams.active();

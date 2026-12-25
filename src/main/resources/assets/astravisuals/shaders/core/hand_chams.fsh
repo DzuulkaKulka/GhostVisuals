@@ -39,11 +39,17 @@ float fbm(vec2 p) {
     return v;
 }
 
+//#if 26.2
+float nearness(float depth) { return depth; }
+//#else
+//$ float nearness(float depth) { return 1.0 - depth; }
+//#endif
+
 // Hands: anything with depth after the hand pass. Players: their own depth, where the world is not in front.
 float body(vec2 uv) {
-    float d = texture(DepthSampler, uv).r;
+    float d = nearness(texture(DepthSampler, uv).r);
 #ifdef PLAYERS
-    return step(1e-7, d) * step(texture(SceneSampler, uv).r, d * 1.002 + 1e-7);
+    return step(1e-7, d) * step(nearness(texture(SceneSampler, uv).r), d * 1.002 + 1e-7);
 #else
     return step(1e-7, d);
 #endif

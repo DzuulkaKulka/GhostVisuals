@@ -58,7 +58,7 @@ final class Ragdoll {
     private boolean landed, asleep;
 
     Ragdoll(Vec3 feet, float yaw, PlayerSkin playerSkin, ItemStack helmet, ItemStack chestplate, ItemStack leggings,
-            ItemStack shoes, Vec3 away) {
+            ItemStack shoes, Vec3 away, double force, double height) {
         skin = playerSkin.body().texturePath();
         slim = playerSkin.model() == PlayerModelType.SLIM;
         head = armor(helmet, "humanoid", 1f);
@@ -73,11 +73,11 @@ final class Ragdoll {
             radius[i] = (i == HEAD ? 3.6 : i == CHEST ? 0.5 : 2) * PIXEL;
         }
         // straight up, a bit away from the killer, and tumbling: the higher a point, the harder it is thrown back
-        double spin = 0.0045 + Math.random() * 0.004;
+        double spin = (0.0045 + Math.random() * 0.004) * (force > 0.3 ? 2.2 : 1);
         for (int i = 0; i < COUNT; i++) {
             double side = (Math.random() - 0.5) * 0.09;
-            Vec3 push = away.scale(0.1 + spin * (REST[i][1] - 14));
-            double rise = 0.66 + (Math.random() - 0.5) * 0.08;
+            Vec3 push = away.scale(force + spin * (REST[i][1] - 14));
+            double rise = height + (Math.random() - 0.5) * 0.08;
             before[i] = now[i].subtract((push.x + side) / SUBSTEPS, rise / SUBSTEPS, (push.z - side) / SUBSTEPS);
             shown[i] = now[i];
         }

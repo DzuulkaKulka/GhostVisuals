@@ -25,8 +25,21 @@ public class FakePlayerHitMixin {
     }
 
     @Inject(method = "interact", at = @At("HEAD"), cancellable = true)
+    //#if 26.2
     private void ghostvisuals$interact(Player player, Entity target, EntityHitResult hit, InteractionHand hand,
                                        CallbackInfoReturnable<InteractionResult> cir) {
+    //#else
+    //$ private void ghostvisuals$interact(Player player, Entity target, InteractionHand hand,
+    //$                                    CallbackInfoReturnable<InteractionResult> cir) {
+    //#endif
         if (FakePlayer.isDummy(target)) cir.setReturnValue(InteractionResult.PASS);
     }
+    //#if 1.21.11 1.21.4
+    //$
+    //$ @Inject(method = "interactAt", at = @At("HEAD"), cancellable = true)
+    //$ private void ghostvisuals$interactAt(Player player, Entity target, EntityHitResult hit, InteractionHand hand,
+    //$                                      CallbackInfoReturnable<InteractionResult> cir) {
+    //$     if (FakePlayer.isDummy(target)) cir.setReturnValue(InteractionResult.PASS);
+    //$ }
+    //#endif
 }

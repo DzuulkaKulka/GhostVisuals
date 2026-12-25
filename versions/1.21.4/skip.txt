@@ -1,0 +1,7 @@
+# shared files that this version does without
+SkyTextType.java
+RenderTypeAccessor.java
+RenderSetupAccessor.java
+AttributeProbeMixin.java
+PlayerMarkSubmitMixin.java
+GuiRendererMixin.java

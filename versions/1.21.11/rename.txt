@@ -1,0 +1,101 @@
+# pattern => replacement (Java regular expressions), from the names of Minecraft 26.2 to those of 1.21.11
+
+# drawing
+import com\.mojang\.blaze3d\.(PrimitiveTopology|pipeline\.ColorTargetState|pipeline\.DepthStencilState|pipeline\.BindGroupLayout|platform\.CompareOp|platform\.BlendFactor); => import com.astravisuals.compat.$1;
+com\.mojang\.blaze3d\.pipeline\.DepthStencilState => com.astravisuals.compat.DepthStencilState
+com\.mojang\.blaze3d\.platform\.CompareOp => com.astravisuals.compat.CompareOp
+import com\.astravisuals\.compat\.p[a-z]+\.(\w+); => import com.astravisuals.compat.$1;
+import net\.minecraft\.client\.renderer\.BindGroupLayouts; => import com.astravisuals.compat.BindGroupLayouts;
+\bRenderPipeline\.builder\( => com.astravisuals.compat.Pipelines.builder(
+\bRenderPipeline\.Builder\b => com.astravisuals.compat.Pipelines.Builder
+new BlendFunction\(BlendFactor\. => BlendFactor.function(BlendFactor.
+\bDefaultVertexFormat\.ENTITY\b => DefaultVertexFormat.NEW_ENTITY
+\bGuiGraphicsExtractor\b => GuiGraphics
+net\.minecraft\.client\.renderer\.state\.gui\. => net.minecraft.client.gui.render.state.
+net\.minecraft\.client\.renderer\.state\.level\. => net.minecraft.client.renderer.state.
+net\.minecraft\.client\.resources\.model\.geometry\.BakedQuad => net.minecraft.client.renderer.block.model.BakedQuad
+net\.minecraft\.client\.renderer\.block\.dispatch\.BlockStateModelPart => net.minecraft.client.renderer.block.model.BlockModelPart
+\bBlockStateModelPart\b => BlockModelPart
+
+# the game around it
+\bnet\.minecraft\.client\.gui\.Hud\b => net.minecraft.client.gui.Gui
+\bHud\.class\b => Gui.class
+\.gui\.screen\(\) => .screen
+\.gui\.overlay\(\) => .getOverlay()
+\.gui\.setScreen\( => .setScreen(
+\bmc\.resizeGui\(\) => mc.resizeDisplay()
+\.gui\.hud\.isHidden\(\) => .options.hideGui
+\bsetScreenAndShow\( => setScreen(
+\bsendOverlayMessage\((.*)\); => displayClientMessage($1, true);
+new OptionsScreen\(this, mc\.options, false\) => new OptionsScreen(this, mc.options)
+\.getModelManager\(\)\.getBlockStateModelSet\(\)\.get\(state\) => .getBlockRenderer().getBlockModel(state)
+
+# screens
+\bextractBlurredBackground\( => renderBlurredBackground(
+\bextractBackground\( => renderBackground(
+\.PlayerFaceExtractor\.extractRenderState\( => .PlayerFaceRenderer.draw(
+\bextractRenderState\( => render(
+\bextractDeferredElements\(mx, my, delta\) => renderDeferredElements()
+\.guiRenderState\.addGuiElement\( => .guiRenderState.submitGuiElement(
+\bctx\.text\( => ctx.drawString(
+\bctx\.centeredText\( => ctx.drawCenteredString(
+\bctx\.itemDecorations\( => ctx.renderItemDecorations(
+\bctx\.item\( => ctx.renderItem(
+
+# frame buffers
+Minecraft\.getInstance\(\)\.gameRenderer\.mainRenderTarget\(\) => Minecraft.getInstance().getMainRenderTarget()
+\bmc\.gameRenderer\.mainRenderTarget\(\) => mc.getMainRenderTarget()
+\bgameRenderer\.mainCamera\(\) => gameRenderer.getMainCamera()
+\bpass\.draw\(3, 1, 0, 0\) => pass.draw(0, 3)
+(auraView\[next\]|main\.getColorTextureView\(\)), Optional\.empty\(\) => $1, java.util.OptionalInt.empty()
+new TextureTarget\("ghostvisuals players", w, h, true, .*\); => new TextureTarget("ghostvisuals players", w, h, true);
+source\.outputTarget\(\) == OUTPUT => ((RenderSetupAccessor) (Object) ((RenderTypeAccessor) (Object) source).astravisuals\$setup()).astravisuals\$output() == OUTPUT
+\bRenderTypes\.itemCutout\( => RenderTypes.entityCutoutNoCull(
+
+# Fabric
+net\.fabricmc\.fabric\.api\.client\.rendering\.v1\.level\. => com.astravisuals.compat.
+net\.fabricmc\.fabric\.api\.client\.keymapping\.v1\.KeyMappingHelper => net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper
+\bKeyMappingHelper\.registerKeyMapping\( => KeyBindingHelper.registerKeyBinding(
+\bScreenEvents\.afterExtract\( => ScreenEvents.afterRender(
+\bScreens\.getWidgets\( => Screens.getButtons(
+
+# models of items
+SpecialModelRenderer\.Unbaked<(KnifeStyle|\?)> => SpecialModelRenderer.Unbaked
+public void submit\(KnifeStyle style, PoseStack => public void submit(KnifeStyle style, net.minecraft.world.item.ItemDisplayContext context, PoseStack
+
+[ScoreboardHud]
+team\.getColor\(\)\.isPresent\(\) => team.getColor().isColor()
+team\.getColor\(\)\.get\(\)\.displaySlot\(\) => DisplaySlot.teamColorToSlot(team.getColor())
+[RainFx]
+world\.getPrecipitationAt\(pos\) => Sky.precipitation(world.precipitationAt(pos))
+[*]
+
+# hooks into the game
+[BossBarMixin]
+"extractRenderState" => "render"
+[HotbarMixin]
+"extract(\w+)" => "render$1"
+[GuiRendererMixin]
+"render\(\)V" => "render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"
+[ItemInHandRendererMixin|KnifeHandMixin]
+"submitArmWithItem" => "renderArmWithItem"
+[ScreenSkinMixin]
+"extractRenderStateWithTooltipAndSubtitles" => "renderWithTooltipAndSubtitles"
+[RainSplashMixin]
+@Mixin\(ClientLevel\.class\) => @Mixin(net.minecraft.client.renderer.WeatherEffectRenderer.class)
+"tickWeatherEffects" => "tickRainParticles"
+[RainColumnsMixin]
+\bClientLevel level, => net.minecraft.world.level.Level level, int time,
+[TitleSwapMixin]
+@Mixin\(Gui\.class\) => @Mixin(net.minecraft.client.Minecraft.class)
+[StarColorMixin]
+writeTransform\(Lorg/joml/Matrix4f;Lorg/joml/Vector4f;\) => writeTransform(Lorg/joml/Matrix4fc;Lorg/joml/Vector4fc;Lorg/joml/Vector3fc;Lorg/joml/Matrix4fc;)
+\(Vector4f color\) => (org.joml.Vector4fc original)
+return Sky\.starColor\(color\) => return Sky.starColor(new Vector4f(original))
+private Vector4f => private org.joml.Vector4fc
+[*]
+net/minecraft/client/renderer/state/level/ => net/minecraft/client/renderer/state/
+
+# this game draws armour in a later round; ours go after it, or they end up behind the armour
+submitNodeCollector\(\)\.order\(1\)\.submitCustomGeometry\( => submitNodeCollector().order(101).submitCustomGeometry(
+submitNodeCollector\(\)\.submitCustomGeometry\( => submitNodeCollector().order(100).submitCustomGeometry(

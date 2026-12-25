@@ -29,7 +29,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.util.FormattedCharSequence;
 
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -639,19 +638,35 @@ public final class GhostSkin {
         }
     }
 
-    /** The game ships with its real names, so a screen's private state can be read directly. */
-    private static Object field(Object target, String name) {
-        for (Class<?> type = target.getClass(); type != null; type = type.getSuperclass()) {
-            try {
-                Field f = type.getDeclaredField(name);
-                f.setAccessible(true);
-                return f.get(target);
-            } catch (NoSuchFieldException e) {
-                // look in the parent class
-            } catch (ReflectiveOperationException | RuntimeException e) {
-                return null;
-            }
-        }
-        return null;
+    /** Private state of the game's screens (opened by the access widener, as names differ between game versions). */
+    private static Object field(Screen screen, String name) {
+        return switch (screen) {
+            case DisconnectedScreen s -> name.equals("parent") ? s.parent : s.details;
+            //#if 26.2 1.21.11
+            case LevelLoadingScreen s -> name.equals("reason") ? s.reason : (Object) s.smoothedProgress;
+            case ConfirmScreen s -> name.equals("message") ? s.message : name.equals("yesButton") ? s.yesButton : s.noButton;
+            //#else
+            //$ case net.minecraft.client.gui.screens.ReceivingLevelScreen s -> s.reason;
+            //$ case ConfirmScreen s -> name.equals("message") ? s.message : answer(s, name.equals("yesButton") ? s.yesButton : s.noButton);
+            //#endif
+            case ProgressScreen s -> switch (name) {
+                case "stop" -> s.stop;
+                case "header" -> s.header;
+                case "stage" -> s.stage;
+                default -> (Object) s.progress;
+            };
+            case ManageServerScreen s -> s.addButton;
+            case DirectJoinServerScreen s -> s.selectButton;
+            case ConnectScreen s -> s.status;
+            case net.minecraft.client.gui.screens.multiplayer.WarningScreen s -> s.message;
+            default -> null;
+        };
     }
+    //#if 1.21.4
+    //$
+    //$ private static AbstractWidget answer(ConfirmScreen screen, Component text) {
+    //$     for (AbstractWidget w : widgets(screen)) if (w.getMessage().equals(text)) return w;
+    //$     return null;
+    //$ }
+    //#endif
 }

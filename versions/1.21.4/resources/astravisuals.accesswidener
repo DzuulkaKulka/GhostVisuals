@@ -1,0 +1,34 @@
+accessWidener v2 named
+
+accessible class net/minecraft/client/gui/GuiGraphics$ScissorStack
+accessible field net/minecraft/client/gui/GuiGraphics scissorStack Lnet/minecraft/client/gui/GuiGraphics$ScissorStack;
+accessible field net/minecraft/client/gui/GuiGraphics bufferSource Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;
+
+accessible field net/minecraft/client/gui/screens/Screen renderables Ljava/util/List;
+accessible field net/minecraft/client/gui/screens/DisconnectedScreen parent Lnet/minecraft/client/gui/screens/Screen;
+accessible field net/minecraft/client/gui/screens/DisconnectedScreen details Lnet/minecraft/network/DisconnectionDetails;
+accessible field net/minecraft/client/gui/screens/ReceivingLevelScreen reason Lnet/minecraft/client/gui/screens/ReceivingLevelScreen$Reason;
+accessible field net/minecraft/client/gui/screens/ProgressScreen header Lnet/minecraft/network/chat/Component;
+accessible field net/minecraft/client/gui/screens/ProgressScreen stage Lnet/minecraft/network/chat/Component;
+accessible field net/minecraft/client/gui/screens/ProgressScreen progress I
+accessible field net/minecraft/client/gui/screens/ProgressScreen stop Z
+accessible field net/minecraft/client/gui/screens/EditServerScreen addButton Lnet/minecraft/client/gui/components/Button;
+accessible field net/minecraft/client/gui/screens/DirectJoinServerScreen selectButton Lnet/minecraft/client/gui/components/Button;
+accessible field net/minecraft/client/gui/screens/ConfirmScreen message Lnet/minecraft/network/chat/Component;
+accessible field net/minecraft/client/gui/screens/ConfirmScreen yesButton Lnet/minecraft/network/chat/Component;
+accessible field net/minecraft/client/gui/screens/ConfirmScreen noButton Lnet/minecraft/network/chat/Component;
+accessible field net/minecraft/client/gui/screens/ConnectScreen status Lnet/minecraft/network/chat/Component;
+accessible field net/minecraft/client/gui/screens/multiplayer/WarningScreen message Lnet/minecraft/network/chat/Component;
+
+accessible field net/minecraft/client/gui/GuiGraphics$ScissorStack stack Ljava/util/Deque;
+accessible method net/minecraft/client/renderer/GameRenderer processBlurEffect ()V
+accessible method net/minecraft/client/renderer/GameRenderer getFov (Lnet/minecraft/client/Camera;FZ)F
+accessible field com/mojang/blaze3d/platform/NativeImage pixels J
+
+accessible class net/minecraft/client/renderer/RenderType$CompositeRenderType
+accessible class net/minecraft/client/renderer/RenderType$CompositeState
+accessible field net/minecraft/client/renderer/RenderType$CompositeRenderType state Lnet/minecraft/client/renderer/RenderType$CompositeState;
+accessible field net/minecraft/client/renderer/RenderType$CompositeState textureState Lnet/minecraft/client/renderer/RenderStateShard$EmptyTextureStateShard;
+accessible method net/minecraft/client/renderer/RenderStateShard$EmptyTextureStateShard cutoutTexture ()Ljava/util/Optional;
+accessible method net/minecraft/client/renderer/RenderStateShard$TextureStateShard cutoutTexture ()Ljava/util/Optional;
+accessible method net/minecraft/client/renderer/RenderStateShard$MultiTextureStateShard cutoutTexture ()Ljava/util/Optional;

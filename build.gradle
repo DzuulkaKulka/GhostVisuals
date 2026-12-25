@@ -1,5 +1,6 @@
 plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
 	id 'maven-publish'
 }
 
@@ -55,18 +56,71 @@ java {
 
 def licenseName = "${archives_base_name}"
 jar {
+	// the 26.2 part alone; players get the "universal" jar below
+	archiveBaseName = "${archives_base_name}-mc${minecraft_version}"
+	destinationDirectory = layout.buildDirectory.dir('parts')
 	from("LICENSE") {
 		rename { String n -> "${n}_${licenseName}" }
 	}
 }
 
+// One jar for every supported game: a wrapper with one mod inside per game version. Fabric loads only the one that fits.
+def olderGames = ['1.21.11', '1.21.4']
+// Textures, sounds and animations are the same in every game version, so they are stored once, in the outer jar.
+def splitParts = tasks.register('splitParts') {
+	def v = currentVersion
+	def parts = files(tasks.named('jar'), olderGames.collect { game -> file("versions/$game/build/libs/ghostvisuals-mc${game}-${v}.jar") })
+	def out = layout.buildDirectory.dir('split')
+	olderGames.each { game -> dependsOn ":mc$game:remapJar" }
+	inputs.files(parts)
+	outputs.dir(out)
+	doLast {
+		def root = out.get().asFile
+		root.deleteDir()
+		def common = new File(root, 'common'), jars = new File(root, 'jars')
+		common.mkdirs(); jars.mkdirs()
+		def zips = parts.files.collect { new java.util.zip.ZipFile(it) }
+		try {
+			def sums = zips.collect { z -> z.entries().findAll { !it.directory && it.name.startsWith('assets/') && it.name != 'assets/astravisuals/icon.png' }.collectEntries { [it.name, [it.crc, it.size]] } }
+			def same = sums[0].findAll { name, sum -> sums.every { it[name] == sum } }.keySet()
+			same.each { name -> def f = new File(common, name); f.parentFile.mkdirs(); f.bytes = zips[0].getInputStream(zips[0].getEntry(name)).bytes }
+			zips.each { z ->
+				new java.util.zip.ZipOutputStream(new File(jars, new File(z.name).name).newOutputStream()).withCloseable { o ->
+					z.entries().findAll { !it.directory && !same.contains(it.name) }.each { e ->
+						def n = new java.util.zip.ZipEntry(e.name); n.time = e.time
+						o.putNextEntry(n); o << z.getInputStream(e); o.closeEntry()
+					}
+				}
+			}
+		} finally { zips*.close() }
+	}
+}
+def universal = tasks.register('universal', Jar) {
+	group = 'build'
+	archiveBaseName = project.archives_base_name
+	def v = currentVersion
+	inputs.property 'version', v
+	from('gradle/universal/fabric.mod.json') { expand 'version': v }
+	from('src/main/resources/assets/astravisuals/icon.png') { into 'assets/ghostvisuals' }
+	from('LICENSE') { rename { String n -> "${n}_${licenseName}" } }
+	dependsOn splitParts
+	from(layout.buildDirectory.dir('split/common'))
+	into('META-INF/jars') { from layout.buildDirectory.dir('split/jars') }
+	doLast {
+		def names = new java.util.zip.ZipFile(archiveFile.get().asFile).withCloseable { it.entries().collect { e -> e.name } }
+		def parts = names.count { it ==~ /META-INF[\/]jars[\/].+[.]jar/ }
+		if (parts != 3) throw new GradleException("Expected 3 game versions in the jar, found $parts")
+	}
+}
+tasks.named('assemble') { dependsOn universal }
+
 
 // Keep the website in sync and keep deployment files out of the client.
 tasks.register('verifyGhostRelease') {
-    dependsOn tasks.named('jar')
+    dependsOn universal
     def registry = file('src/client/java/com/astravisuals/client/module/ModuleManager.java')
     def page = file('site/index.html')
-    def artifact = tasks.named('jar').flatMap { it.archiveFile }
+    def artifact = universal.flatMap { it.archiveFile }
     inputs.files(registry, artifact)
     if (page.exists()) inputs.file(page)
     doLast {
@@ -77,9 +131,15 @@ tasks.register('verifyGhostRelease') {
             logger.lifecycle("Registered modules: $modules")
             if (missing) logger.warn("Update site/index.html before release. Missing modules: $missing")
         }
+        def secret = { it ==~ /(?i)(.*\/)?(\.env(\..*)?|.*\.(php|sql|pem|key|bak))/ }
         new java.util.zip.ZipFile(artifact.get().asFile).withCloseable { zip ->
-            if (zip.entries().any { it.name ==~ /(?i)(.*\/)?(\.env(\..*)?|.*\.(php|sql|pem|key|bak))/ })
-                throw new GradleException('Server or private file in client JAR')
+            zip.entries().each { e ->
+                if (secret(e.name)) throw new GradleException('Server or private file in client JAR')
+                if (!e.name.endsWith('.jar')) return
+                def inner = new java.util.zip.ZipInputStream(zip.getInputStream(e))
+                for (def i = inner.nextEntry; i != null; i = inner.nextEntry)
+                    if (secret(i.name)) throw new GradleException("Server or private file in ${e.name}")
+            }
         }
     }
 }

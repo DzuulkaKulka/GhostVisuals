@@ -13,10 +13,14 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
+//#if 26.2 1.21.11
 import net.minecraft.client.model.geom.builders.UVPair;
+//#endif
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.BindGroupLayouts;
+//#if 26.2 1.21.11
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+//#endif
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlas;
@@ -28,7 +32,9 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Vector3f;
+//#if 26.2 1.21.11
 import org.joml.Vector3fc;
+//#endif
 
 import java.util.ArrayList;
 import java.util.List;
@@ -61,6 +67,7 @@ final class BlockTint {
     BlockTint(ClientLevel level, BlockPos pos, boolean rise) {
         this.pos = pos;
         state = level.getBlockState(pos);
+//#if 26.2 1.21.11
         List<BlockStateModelPart> parts = new ArrayList<>();
         Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(state)
                 .collectParts(RandomSource.create(state.getSeed(pos)), parts);
@@ -74,6 +81,18 @@ final class BlockTint {
             add(part.getQuads(null), own);
         }
     }
+//#else
+//$         var model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
+//$         float own = light(level, pos.above());
+//$         for (Direction side : Direction.values()) {
+//$             boolean around = rise && side != Direction.DOWN;
+//$             if (!around && !Block.shouldRenderFace(state, level.getBlockState(pos.relative(side)), side)) continue;
+//$             add(model.getQuads(state, side, RandomSource.create(state.getSeed(pos))),
+//$                     Math.max(light(level, pos.relative(side)), around ? own : 0));
+//$         }
+//$         add(model.getQuads(state, null, RandomSource.create(state.getSeed(pos))), own);
+//$     }
+//#endif
 
     private void add(List<BakedQuad> more, float around) {
         for (BakedQuad quad : more) {
@@ -108,11 +127,19 @@ final class BlockTint {
             float x = corner.x + 0.5f + quad.direction().getStepX() * lift, y = corner.y + 0.5f + quad.direction().getStepY() * lift,
                     z = corner.z + 0.5f + quad.direction().getStepZ() * lift;
             for (int k = 0; k < 4; k++) {
+//#if 26.2 1.21.11
                 Vector3fc p = quad.position(k);
                 long uv = quad.packedUV(k);
                 vc.addVertex(pose, x + (p.x() - 0.5f) * size, y + (p.y() - 0.5f) * size,
                                 z + (p.z() - 0.5f) * size)
                         .setColor(argb).setUv(UVPair.unpackU(uv), UVPair.unpackV(uv)).setUv1(hot, bright).setUv2(0, 0)
+//#else
+//$                 int[] v = quad.getVertices();
+//$                 int at = k * (v.length / 4);
+//$                 vc.addVertex(pose, x + (Float.intBitsToFloat(v[at]) - 0.5f) * size, y + (Float.intBitsToFloat(v[at + 1]) - 0.5f) * size,
+//$                                 z + (Float.intBitsToFloat(v[at + 2]) - 0.5f) * size)
+//$                         .setColor(argb).setUv(Float.intBitsToFloat(v[at + 4]), Float.intBitsToFloat(v[at + 5])).setUv1(hot, bright).setUv2(0, 0)
+//#endif
                         .setNormal(0, 1, 0);
             }
         }

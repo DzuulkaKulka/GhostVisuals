@@ -1,6 +1,6 @@
 # GhostVisuals
 
-A client-side **Fabric** mod for **Minecraft 26.2** that adds a liquid-glass interface, a flexible HUD and a set of visual modules. Everything is rendered on your client only; other players see nothing.
+A client-side **Fabric** mod for **Minecraft 26.2, 1.21.11 and 1.21.4** (one jar for all three) that adds a liquid-glass interface, a flexible HUD and a set of visual modules. Everything is rendered on your client only; other players see nothing.
 
 > This project was written with the help of AI assistants.
 
@@ -17,7 +17,7 @@ A client-side **Fabric** mod for **Minecraft 26.2** that adds a liquid-glass int
 - **Safe Mode**: blocks modules that could be considered an unfair advantage on servers.
 - **Skin Changer**: custom skin and capes (including transparent ones), visible only to you.
 - **Name Changer**: shows a different nickname for you on your screen.
-- **Kill Effects**: players you see die turn into glowing angels that rise on wings and fade away.
+- **Kill Effects**: what happens to players you see die: a glowing angel, lightning, a ghost, a ragdoll or a blocky chess bishop that flies in from afar and knocks them into a ragdoll.
 - **KnifeChanger**: your sword looks and moves like a karambit, a butterfly knife or an M9 Bayonet, with your own skin on the hand, 11 styles and sounds.
 - **Hit Sounds**: separate sounds for hits, crits and sweeps, with custom `.ogg` support.
 - **Fake Player**: a client-side dummy to practise on.
@@ -26,10 +26,13 @@ A client-side **Fabric** mod for **Minecraft 26.2** that adds a liquid-glass int
 
 ## Requirements
 
-- Minecraft 26.2
-- Fabric Loader 0.20.1 or newer
-- Fabric API
-- Java 25
+- Fabric Loader and Fabric API for your game version, and one of these:
+
+| Minecraft | Java | Fabric Loader |
+| --- | --- | --- |
+| 26.2 | 25 | 0.20.0 or newer |
+| 1.21.11 | 21 | 0.16.10 or newer |
+| 1.21.4 | 21 | 0.16.10 or newer |
 
 ## Build
 
@@ -37,7 +40,7 @@ A client-side **Fabric** mod for **Minecraft 26.2** that adds a liquid-glass int
 ./gradlew build
 ```
 
-The jar is written to `build/libs/`. Put it in your `mods` folder.
+Building needs Java 25. The jar in `build/libs/` works on every supported Minecraft version, put it in your `mods` folder. How the versions are made from one code base is described in [versions/README.md](versions/README.md).
 
 ## Versioning
 
