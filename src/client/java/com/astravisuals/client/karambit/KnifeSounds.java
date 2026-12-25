@@ -6,7 +6,7 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.sounds.SoundSource;
 
 /**
- * One sound per animation, named like the animation in sounds.json. Every clack inside it is timed to the animation, so the sound
+ * One sound per animation, named like the animation in sounds.json. Attacks have none: only the sounds of the game are heard then. Every clack inside it is timed to the animation, so the sound
  * starts together with it, keeps its pitch and stops when another animation takes over. Only the local player hears it.
  */
 final class KnifeSounds {
@@ -20,7 +20,7 @@ final class KnifeSounds {
 	static void play(String animation) {
 		stop();
 		last = animation;
-		if (volume <= 0 || animation.equals("idle")) {
+		if (volume <= 0 || animation.equals("idle") || animation.startsWith("attack_")) {
 			return;
 		}
 		playing = new SimpleSoundInstance(Karambit.id(animation), SoundSource.PLAYERS, volume, 1.0F, SoundInstance.createUnseededRandom(),

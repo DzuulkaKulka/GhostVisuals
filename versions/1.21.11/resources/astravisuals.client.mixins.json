@@ -33,7 +33,7 @@
     "HotbarMixin",
     "SkinProcessInvoker",
     "PlayerSkinMixin",
-    "TabSkinMixin",
+    "TabSkinMixin", "BadgeNameTagMixin", "BadgeTabMixin",
     "FakePlayerHitMixin","KillEffectHideMixin","HitSoundMuteMixin","NameTextMixin","NameSplitMixin","CapeCutoutMixin",
     "ScreenSkinMixin",
     "ConnectAddressMixin", "HitboxColorMixin", "TotemScaleMixin", "TotemVolumeMixin", "AspectRatioMixin", "EmoteModelMixin", "EmoteBodyMixin", "KnifeHandMixin", "KnifeItemModelMixin", "SpecialModelRenderersAccessor", "WindowTitleMixin", "WindowIconMixin",

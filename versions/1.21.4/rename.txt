@@ -177,9 +177,9 @@ new EditServerScreen\(this, Component\.translatable\("[^"]*"\), => new EditServe
 openFresh\(mc, \(\) -> mc\.setScreen\(this\)\) => openFresh(mc, this)
 [ModScreens]
 createLookup\(mc\.getGameProfile\(\), false\) => lookupInsecure(mc.getGameProfile())
-[RenderUtils]
+[RenderUtils|GhostOnline]
 import net\.minecraft\.network\.chat\.FontDescription;\R => 
-FontDescription MODERN_FONT = new FontDescription\.Resource\(\s*(.*)\R\s*\); => ResourceLocation MODERN_FONT = $1;
+FontDescription (\w+) = new FontDescription\.Resource\(\s*(.*)\R\s*\); => ResourceLocation $1 = $2;
 [WindowBrand]
 scaled\[i\]\.getPointer\(\) => scaled[i].pixels
 [Timers]
@@ -205,7 +205,7 @@ sound\.getIdentifier\(\) => sound.getLocation()
 getGameProfile\(\)\.name\(\) => getGameProfile().getName()
 [Ragdoll]
 assetId\(\)\.get\(\)\.identifier\(\) => assetId().get().location()
-[TabSkinMixin]
+[TabSkinMixin|BadgeTabMixin|GhostOnline]
 getProfile\(\)\.id\(\) => getProfile().getId()
 [WindowIconMixin]
 \.handle\(\) => .getWindow()

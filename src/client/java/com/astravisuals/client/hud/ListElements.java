@@ -48,7 +48,6 @@ public final class ListElements {
                     .filter(Module::isEnabled)
                     .filter(m -> !m.isQuiet())
                     .filter(m -> !m.getName().equalsIgnoreCase("HUD"))
-                    .filter(m -> !m.getName().equals("OnlineCounter"))
                     .toList());
             if (list.isEmpty() && editor) {
                 list = new ArrayList<>(ModuleManager.getInstance().getModules().stream().limit(3).toList());

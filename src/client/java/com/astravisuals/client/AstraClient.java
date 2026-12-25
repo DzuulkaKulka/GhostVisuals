@@ -67,6 +67,7 @@ public class AstraClient implements ClientModInitializer {
         com.astravisuals.client.knife.Knife.init();
         registerChatControls();
         com.astravisuals.client.discord.DiscordPresence.start();
+        com.astravisuals.client.online.GhostOnline.start();
 
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

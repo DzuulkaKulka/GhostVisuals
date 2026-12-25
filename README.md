@@ -18,10 +18,11 @@ A client-side **Fabric** mod for **Minecraft 26.2, 1.21.11 and 1.21.4** (one jar
 - **Skin Changer**: custom skin and capes (including transparent ones), visible only to you.
 - **Name Changer**: shows a different nickname for you on your screen.
 - **Kill Effects**: what happens to players you see die: a glowing angel, lightning, a ghost, a ragdoll or a blocky chess bishop that flies in from afar and knocks them into a ragdoll.
-- **KnifeChanger**: your sword looks and moves like a karambit, a butterfly knife or an M9 Bayonet, with your own skin on the hand, 11 styles and sounds.
+- **KnifeChanger**: your sword looks and moves like a karambit, a butterfly knife or an M9 Bayonet, with your own skin on the hand, 11 styles, and draw and inspect sounds.
 - **Hit Sounds**: separate sounds for hits, crits and sweeps, with custom `.ogg` support.
 - **Fake Player**: a client-side dummy to practise on.
 - **Combat and Scoreboard**: combat timer next to the Dynamic Island and a glass scoreboard.
+- **GhostVisuals online**: a small ghost next to the nicks of other GhostVisuals players, above the head and in the player list, plus the player counter on the website. One switch in the menu (three dots). It sends a hash of your player ID and of the IDs of nearby players, never nicks or the server address.
 - **Configs**: named sets of all your settings with auto save, renaming, and 8-character codes to share them with friends.
 
 ## Requirements

@@ -31,38 +31,6 @@
    }
   ]
  },
- "attack_light": {
-  "sounds": [
-   {
-    "name": "butterfly:attack_light1",
-    "preload": true
-   },
-   {
-    "name": "butterfly:attack_light2",
-    "preload": true
-   },
-   {
-    "name": "butterfly:attack_light3",
-    "preload": true
-   }
-  ]
- },
- "attack_heavy": {
-  "sounds": [
-   {
-    "name": "butterfly:attack_heavy1",
-    "preload": true
-   },
-   {
-    "name": "butterfly:attack_heavy2",
-    "preload": true
-   },
-   {
-    "name": "butterfly:attack_heavy3",
-    "preload": true
-   }
-  ]
- },
  "close": {
   "sounds": [
    {
