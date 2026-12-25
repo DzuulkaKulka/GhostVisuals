@@ -9,17 +9,23 @@ import net.fabricmc.loader.api.FabricLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Safe mode: while it is on, risky modules ({@link Module#isRisky()}) cannot be enabled and are turned off.
- * It is always on after the game starts. Turning it off is remembered only until the game is closed.
+ * It is always on after the game starts. Every risky module keeps its own record of being switched on;
+ * the record cannot be cleared from the menu and lasts until the game is closed.
  */
 public final class SafeMode {
     private static boolean on = true;
-    private static int offCount;
-    private static String lastOff = "";
+    private static boolean everOff;
+    private static final Map<String, Use> used = new LinkedHashMap<>();
+
+    /** How often a risky module was switched on in this session, and when last. */
+    private record Use(int count, String time) {}
 
     private SafeMode() {}
 
@@ -30,8 +36,8 @@ public final class SafeMode {
     /** Every new game start begins clean: safe mode on and no record of earlier sessions. */
     public static void load() {
         on = true;
-        offCount = 0;
-        lastOff = "";
+        everOff = false;
+        used.clear();
         try {
             Files.deleteIfExists(file());
         } catch (Exception e) {
@@ -42,8 +48,12 @@ public final class SafeMode {
     private static void save() {
         try {
             JsonObject o = new JsonObject();
-            o.addProperty("offCount", offCount);
-            o.addProperty("lastOff", lastOff);
+            used.forEach((name, use) -> {
+                JsonObject m = new JsonObject();
+                m.addProperty("count", use.count);
+                m.addProperty("last", use.time);
+                o.add(name, m);
+            });
             Files.createDirectories(file().getParent());
             Files.writeString(file(), new Gson().toJson(o), StandardCharsets.UTF_8);
         } catch (Exception e) {
@@ -57,7 +67,7 @@ public final class SafeMode {
 
     /** True if safe mode was turned off at least once in this game session. */
     public static boolean wasEverOff() {
-        return offCount > 0;
+        return everOff;
     }
 
     public static void turnOn() {
@@ -70,14 +80,26 @@ public final class SafeMode {
     public static void turnOff() {
         if (!on) return;
         on = false;
-        offCount++;
-        lastOff = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        everOff = true;
+    }
+
+    /** Called when a risky module really switches on; a blocked attempt does not count. */
+    static void record(Module module) {
+        used.merge(module.getName(), new Use(1, LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))),
+                (old, now) -> new Use(old.count + 1, now.time));
         save();
+    }
+
+    /** Line under the module's name, or null when it was not switched on in this session. */
+    public static String usage(Module module) {
+        Use use = used.get(module.getName());
+        if (use == null) return null;
+        if (module.isEnabled()) return "On since " + use.time + (use.count > 1 ? ", turned on " + use.count + "x" : "");
+        return "Was on " + use.count + "x, last at " + use.time;
     }
 
     /** Short line for the menu under "Safe mode". */
     public static String hint() {
-        if (offCount == 0) return on ? "Never turned off" : "Off (first time)";
-        return "Was off before: " + offCount + "x, " + lastOff.split(" ")[0];
+        return used.isEmpty() ? "No risky module used" : "Used: " + String.join(", ", used.keySet());
     }
 }
