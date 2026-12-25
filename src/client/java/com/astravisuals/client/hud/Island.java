@@ -31,8 +31,8 @@ public final class Island extends HudElement {
     private static final float SIDE_W = 34f;
     /** Height of the small states; the status bar is centred on it. */
     private static final float PILL_H = 16f;
-    /** A notification has two lines. */
-    private static final float NOTE_H = 25f, NOTE_TEXT = 27f, GAUGE_W = 24f;
+    /** A notification is one line, so the capsule barely changes its size for it. */
+    private static final float NOTE_H = 18f, NOTE_TEXT = 19f, NOTE_SWITCH = 14f;
     private static final float IDLE_W = 56f;
     private static final String BRAND = "GhostVisuals";
     private static final float MARK = 12f, MARK_GAP = 2.5f;
@@ -84,7 +84,7 @@ public final class Island extends HudElement {
     private float notifW = COMPACT_W;
     private float expandedH = 56f;
     private Notifications.Note note;
-    private String noteTitle = "";
+    private String noteTitle = "", noteTail = "";
 
     /** Hit boxes of the transport buttons (screen coordinates), only set while the card is open. */
     public final float[] prevBox = new float[4];
@@ -206,6 +206,11 @@ public final class Island extends HudElement {
             boolean grows = width(next) > width(mode);
             sw.tune(grows ? 0.45f : 0.38f, grows ? 0.68f : 0.86f);
             sh.tune(grows ? 0.45f : 0.38f, grows ? 0.72f : 0.9f);
+            // a notification comes and goes quietly, without the bounce
+            if (next == Mode.NOTIFICATION) {
+                sw.tune(0.34f, 0.95f);
+                sh.tune(0.34f, 0.95f);
+            }
             mode = next;
             modeSince = now;
         }
@@ -487,46 +492,39 @@ public final class Island extends HudElement {
         HudStyle.text(ctx, Msdf.Face.MEDIUM, combatLabel, x + 16f + (cw - 20f - tw) / 2f, cy, HudStyle.a(red, a), 7.5f);
     }
 
-    /** A round icon with the time running out around it, two lines of text and a switch or a gauge. */
+    /** A small icon with the time running out around it, the name, and a switch or a short remark. */
     private void notification(GuiGraphicsExtractor ctx, float cw, float cy, float a) {
         if (note == null) return;
         int color = NoteArt.color(note);
         float r = NOTE_H / 2f;
-        // light from the icon, a flash when something changed
-        float flash = 1f - NoteArt.ease(note.elapsedMs() / 650f);
-        Sdf.drawH(ctx, 0f, cy - r, cw, NOTE_H, r, HudStyle.a(color, a * (.13f + .22f * flash)), HudStyle.a(color, a * .2f * flash));
-        NoteArt.ring(ctx, r, cy, 8.4f, 1.2f, 1f - note.progress(), color, a);
-        RenderUtils.rounded(ctx, r - 6.8f, cy - 6.8f, 13.6f, 13.6f, 6.8f, HudStyle.a(color, a * .2f));
-        NoteArt.icon(ctx, note, r, cy, 8.2f, color, a);
+        // light from the icon, a soft flash when something changed
+        float flash = 1f - NoteArt.ease(note.elapsedMs() / 500f);
+        Sdf.drawH(ctx, 0f, cy - r, cw, NOTE_H, r, HudStyle.a(color, a * (.1f + .12f * flash)), HudStyle.a(color, a * .08f * flash));
+        NoteArt.ring(ctx, r, cy, 5.8f, .9f, 1f - note.progress(), color, a);
+        NoteArt.icon(ctx, note, r, cy, 6.6f, color, a);
 
         // the text of the next note rolls in from below
-        float roll = NoteArt.ease(note.elapsedMs() / 260f), ta = a * (.25f + .75f * roll), ty = cy + 3f * (1f - roll);
-        HudStyle.text(ctx, Msdf.Face.MEDIUM, noteTitle, NOTE_TEXT, ty - 3.9f, HudStyle.a(HudStyle.INK, ta), 7.5f);
-        HudStyle.text(ctx, Msdf.Face.REGULAR, note.sub(), NOTE_TEXT, ty + 4.5f, HudStyle.a(NoteArt.SUB, ta), 5.8f);
+        float roll = NoteArt.ease(note.elapsedMs() / 260f), ta = a * (.25f + .75f * roll), ty = cy + 2f * (1f - roll);
+        HudStyle.text(ctx, Msdf.Face.MEDIUM, noteTitle, NOTE_TEXT, ty, HudStyle.a(HudStyle.INK, ta), 7f);
 
-        float end = cw - 9f;
-        switch (note.kind()) {
-            case MODULE -> NoteArt.toggle(ctx, end - 19f, cy, 19f, 11f, NoteArt.flip(note), a);
-            case DURABILITY -> {
-                String value = NoteArt.percent(note);
-                float tw = HudStyle.width(Msdf.Face.MEDIUM, value, 8.5f);
-                HudStyle.text(ctx, Msdf.Face.MEDIUM, value, end - (GAUGE_W + tw) / 2f, cy - 2.6f, HudStyle.a(color, a), 8.5f);
-                NoteArt.gauge(ctx, end - GAUGE_W, cy + 5f, GAUGE_W, 2.2f, note.value() * NoteArt.ease(note.elapsedMs() / 700f), color, a);
-            }
-            default -> {
-            }
-        }
+        float end = cw - 6f;
+        if (note.kind() == Notifications.Kind.MODULE) NoteArt.toggle(ctx, end - NOTE_SWITCH, cy, NOTE_SWITCH, 8f, NoteArt.flip(note), a);
+        else HudStyle.text(ctx, Msdf.Face.MEDIUM, noteTail, end - 1.5f - HudStyle.width(Msdf.Face.MEDIUM, noteTail, 6.5f), ty,
+                HudStyle.a(color, ta), 6.5f);
     }
 
     private void fitNote() {
-        noteTitle = RenderUtils.clip(Minecraft.getInstance().font, note.title(), 110f, HudStyle.s(7.5f));
-        float text = Math.max(HudStyle.width(Msdf.Face.MEDIUM, noteTitle, 7.5f), HudStyle.width(Msdf.Face.REGULAR, note.sub(), 5.8f));
-        float tail = switch (note.kind()) {
-            case MODULE -> 8f + 19f;
-            case DURABILITY -> 8f + GAUGE_W;
-            default -> 0f;
+        // client info is a sentence of its own, there the name in front would only take the room
+        boolean info = note.kind() == Notifications.Kind.INFO;
+        noteTitle = RenderUtils.clip(Minecraft.getInstance().font, info ? note.sub() : note.title(), info ? 150f : 90f, HudStyle.s(7f));
+        noteTail = switch (note.kind()) {
+            case MODULE, INFO -> "";
+            case BLOCKED -> "Safe mode";
+            case DURABILITY -> NoteArt.percent(note);
         };
-        notifW = NOTE_TEXT + text + tail + 9f;
+        float tail = note.kind() == Notifications.Kind.MODULE ? NOTE_SWITCH : 1.5f + HudStyle.width(Msdf.Face.MEDIUM, noteTail, 6.5f);
+        // never narrower than the resting pill, so it does not shrink for a short name
+        notifW = Math.max(baseWidth(Mode.IDLE), NOTE_TEXT + HudStyle.width(Msdf.Face.MEDIUM, noteTitle, 7f) + 6f + tail + 6f);
     }
 
     private void card(GuiGraphicsExtractor ctx, float cw, float ch, float a) {
