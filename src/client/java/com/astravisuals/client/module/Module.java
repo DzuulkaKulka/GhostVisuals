@@ -117,6 +117,7 @@ public abstract class Module {
             return;
         }
         enabled = !enabled;
+        if (enabled && isRisky()) SafeMode.record(this);
         if (!isQuiet()) {
             com.astravisuals.client.hud.Notifications.module(this, enabled);
             com.astravisuals.client.hud.ToggleSound.play(enabled);

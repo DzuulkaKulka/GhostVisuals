@@ -1597,10 +1597,11 @@ public class ClickGuiScreen extends Screen {
         String name = RenderUtils.clip(font, displayName(module), textW, s(16f));
         String q = searchQuery.trim().toLowerCase(Locale.ROOT);
         String match = q.isEmpty() || module.getName().toLowerCase(Locale.ROOT).contains(q) ? null : matchingSetting(module, q);
-        String desc = RenderUtils.clip(font, blocked ? "Blocked by Safe Mode" : match == null ? shortDescription(module) : "Option: " + match, w - 36f, s(12f));
+        String used = module.isRisky() ? com.astravisuals.client.module.SafeMode.usage(module) : null;
+        String desc = RenderUtils.clip(font, used != null ? used : blocked ? "Blocked by Safe Mode" : match == null ? shortDescription(module) : "Option: " + match, w - 36f, s(12f));
         float nameY = desc.isEmpty() ? midY : midY - 11f;
         drawName(ctx, name, textX, nameY, m(INK));
-        RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, desc, textX, midY + 12f, m(blocked ? 0xFFFFD65A : match == null ? MUTED : INK), s(12f));
+        RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, desc, textX, midY + 12f, m(blocked || used != null ? 0xFFFFD65A : match == null ? MUTED : INK), s(12f));
         if (module.getKey() != GLFW.GLFW_KEY_UNKNOWN && module.getKey() != 0) {
             String key = module.getKeyName();
             float kx = textX + RenderUtils.stringWidth(Msdf.Face.MEDIUM, name) * s(16f) + 10f;

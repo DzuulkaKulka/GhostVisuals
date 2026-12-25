@@ -14,7 +14,7 @@ A client-side **Fabric** mod for **Minecraft 26.2, 1.21.11 and 1.21.4** (one jar
 - **Particles**: configurable particle types and amounts for the map, walking, jumping and hitting.
 - **ViewModel and Swing**: hand/item position and custom sword swing animations.
 - **Movement**: AlwaysSprint and similar helpers (disabled by Safe Mode).
-- **Safe Mode**: blocks modules that could be considered an unfair advantage on servers.
+- **Safe Mode**: blocks modules that could be considered an unfair advantage on servers. Each of them keeps its own record, shown under its name, of being switched on since the game started.
 - **Skin Changer**: custom skin and capes (including transparent ones), visible only to you.
 - **Name Changer**: shows a different nickname for you on your screen.
 - **Kill Effects**: what happens to players you see die: a glowing angel, lightning, a ghost, a ragdoll or a blocky chess bishop that flies in from afar and knocks them into a ragdoll.
