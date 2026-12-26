@@ -15,12 +15,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 /**
- * Reads what Windows is playing (System Media Transport Controls) and the master output level.
+ * Reads what the system is playing: on Windows from System Media Transport Controls (with the master output
+ * level), on Linux from the MPRIS players through {@link LinuxMedia}. Does nothing on other systems.
  * <p>
- * A single PowerShell process runs the bundled script {@code assets/astravisuals/media.ps1}. No user input is
+ * On Windows a single PowerShell process runs the bundled script {@code assets/astravisuals/media.ps1}. No user input is
  * ever passed to it. It prints one line per update: {@code L|peak}, {@code M|title|artist|status},
  * {@code T|png-base64} and {@code N|}. The game only sends {@code prev}, {@code toggle}, {@code next}
- * and {@code quit}. Does nothing on non-Windows systems.
+ * and {@code quit}.
  */
 public final class MediaBridge {
 
@@ -36,6 +37,7 @@ public final class MediaBridge {
     private volatile boolean available;
     private Process process;
     private OutputStream stdin;
+    private LinuxMedia linux;
 
     private volatile String title = "";
     private volatile String artist = "";
@@ -63,7 +65,14 @@ public final class MediaBridge {
     public synchronized void start() {
         if (started) return;
         started = true;
-        if (!System.getProperty("os.name", "").toLowerCase().contains("win")) return;
+        String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+        if (os.contains("linux")) {
+            linux = new LinuxMedia(this::handle);
+            available = true;
+            linux.start();
+            return;
+        }
+        if (!os.contains("win")) return;
         Runtime.getRuntime().addShutdownHook(new Thread(this::stop));
         launch();
     }
@@ -225,7 +234,7 @@ public final class MediaBridge {
     }
 
     public synchronized void toggle() {
-        if (hasSession && stdin != null) {
+        if (hasSession && (stdin != null || linux != null)) {
             pendingUntil = 0;
             playback(!playing);
             pendingUntil = System.nanoTime() + 350_000_000L;
@@ -238,6 +247,7 @@ public final class MediaBridge {
     }
 
     private synchronized void send(String cmd) {
+        if (linux != null) linux.send(cmd);
         if (stdin == null) return;
         try {
             stdin.write((cmd + "\n").getBytes(StandardCharsets.UTF_8));
@@ -268,8 +278,14 @@ public final class MediaBridge {
         return artist;
     }
 
-    /** Master output peak, 0..1. */
+    /** Master output peak, 0..1. Linux does not tell it without recording the sound, so there it is a calm beat. */
     public float level() {
+        if (linux != null) {
+            if (!playing) return 0f;
+            double t = System.nanoTime() / 1e9;
+            double beat = Math.pow(Math.abs(Math.sin(t * 5.6)), 3), sway = 0.5 + 0.5 * Math.sin(t * 2.3 + Math.sin(t * 0.7) * 2);
+            return (float) (0.10 + 0.22 * beat + 0.16 * sway);
+        }
         return level;
     }
 
