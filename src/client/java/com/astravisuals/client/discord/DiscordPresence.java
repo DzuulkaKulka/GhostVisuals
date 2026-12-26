@@ -5,14 +5,13 @@ import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
 
 import java.io.IOException;
-import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 /**
- * Discord Rich Presence over the local Discord pipe (Windows). Shows "GhostVisuals" through the
+ * Discord Rich Presence over the local Discord connection (a pipe on Windows, a socket file on Linux and Mac). Shows "GhostVisuals" through the
  * activity name override, so no own Discord application is needed. Never sends a server address,
  * nickname or world name.
  */
@@ -32,7 +31,9 @@ public final class DiscordPresence {
     private static volatile String state = "In the menu";
     private static boolean running;
 
-    private static RandomAccessFile pipe;
+    private static final boolean WINDOWS = System.getProperty("os.name", "").startsWith("Windows");
+
+    private static DiscordPipe pipe;
     private static String sent;
     private static long sentAt;
 
@@ -40,7 +41,7 @@ public final class DiscordPresence {
     }
 
     public static synchronized void start() {
-        if (running || !System.getProperty("os.name", "").startsWith("Windows")) return;
+        if (running) return;
         running = true;
         Thread thread = new Thread(DiscordPresence::loop, "Ghost Discord status");
         thread.setDaemon(true);
@@ -86,7 +87,7 @@ public final class DiscordPresence {
     private static void connect() throws IOException {
         for (int i = 0; i < 10 && pipe == null; i++) {
             try {
-                pipe = new RandomAccessFile("\\\\.\\pipe\\discord-ipc-" + i, "rw");
+                pipe = WINDOWS ? DiscordPipe.windows(i) : DiscordPipe.socket(i);
             } catch (IOException ignored) {
                 // no Discord on this slot
             }
