@@ -10,6 +10,26 @@ final class MenuDraw {
 
     private MenuDraw() {}
 
+    static void skipIcon(GuiGraphicsExtractor ctx, float cx, float cy, float k, float dir, int color) {
+        softTriangle(ctx, cx - 5.5f * k * dir, cx + 3f * k * dir, cy, 5.2f * k, color);
+        RenderUtils.rounded(ctx, cx + (dir > 0f ? 3.7f : -5.7f) * k, cy - 5.2f * k, 2f * k, 10.4f * k, 1f * k, color);
+    }
+
+    /** Filled triangle with round corners, from its flat side at {@code base} to its {@code tip}. */
+    static void softTriangle(GuiGraphicsExtractor ctx, float base, float tip, float cy, float half, int color) {
+        float r = 1.1f, side = Math.signum(tip - base), b = base + r * side, t = tip - r * side, h = half - r;
+        // corners go the same way round as every other shape, whichever side the tip is on
+        Tri.draw(ctx, b, cy - h * side, b, cy + h * side, t, cy, color);
+        Sdf.line(ctx, b, cy - h, t, cy, r * 2f, color);
+        Sdf.line(ctx, t, cy, b, cy + h, r * 2f, color);
+        Sdf.line(ctx, b, cy + h, b, cy - h, r * 2f, color);
+    }
+
+    static void field(GuiGraphicsExtractor ctx, float x, float y, float w, float h, boolean focused) {
+        RenderUtils.rounded(ctx, x, y, w, h, 5f, 0x66000000);
+        RenderUtils.border(ctx, x, y, w, h, 5f, focused ? Theme.highlight() : 0x38FFFFFF);
+    }
+
     static int white(float alpha) {
         return Theme.withAlpha(0xFFFFFF, alpha);
     }
@@ -25,7 +45,12 @@ final class MenuDraw {
     /** The very same material as the client's own window and dock, in the style chosen in Appearance. */
     static void glass(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius, float alpha) {
         if (Theme.background() == 0) {
-            Glass.solid(ctx, x, y, w, h, radius, alpha);
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.gui.screen() instanceof GhostGridScreen) {
+                Glass.solidCard(ctx, x, y, w, h, radius, 0f, 0f, alpha);
+            } else {
+                Glass.solid(ctx, x, y, w, h, radius, alpha);
+            }
         } else if (Theme.isBlur()) {
             Glass.frost(ctx, x, y, w, h, radius, alpha, .58f);
         } else if (GlassBackdrop.ready()) {
@@ -39,7 +64,8 @@ final class MenuDraw {
     /** A small panel that floats over everything else, cut from the same material. */
     static void floating(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius, float alpha) {
         RenderUtils.shadow(ctx, x, y, w, h, radius, 10, 0x000000, .45f * alpha);
-        glass(ctx, x, y, w, h, radius, alpha);
+        if (Theme.background() == 0) Glass.solid(ctx, x, y, w, h, radius, alpha);
+        else glass(ctx, x, y, w, h, radius, alpha);
     }
 
     /** Five rising bars; while waiting for the answer a wave runs through them. Right edge at {@code right}. */

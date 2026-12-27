@@ -91,9 +91,7 @@ public final class Glass {
 
     public static void solidHump(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float bumpHalf,
                                  float depth, float alpha) {
-        Sdf.hump(ctx, x, y, w, h, bumpHalf, depth, 0f, 0f, Theme.mulAlpha(solidEdge(), alpha));
-        Sdf.hump(ctx, x + .7f, y + .7f, w - 1.4f, h - 1.4f, bumpHalf - .7f, depth, 0f, 0f,
-                Theme.mulAlpha(solidFill(), alpha));
+        Sdf.solidHump(ctx, x, y, w, h, bumpHalf, depth, Theme.mulAlpha(solidFill(), alpha), solidGlow(1f));
     }
 
     /**
@@ -110,21 +108,43 @@ public final class Glass {
         RenderUtils.border(ctx, x, y, w, h, radius, Theme.withAlpha(0xFFFFFFFF, .11f * alpha));
     }
 
-    /** The "Solid" background: fully opaque, with a crisp hairline so panels keep their edge. */
+    /**
+     * The "Solid" background: fully opaque, but not flat. Graphite lit from above, with the accent colour
+     * in its light and a bright top edge.
+     */
     public static void solid(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius,
                              float alpha) {
-        RenderUtils.rounded(ctx, x, y, w, h, radius, Theme.mulAlpha(solidEdge(), alpha));
-        float inset = .7f;
-        RenderUtils.rounded(ctx, x + inset, y + inset, w - inset * 2f, h - inset * 2f,
-                Math.max(0f, radius - inset), Theme.mulAlpha(solidFill(), alpha));
+        Sdf.solid(ctx, x, y, w, h, radius, Theme.mulAlpha(solidFill(), alpha), solidGlow(1f));
+    }
+
+    /** A tile raised above {@link #solid}: brighter under the mouse, in the accent colour while on. */
+    public static void solidCard(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius,
+                                 float hover, float on, float alpha) {
+        int accent = solidGlow(1f);
+        int base = Theme.mix(Theme.mix(0xFF1E1E22, accent, Theme.isMono() ? 0f : .05f), accent, .09f * on);
+        base = Theme.mix(base, 0xFFFFFFFF, .035f * hover) | 0xFF000000;
+        RenderUtils.shadow(ctx, x, y + 1.5f, w, h, radius, 7, 0, alpha * (.34f + .12f * hover));
+        Sdf.solid(ctx, x, y, w, h, radius, Theme.mulAlpha(base, alpha), solidGlow(.3f + .5f * on + .15f * hover));
     }
 
     public static int solidFill() {
-        return Theme.isMono() ? 0xFF141416 : Theme.mix(0xFF141416, Theme.accent(), 0.08f) | 0xFF000000;
+        return Theme.isMono() ? 0xFF141416 : Theme.mix(0xFF141416, Theme.accent(), 0.07f) | 0xFF000000;
     }
 
-    private static int solidEdge() {
-        return Theme.isMono() ? 0xFF37373C : Theme.mix(0xFF37373C, Theme.accent(), 0.22f) | 0xFF000000;
+    /** What {@link #solid} looks like at the given height (0 top, 1 bottom), for fades drawn over it. */
+    public static int solidFillAt(float t) {
+        t = Math.clamp(t, 0f, 1f);
+        float k = 1.42f - .58f * t * t * (3f - 2f * t);
+        int c = solidFill();
+        return 0xFF000000 | shade(c >> 16 & 255, k) << 16 | shade(c >> 8 & 255, k) << 8 | shade(c & 255, k);
+    }
+
+    private static int shade(int channel, float k) {
+        return Math.clamp(Math.round(channel * k), 0, 255);
+    }
+
+    private static int solidGlow(float strength) {
+        return Theme.mix(0xFF000000, Theme.isMono() ? 0xFF6B6B75 : Theme.accent(), strength) | 0xFF000000;
     }
 
     private static void liquid(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius,

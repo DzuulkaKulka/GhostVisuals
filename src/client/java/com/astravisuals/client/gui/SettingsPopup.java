@@ -160,7 +160,11 @@ public class SettingsPopup {
 
         // ── pages ──
         float tx0 = tabsX() + ox, at = tabPos.update(tab, dt, 20f);
-        RenderUtils.rounded(ctx, tx0, y + TAB_Y, TAB_W * 2f, TAB_H, TAB_H / 2f, col(0x20FFFFFF, al));
+        if (Theme.background() == 0) {
+            Glass.solidCard(ctx, tx0, y + TAB_Y, TAB_W * 2f, TAB_H, TAB_H / 2f, 0f, 0f, al);
+        } else {
+            RenderUtils.rounded(ctx, tx0, y + TAB_Y, TAB_W * 2f, TAB_H, TAB_H / 2f, col(0x20FFFFFF, al));
+        }
         RenderUtils.rounded(ctx, tx0 + 2f + at * TAB_W, y + TAB_Y + 2f, TAB_W - 4f, TAB_H - 4f, TAB_H / 2f - 2f, col(Theme.highlight(), al));
         for (int i = 0; i < 2; i++) {
             float near = clamp(1f - Math.abs(at - i));
@@ -174,8 +178,12 @@ public class SettingsPopup {
         al = a * e;
         ox = (1f - e) * 26f;
         float rv = resetHover.update(over(mx, my, x + PAD, y + RESET_Y, trackW(), RESET_H) ? 1f : 0f, dt, 22f);
-        RenderUtils.rounded(ctx, trackX() + ox, y + RESET_Y, trackW(), RESET_H, RESET_H / 2f,
-                col(Theme.mix(0x12FFFFFF, 0x26FFFFFF, rv), al));
+        if (Theme.background() == 0) {
+            Glass.solidCard(ctx, trackX() + ox, y + RESET_Y, trackW(), RESET_H, RESET_H / 2f, rv, 0f, al);
+        } else {
+            RenderUtils.rounded(ctx, trackX() + ox, y + RESET_Y, trackW(), RESET_H, RESET_H / 2f,
+                    col(Theme.mix(0x12FFFFFF, 0x26FFFFFF, rv), al));
+        }
         RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, "Restore default look", x + W / 2f + ox, y + RESET_Y + RESET_H / 2f,
                 col(INK, al), 12f / 11f);
         pose.popMatrix();
@@ -217,7 +225,11 @@ public class SettingsPopup {
     /** A row of equal choices with a pill on the picked one. */
     private void choice(GuiGraphicsExtractor ctx, String[] names, float pos, float cy, float ox, float a) {
         float each = (trackW() - 6f) / names.length, start = trackX() + ox + 3f;
-        RenderUtils.rounded(ctx, start - 3f, cy, trackW(), SEG_H, 15f, col(0x20FFFFFF, a));
+        if (Theme.background() == 0) {
+            Glass.solidCard(ctx, start - 3f, cy, trackW(), SEG_H, 15f, 0f, 0f, a);
+        } else {
+            RenderUtils.rounded(ctx, start - 3f, cy, trackW(), SEG_H, 15f, col(0x20FFFFFF, a));
+        }
         RenderUtils.rounded(ctx, start + pos * each, cy + 3f, each, 24f, 12f, col(Theme.highlight(), a));
         for (int i = 0; i < names.length; i++) {
             int ink = Theme.mix(INK, Theme.isMono() ? 0xFF101012 : Theme.onAccent(), clamp(1f - Math.abs(pos - i)));
@@ -282,7 +294,11 @@ public class SettingsPopup {
         float pos = segment.update(EDGES[mode], dt, 20f);
         float width = selectionWidth.update(EDGES[mode+1]-EDGES[mode],dt,20f);
         float start = trackX()+ox+3;
-        RenderUtils.rounded(ctx,start-3,y+SEG_Y,trackW(),SEG_H,15,col(0x20FFFFFF,al));
+        if (Theme.background() == 0) {
+            Glass.solidCard(ctx, start-3, y+SEG_Y, trackW(), SEG_H, 15f, 0f, 0f, al);
+        } else {
+            RenderUtils.rounded(ctx,start-3,y+SEG_Y,trackW(),SEG_H,15,col(0x20FFFFFF,al));
+        }
         RenderUtils.rounded(ctx,start+pos,y+SEG_Y+3,width,24,12,col(Theme.highlight(),al));
         for (int i=0;i<BACKGROUNDS.length;i++) {
             float mid=(EDGES[i]+EDGES[i+1])/2;

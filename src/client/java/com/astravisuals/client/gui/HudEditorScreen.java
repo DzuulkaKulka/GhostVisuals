@@ -102,9 +102,13 @@ public class HudEditorScreen extends Screen {
     private void button(GuiGraphicsExtractor ctx, float[] r, String label, boolean primary, int mx, int my, float dt, float open) {
         float v = anim("b" + label, in(mx, my, r), dt);
         float lw = HudStyle.width(Msdf.Face.MEDIUM, label, 7.5f);
-        HudStyle.surface(ctx, r[0], r[1], r[2], r[3], 7f, HudStyle.PANEL, open);
-        RenderUtils.rounded(ctx, r[0], r[1], r[2], r[3], 7f,
-                Theme.withAlpha(Theme.accent(), ((primary ? .15f : 0f) + .13f*v)*open));
+        if (Theme.background() == 0) {
+            Glass.solidCard(ctx, r[0], r[1], r[2], r[3], 7f, v, primary ? 1f : 0f, open);
+        } else {
+            HudStyle.surface(ctx, r[0], r[1], r[2], r[3], 7f, HudStyle.PANEL, open);
+            RenderUtils.rounded(ctx, r[0], r[1], r[2], r[3], 7f,
+                    Theme.withAlpha(Theme.accent(), ((primary ? .15f : 0f) + .13f*v)*open));
+        }
         HudStyle.text(ctx, Msdf.Face.MEDIUM, label, r[0]+(r[2]-lw)/2f, r[1]+r[3]/2f,
                 Theme.mulAlpha(INK,open),7.5f);
     }

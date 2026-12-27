@@ -130,10 +130,14 @@ public class GhostMenuScreen extends Screen {
                 if (!offersReturn(s)) return;
                 float width = returnWidth();
                 boolean over = inside(mx, my, BACK_X, BACK_Y, width, BACK_H);
-                RenderUtils.rounded(ctx, BACK_X, BACK_Y, width, BACK_H, BACK_H / 2f,
-                        Theme.withAlpha(0x101116, over ? .88f : .66f));
-                RenderUtils.border(ctx, BACK_X, BACK_Y, width, BACK_H, BACK_H / 2f,
-                        Theme.withAlpha(0xFFFFFF, over ? .34f : .14f));
+                if (Theme.background() == 0) {
+                    Glass.solidCard(ctx, BACK_X, BACK_Y, width, BACK_H, BACK_H / 2f, over ? 1f : 0f, 0f, 1f);
+                } else {
+                    RenderUtils.rounded(ctx, BACK_X, BACK_Y, width, BACK_H, BACK_H / 2f,
+                            Theme.withAlpha(0x101116, over ? .88f : .66f));
+                    RenderUtils.border(ctx, BACK_X, BACK_Y, width, BACK_H, BACK_H / 2f,
+                            Theme.withAlpha(0xFFFFFF, over ? .34f : .14f));
+                }
                 ctx.pose().pushMatrix();
                 ctx.pose().translate(BACK_X + 14, BACK_Y + BACK_H / 2f);
                 ctx.pose().scale(.6f, .6f);
@@ -315,7 +319,11 @@ public class GhostMenuScreen extends Screen {
             boolean server = r.key().equals("server");
             float ry = y + 20f + i * RESUME_ROW;
             warm[i] += ((i == hover ? 1f : 0f) - warm[i]) * ease;
-            if (warm[i] > .02f) RenderUtils.rounded(ctx, x + 4, ry, CARD_W - 8, RESUME_ROW, 12f, white(.13f * warm[i] * alpha));
+            if (Theme.background() == 0) {
+                Glass.solidCard(ctx, x + 4, ry + 1.5f, CARD_W - 8, RESUME_ROW - 3, 10f, warm[i], 0f, alpha);
+            } else {
+                if (warm[i] > .02f) RenderUtils.rounded(ctx, x + 4, ry, CARD_W - 8, RESUME_ROW, 12f, white(.13f * warm[i] * alpha));
+            }
             Identifier icon = icon(r.key());
             if (icon != null) ImgSdf.draw(ctx, icon, x + 10, ry + 4, 23, 23, 6f, white(alpha));
             else {
@@ -581,15 +589,32 @@ public class GhostMenuScreen extends Screen {
         RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, fit(media.title(), room, .9f), tx, y + 16, white(intro), .9f);
         RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, fit(media.artist(), room, .76f), tx, y + 28,
                 white(.62f * intro), .76f);
-        int[] icons = {Msdf.PREVIOUS, media.isPlaying() ? Msdf.PAUSE : Msdf.PLAY, Msdf.NEXT};
         for (int i = 0; i < 3; i++) {
             float cx = tx + 9 + i * 28;
             boolean over = inside(mx, my, cx - 10, y + 34, 20, 18);
-            if (over) {
-                RenderUtils.rounded(ctx, cx - 9, y + 34, 18, 18, 9f, white(.13f * intro));
-                ctx.requestCursor(CursorTypes.POINTING_HAND);
+            float cy = y + 43;
+            if (over) ctx.requestCursor(CursorTypes.POINTING_HAND);
+            if (i != 1) {
+                // solid colours only: the icon is made of overlapping pieces
+                if (over) RenderUtils.rounded(ctx, cx - 9, cy - 9, 18, 18, 9f, white(.10f * intro));
+                MenuDraw.skipIcon(ctx, cx, cy, over ? .94f : .87f, i == 0 ? -1f : 1f,
+                        Theme.withAlpha(over ? 0xFFFFFF : 0xC9C9D2, intro));
+                continue;
             }
-            RenderUtils.lucide(ctx, icons[i], cx, y + 43, i == 1 ? 13 : 11, white((over ? 1f : .66f) * intro));
+            if (Theme.background() == 0) {
+                Glass.solidCard(ctx, cx - 9, cy - 9, 18, 18, 9f, over ? 1f : 0f, 1f, intro);
+            } else {
+                int tint = Theme.isMono() ? 0xFFFFFF : Theme.accent();
+                RenderUtils.rounded(ctx, cx - 9, cy - 9, 18, 18, 9f,
+                        Theme.withAlpha(tint, ((Theme.isMono() ? .13f : .26f) + (over ? .10f : 0f)) * intro));
+                Sdf.draw(ctx, cx - 9, cy - 9, 18, 18, 9f, .6f, 0f, white((over ? .6f : .42f) * intro), white(.10f * intro));
+            }
+            if (media.isPlaying()) {
+                RenderUtils.rounded(ctx, cx - 3.6f, cy - 4.3f, 2.6f, 8.6f, 1f, white(intro));
+                RenderUtils.rounded(ctx, cx + 1f, cy - 4.3f, 2.6f, 8.6f, 1f, white(intro));
+            } else {
+                MenuDraw.softTriangle(ctx, cx - 2.8f, cx + 4.7f, cy, 4.5f, white(intro));
+            }
         }
         double duration = media.duration();
         float part = duration > 0 ? (float) Math.clamp(media.position() / duration, 0.0, 1.0) : 0f;

@@ -8,6 +8,9 @@ in vec2 halfSize;
 in float cornerRadius;
 in float borderWidth;
 in float blurRadius;
+#ifdef SOLID
+in vec3 glow;
+#endif
 
 out vec4 fragColor;
 
@@ -34,6 +37,30 @@ float shape(vec2 p) {
 #endif
 }
 
+#ifdef SOLID
+// An opaque slab lit from above. Glass.solidFillAt repeats the gradient for flat fades on top of it.
+vec3 slab(vec3 base, float dist) {
+    float t = clamp(localPos.y / (halfSize.y * 2.0) + 0.5, 0.0, 1.0);
+    float side = clamp(localPos.x / halfSize.x, -1.0, 1.0);
+    float depth = max(-dist, 0.0);
+    float up = (1.0 - t) * (1.0 - t);
+
+    vec3 col = base * mix(1.42, 0.84, smoothstep(0.0, 1.0, t));
+    float fall = exp(-max(localPos.y + halfSize.y, 0.0) / min(halfSize.y * 1.1, 70.0)) * (1.0 - 0.65 * side * side);
+    col += glow * 0.13 * fall;
+    col += 0.03 * exp(-depth / 3.0) * up * (1.0 - t);
+
+    // lit edge: bright on top, barely there at the bottom, never thinner than a screen pixel
+    float unit = max(fwidth(localPos.x), 0.0001);
+    float rim = 1.0 - smoothstep(max(0.9, unit) - unit * 0.5, max(0.9, unit) + unit * 0.5, depth);
+    col += rim * (0.045 + 0.095 * up + glow * (0.06 + 0.16 * up));
+
+    // dither, so the dark gradient has no visible bands
+    float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    return col + (n - 0.5) / 255.0;
+}
+#endif
+
 void main() {
     float dist = shape(localPos);
     float aa = max(0.5 * fwidth(dist), 0.0001);
@@ -56,5 +83,9 @@ void main() {
     if (alpha < 0.002) {
         discard;
     }
-    fragColor = vec4(vertexColor.rgb, alpha) * ColorModulator;
+    vec3 rgb = vertexColor.rgb;
+#ifdef SOLID
+    rgb = clamp(slab(rgb, dist), 0.0, 1.0);
+#endif
+    fragColor = vec4(rgb, alpha) * ColorModulator;
 }

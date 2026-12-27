@@ -65,9 +65,17 @@ public class NameChangerScreen extends Screen {
         RenderUtils.shadow(ctx, px, py, W, H, 14f, 24, 0x000000, 0.55f);
         HudStyle.surface(ctx, px, py, W, H, 14f, 0xF7131316, 1f);
         RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, "Name Changer", px + 12, py + 14, INK, 15f / 11f);
-        RenderUtils.rounded(ctx, px + 12, py + 30, 150f, 16f, 5f, 0x30FFFFFF);
+        if (Theme.background() == 0) {
+            MenuDraw.field(ctx, px + 12, py + 30, 150f, 16f, box.isFocused());
+        } else {
+            RenderUtils.rounded(ctx, px + 12, py + 30, 150f, 16f, 5f, 0x30FFFFFF);
+        }
         boolean over = mouseX >= px + 170 && mouseX < px + 228 && mouseY >= py + 30 && mouseY < py + 46;
-        RenderUtils.rounded(ctx, px + 170, py + 30, 58f, 16f, 5f, over ? 0x48FFFFFF : 0x1CFFFFFF);
+        if (Theme.background() == 0) {
+            Glass.solidCard(ctx, px + 170, py + 30, 58f, 16f, 5f, over ? 1f : 0f, 1f, 1f);
+        } else {
+            RenderUtils.rounded(ctx, px + 170, py + 30, 58f, 16f, 5f, over ? 0x48FFFFFF : 0x1CFFFFFF);
+        }
         RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, "Save", px + 199f, py + 38f, INK, 10f / 11f);
         RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, "Letters, numbers and _ only. Only you see it.",
                 px + 12, py + 66, MUTED, 9f / 11f);

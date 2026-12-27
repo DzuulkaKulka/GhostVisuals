@@ -75,7 +75,11 @@ public class HitSoundsScreen extends Screen {
             int y = rowY(i);
             text(ctx, NAMES[i], px + 12, y - 7, INK, 10f);
             text(ctx, RenderUtils.clip(font, CustomSounds.status(i), 200f, 9f / 11f), px + 76, y - 7, MUTED, 9f);
-            RenderUtils.rounded(ctx, px + 12, y, 206f, 16f, 5f, boxes[i].isFocused() ? 0x40FFFFFF : 0x22FFFFFF);
+            if (Theme.background() == 0) {
+                MenuDraw.field(ctx, px + 12, y, 206f, 16f, boxes[i].isFocused());
+            } else {
+                RenderUtils.rounded(ctx, px + 12, y, 206f, 16f, 5f, boxes[i].isFocused() ? 0x40FFFFFF : 0x22FFFFFF);
+            }
             button(ctx, "Apply", px + 222, y, 48, mouseX, mouseY);
             button(ctx, "Test", px + 274, y, 44, mouseX, mouseY);
         }
@@ -88,7 +92,11 @@ public class HitSoundsScreen extends Screen {
     }
 
     private static void button(GuiGraphicsExtractor ctx, String label, int x, int y, int w, int mx, int my) {
-        RenderUtils.rounded(ctx, x, y, w, 16f, 5f, in(mx, my, x, y, w, 16) ? 0x48FFFFFF : 0x1CFFFFFF);
+        if (Theme.background() == 0) {
+            Glass.solidCard(ctx, x, y, w, 16f, 5f, in(mx, my, x, y, w, 16) ? 1f : 0f, 0f, 1f);
+        } else {
+            RenderUtils.rounded(ctx, x, y, w, 16f, 5f, in(mx, my, x, y, w, 16) ? 0x48FFFFFF : 0x1CFFFFFF);
+        }
         RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, label, x + w / 2f, y + 8f, INK, 10f / 11f);
     }
 

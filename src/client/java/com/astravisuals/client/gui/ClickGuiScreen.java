@@ -43,7 +43,6 @@ import java.util.Map;
 public class ClickGuiScreen extends Screen {
 
     // ── Palette ───────────────────────────────────────────────────────
-    private static final int FIELD      = 0xFF222226;
     private static final int LINE       = 0x14FFFFFF;
     private static final int LINE_HI    = 0x26FFFFFF;
     private static final int INK        = 0xFFFAFAFA;
@@ -861,9 +860,7 @@ public class ClickGuiScreen extends Screen {
         float beat = Theme.guiAnimations() && session ? clamp01(media.level()) : 0f;
         float grow = -5f * (1f - playing) + 2.5f * anim("beat", beat > 0.35f, dt);
         float cx = coverX - grow, cy = coverY - grow, size = COVER + grow * 2f;
-        if (!solidMode()) {
-            RenderUtils.shadow(ctx, cx, cy, size, size, 22f, 26, session ? accent & 0xFFFFFF : 0, al * (session ? 0.22f : 0.3f));
-        }
+        RenderUtils.shadow(ctx, cx, cy, size, size, 22f, solidMode() ? 16 : 26, session ? accent & 0xFFFFFF : 0, al * (session ? 0.22f : 0.3f));
         if (art != null) {
             ImgSdf.draw(ctx, art, cx, cy, size, size, 22f, m(0xFFFFFFFF));
         } else {
@@ -912,12 +909,28 @@ public class ClickGuiScreen extends Screen {
         for (int i = 0; i < 3; i++) {
             float bx = controlX(i);
             float hv = anim("media" + i, hit(mx, my, bx - 18f, CONTROLS_Y - 17f, 36f, 34f), dt);
-            boolean main = i == 1;
-            float r = main ? 16f * (0.8f + 0.2f * pulse) + 1.5f * hv : 14f + 2f * hv;
-            RenderUtils.dot(ctx, bx, CONTROLS_Y, r, m(main ? Theme.highlight() : Theme.mix(0x10FFFFFF, 0x28FFFFFF, hv)));
-            int glyph = i == 0 ? Msdf.PREVIOUS : i == 2 ? Msdf.NEXT : media.isPlaying() ? Msdf.PAUSE : Msdf.PLAY;
-            int ink = main ? (Theme.isMono() ? 0xFF101012 : Theme.onAccent()) : INK;
-            RenderUtils.lucide(ctx, glyph, bx, CONTROLS_Y, 15f, m(ink));
+            if (i != 1) {
+                // skip buttons are bare icons, a soft disc only shows under the mouse
+                RenderUtils.dot(ctx, bx, CONTROLS_Y, 13f + 2f * hv, m(Theme.mulAlpha(0x1CFFFFFF, hv)));
+                MenuDraw.skipIcon(ctx, bx, CONTROLS_Y, 1f + 0.08f * hv, i == 0 ? -1f : 1f, m(Theme.mix(TEXT_2, INK, hv)));
+                continue;
+            }
+            // the main one is made of the same material as the panel: a tinted disc with a lit rim
+            float r = 17f * (0.86f + 0.14f * pulse) + 1f * hv, d = r * 2f;
+            int tint = Theme.isMono() ? 0xFFFFFFFF : Theme.accent();
+            int rim = Theme.mix(tint, 0xFFFFFFFF, 0.45f);
+            if (solidMode()) {
+                Glass.solidCard(ctx, bx - r, CONTROLS_Y - r, d, d, r, hv, 1f, al);
+            } else {
+                RenderUtils.rounded(ctx, bx - r, CONTROLS_Y - r, d, d, r, m(Theme.withAlpha(tint, (Theme.isMono() ? 0.13f : 0.26f) + 0.10f * hv)));
+                Sdf.draw(ctx, bx - r, CONTROLS_Y - r, d, d, r, 0.8f, 0f, m(Theme.withAlpha(rim, 0.55f + 0.2f * hv)), m(Theme.withAlpha(rim, 0.12f)));
+            }
+            if (media.isPlaying()) {
+                RenderUtils.rounded(ctx, bx - 5.5f, CONTROLS_Y - 6.5f, 4f, 13f, 1.4f, m(INK));
+                RenderUtils.rounded(ctx, bx + 1.5f, CONTROLS_Y - 6.5f, 4f, 13f, 1.4f, m(INK));
+            } else {
+                MenuDraw.softTriangle(ctx, bx - 4.2f, bx + 7f, CONTROLS_Y, 6.8f, m(INK));
+            }
         }
     }
 
@@ -1519,7 +1532,8 @@ public class ClickGuiScreen extends Screen {
         float sx = searchX(), sy = searchY();
         boolean hovered = hit(mx, my, sx, sy, SEARCH_W, SEARCH_H);
         float sv = searchAnim.update((hovered || searchFocused) ? 1f : 0f, dt, 22f);
-        RenderUtils.rounded(ctx, sx, sy, SEARCH_W, SEARCH_H, SEARCH_H / 2f, m(glassOn() || Theme.isBlur() ? 0x33000000 : FIELD));
+        RenderUtils.rounded(ctx, sx, sy, SEARCH_W, SEARCH_H, SEARCH_H / 2f, m(solidMode() ? 0x59000000 : 0x33000000));
+        if (solidMode()) RenderUtils.border(ctx, sx, sy, SEARCH_W, SEARCH_H, SEARCH_H / 2f, m(Theme.mix(0x14FFFFFF, 0x38FFFFFF, sv)));
         float scy = sy + SEARCH_H / 2f;
         searchGlyph(ctx, sx + 16f, scy, 1.05f, m(Theme.mix(MUTED, INK, sv)));
         if (searchQuery.isEmpty()) {
@@ -1593,14 +1607,14 @@ public class ClickGuiScreen extends Screen {
         }
 
         if (maxScroll > 0.5f && !glassOn() && !Theme.isBlur()) {
-            int solid = Glass.solidFill();
+            int top = Glass.solidFillAt(LIST_TOP / WIN_H), bottom = Glass.solidFillAt(LIST_BOTTOM / WIN_H);
             if (scrollAnim.get() > 2f) {
                 RenderUtils.roundedGradient(ctx, gridX - 4f, LIST_TOP - 4f, gridW + 8f, 26f, 0f,
-                        m(Theme.withAlpha(solid, 0.96f)), m(Theme.withAlpha(solid, 0f)));
+                        m(top), m(Theme.withAlpha(top, 0f)));
             }
             if (scrollAnim.get() < maxScroll - 2f) {
                 RenderUtils.roundedGradient(ctx, gridX - 4f, LIST_BOTTOM - 26f, gridW + 8f, 26f, 0f,
-                        m(Theme.withAlpha(solid, 0f)), m(Theme.withAlpha(solid, 0.96f)));
+                        m(Theme.withAlpha(bottom, 0f)), m(bottom));
             }
         }
 
@@ -1620,11 +1634,13 @@ public class ClickGuiScreen extends Screen {
     }
 
     private void moduleShadow(GuiGraphicsExtractor ctx, float x, float y, float w, float h) {
+        moduleShadow(ctx, x, y, w, h, 0f, 0f);
+    }
+
+    private void moduleShadow(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float hover, float on) {
         if (solidMode()) {
-            // Solid has nothing to see through, so a feathered edge only looks smeared.
-            float r = Math.min(14f, h * 0.30f);
-            RenderUtils.rounded(ctx, x + 3f, y + 3f, w - 6f, h - 6f, r, m(0x0DFFFFFF));
-            RenderUtils.border(ctx, x + 3f, y + 3f, w - 6f, h - 6f, r, m(0x17FFFFFF));
+            // Solid has nothing to see through, so its tiles stand above the window instead of sinking into it.
+            Glass.solidCard(ctx, x + 3f, y + 3f, w - 6f, h - 6f, Math.min(14f, h * 0.30f), hover, on, al);
             return;
         }
         // Feathered recess: no perimeter stroke or hover-dependent fill.
@@ -1655,7 +1671,7 @@ public class ClickGuiScreen extends Screen {
                 .update(module.isEnabled() ? 1f : 0f, dt, 20f);
 
         float x = card.x, y = card.y, w = card.w, h = card.h;
-        moduleShadow(ctx, x, y, w, CARD_H);
+        moduleShadow(ctx, x, y, w, CARD_H, hv, tg);
         boolean blocked = module.isRisky() && com.astravisuals.client.module.SafeMode.isOn();
         if (blocked) {
             float edge = solidMode() ? 3f : 0f;

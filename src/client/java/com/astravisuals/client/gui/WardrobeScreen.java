@@ -156,6 +156,10 @@ public class WardrobeScreen extends Screen {
                 int x = tileX(i), y = tileY(i);
                 boolean over = in(mouseX, mouseY, x, y, TILE_W, TILE_H);
                 boolean selected = Cosmetics.isSelected(preset);
+                if (Theme.background() == 0) {
+                    Glass.solidCard(ctx, x - 2f, y - 2f, TILE_W + 4f, TILE_H + 4f, 4f,
+                            over ? 1f : 0f, selected ? 1f : 0f, 1f);
+                }
                 if (selected || over) {
                     RenderUtils.rounded(ctx, x - 2f, y - 2f, TILE_W + 4f, TILE_H + 4f, 4f,
                             selected ? Theme.highlight() : 0x55FFFFFF);
@@ -203,13 +207,21 @@ public class WardrobeScreen extends Screen {
     }
 
     private static void field(GuiGraphicsExtractor ctx, int x, int y, int w, boolean focused) {
-        RenderUtils.rounded(ctx, x, y, w, 18f, 5f, focused ? 0x48FFFFFF : 0x2CFFFFFF);
+        if (Theme.background() == 0) {
+            MenuDraw.field(ctx, x, y, w, 18f, focused);
+        } else {
+            RenderUtils.rounded(ctx, x, y, w, 18f, 5f, focused ? 0x48FFFFFF : 0x2CFFFFFF);
+        }
     }
 
     private static void button(GuiGraphicsExtractor ctx, String label, int x, int y, int w, int mx, int my, boolean on) {
         int h = 17;
         boolean over = in(mx, my, x, y, w, h);
-        RenderUtils.rounded(ctx, x, y, w, h, 5f, over ? 0x55FFFFFF : on ? 0x44FFFFFF : 0x1CFFFFFF);
+        if (Theme.background() == 0) {
+            Glass.solidCard(ctx, x, y, w, h, 5f, over ? 1f : 0f, on ? 1f : 0f, 1f);
+        } else {
+            RenderUtils.rounded(ctx, x, y, w, h, 5f, over ? 0x55FFFFFF : on ? 0x44FFFFFF : 0x1CFFFFFF);
+        }
         RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, label, x + w / 2f, y + h / 2f, INK, 10f / 11f);
     }
 
