@@ -47,7 +47,7 @@ public class NameChangerScreen extends Screen {
 
     @Override
     public void onClose() {
-        Minecraft.getInstance().setScreenAndShow(parent);
+        Minecraft.getInstance().gui.setScreen(parent);
     }
 
     private void save() {

@@ -205,8 +205,9 @@ sound\.getIdentifier\(\) => sound.getLocation()
 getGameProfile\(\)\.name\(\) => getGameProfile().getName()
 [Ragdoll]
 assetId\(\)\.get\(\)\.identifier\(\) => assetId().get().location()
-[TabSkinMixin|BadgeTabMixin|GhostOnline]
+[TabSkinMixin|BadgeTabMixin|GhostOnline|Combat]
 getProfile\(\)\.id\(\) => getProfile().getId()
+getProfile\(\)\.name\(\) => getProfile().getName()
 [WindowIconMixin]
 \.handle\(\) => .getWindow()
 [ItemInHandRendererMixin]

@@ -95,7 +95,7 @@ public class GhostMenuScreen extends Screen {
         }
         Screen current = mc.gui.screen();
         if (current != null && current.getClass() == TitleScreen.class && wanted()) {
-            mc.setScreenAndShow(new GhostMenuScreen());
+            mc.gui.setScreen(new GhostMenuScreen());
         }
     }
 
@@ -148,7 +148,7 @@ public class GhostMenuScreen extends Screen {
                         || !inside(event.x(), event.y(), BACK_X, BACK_Y, returnWidth(), BACK_H)) return true;
                 click();
                 classic = false;
-                client.setScreenAndShow(new GhostMenuScreen());
+                client.gui.setScreen(new GhostMenuScreen());
                 return false;
             });
         });
@@ -168,14 +168,14 @@ public class GhostMenuScreen extends Screen {
         resume();
         entries.clear();
         entries.add(new Entry(tr("Jeden gracz", "Singleplayer"), true,
-                () -> mc.setScreenAndShow(new GhostWorldsScreen(this))));
-        entries.add(new Entry(tr("Wielu graczy", "Multiplayer"), multi, () -> mc.setScreenAndShow(
+                () -> mc.gui.setScreen(new GhostWorldsScreen(this))));
+        entries.add(new Entry(tr("Wielu graczy", "Multiplayer"), multi, () -> mc.gui.setScreen(
                 mc.options.skipMultiplayerWarning ? new GhostServersScreen(this) : new SafetyScreen(this))));
-        entries.add(new Entry("Realms", multi, () -> mc.setScreenAndShow(new RealmsMainScreen(this))));
+        entries.add(new Entry("Realms", multi, () -> mc.gui.setScreen(new RealmsMainScreen(this))));
         Screen mods = modsScreen();
-        if (mods != null) entries.add(new Entry(tr("Mody", "Mods"), true, () -> mc.setScreenAndShow(modsScreen())));
+        if (mods != null) entries.add(new Entry(tr("Mody", "Mods"), true, () -> mc.gui.setScreen(modsScreen())));
         entries.add(new Entry(tr("Opcje", "Options"), true,
-                () -> mc.setScreenAndShow(new OptionsScreen(this, mc.options, false))));
+                () -> mc.gui.setScreen(new OptionsScreen(this, mc.options, false))));
         entries.add(new Entry(tr("Wyjdź z gry", "Quit game"), true, mc::stop));
     }
 
@@ -248,7 +248,7 @@ public class GhostMenuScreen extends Screen {
         }
         LevelSummary world = lastWorld();
         if (world != null) list.add(new Resume("world", world.getLevelName(), world.getLastPlayed(),
-                () -> mc.createWorldOpenFlows().openWorld(world.getLevelId(), () -> mc.setScreenAndShow(this))));
+                () -> mc.createWorldOpenFlows().openWorld(world.getLevelId(), () -> mc.gui.setScreen(this))));
         list.sort(Comparator.comparingLong(r -> -r.at()));
         return list;
     }
@@ -743,7 +743,7 @@ public class GhostMenuScreen extends Screen {
         if (inside(mx, my, x + 158, y, classicWidth(), 21)) {
             click();
             classic = true;
-            Minecraft.getInstance().setScreenAndShow(new TitleScreen());
+            Minecraft.getInstance().gui.setScreen(new TitleScreen());
             return true;
         }
         List<Resume> resume = resumes();

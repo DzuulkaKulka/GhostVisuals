@@ -29,7 +29,7 @@ public class NameChanger extends Module {
         instance = this;
         add(new ActionSetting("Nick", "Change", () -> {
             Minecraft mc = Minecraft.getInstance();
-            mc.setScreenAndShow(new NameChangerScreen(mc.gui.screen()));
+            mc.gui.setScreen(new NameChangerScreen(mc.gui.screen()));
         }));
     }
 

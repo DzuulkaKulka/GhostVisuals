@@ -18,6 +18,6 @@ public class ActionBarMixin {
         if (Combat.matches(text)) {
             Combat.seen(text, 2600L);
             ci.cancel();
-        }
+        } else Combat.over(text);
     }
 }

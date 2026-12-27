@@ -15,15 +15,17 @@ A client-side **Fabric** mod for **Minecraft 26.2, 1.21.11 and 1.21.4** (one jar
 - **Particles**: configurable particle types and amounts for the map, walking, jumping and hitting.
 - **ViewModel and Swing**: hand/item position and custom sword swing animations.
 - **Movement**: AlwaysSprint and similar helpers (disabled by Safe Mode).
-- **Safe Mode**: blocks modules that could be considered an unfair advantage on servers. Each of them keeps its own record, shown under its name, of being switched on since the game started.
+- **Safe Mode**: on by default and back on when you join a different server. It blocks modules that could be considered an unfair advantage on servers. Each of them keeps its own record, shown under its name, of being switched on since the game started.
 - **Skin Changer**: custom skin and capes (including transparent ones), visible only to you.
 - **Name Changer**: shows a different nickname for you on your screen.
 - **Kill Effects**: what happens to players you see die: a glowing angel, lightning, a ghost, a ragdoll or a blocky chess bishop that flies in from afar and knocks them into a ragdoll.
 - **KnifeChanger**: your sword looks and moves like a karambit, a butterfly knife or an M9 Bayonet, with your own skin on the hand, 11 styles, and draw, inspect and attack sounds.
 - **Hit Sounds**: separate sounds for hits, crits and sweeps, with custom `.ogg` support.
 - **Fake Player**: a client-side dummy to practise on.
-- **Combat and Scoreboard**: combat timer next to the Dynamic Island and a glass scoreboard.
-- **GhostVisuals online**: a small ghost next to the nicks of other GhostVisuals players, above the head and in the player list, plus the player counter on the website. One switch in the menu (three dots). It sends a hash of your player ID and of the IDs of nearby players, never nicks or the server address.
+- **Smart Chat**: joins repeated messages into one with a counter, copies a line with one click and highlights your nick. The message itself is never changed.
+- **Game Font**: changes the font of the whole game to Inter, Jakarta or your own `.ttf` or `.otf` file from `config/astravisuals/fonts`. Letters the font lacks and server icons stay from Minecraft.
+- **Combat and Scoreboard**: combat timer next to the Dynamic Island, read from the action bar, the boss bar or the chat of the server (Polish and English), and a glass scoreboard.
+- **GhostVisuals online**: a small ghost next to the nicks of other GhostVisuals players, above the head and in the player list, plus the player counter on the website. The game asks once; nothing is sent until you agree, and the switch is in the menu (three dots). It sends a hash of your player ID and of the IDs of nearby players, never nicks or the server address.
 - **Configs**: named sets of all your settings with auto save, renaming, and 8-character codes to share them with friends.
 
 ## Requirements

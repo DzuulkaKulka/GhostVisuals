@@ -19,6 +19,8 @@ public class ModuleManager {
 
     private ModuleManager() {
         register(new Hud());
+        register(new SmartChat());
+        register(new GameFont());
         register(new AlwaysSprint());
         register(new Fullbright());
         register(new Freelook());
@@ -63,6 +65,8 @@ public class ModuleManager {
     }
 
     public void onTick() {
+        SmartChat.refresh();
+        GameFont.refresh();
         for (Module module : modules) {
             if (module.isEnabled()) {
                 module.onTick();

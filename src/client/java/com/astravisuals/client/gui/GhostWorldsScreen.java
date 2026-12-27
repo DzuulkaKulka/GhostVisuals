@@ -164,7 +164,7 @@ public class GhostWorldsScreen extends GhostGridScreen {
         Minecraft mc = Minecraft.getInstance();
         List<Tile> tiles = new ArrayList<>();
         tiles.add(new Tile("+", tr("Nowy świat", "New world"), "", null, -1, 0,
-                () -> CreateWorldScreen.openFresh(mc, () -> mc.setScreenAndShow(this)), List.of(), Info.NONE));
+                () -> CreateWorldScreen.openFresh(mc, () -> mc.gui.setScreen(this)), List.of(), Info.NONE));
         SimpleDateFormat date = new SimpleDateFormat("d.MM");
         for (LevelSummary world : worlds()) {
             String id = world.getLevelId();
@@ -172,7 +172,7 @@ public class GhostWorldsScreen extends GhostGridScreen {
             String sub = world.isLocked() ? tr("Otwarty gdzie indziej", "In use")
                     : mode + " · " + date.format(new Date(world.getLastPlayed()));
             Runnable play = () -> {
-                if (world.primaryActionActive()) mc.createWorldOpenFlows().openWorld(id, () -> mc.setScreenAndShow(this));
+                if (world.primaryActionActive()) mc.createWorldOpenFlows().openWorld(id, () -> mc.gui.setScreen(this));
             };
             List<Action> actions = actions();
             if (world.primaryActionActive()) actions.add(new Action(tr("Graj", "Play"), Msdf.PLAY, false, play));
@@ -208,20 +208,20 @@ public class GhostWorldsScreen extends GhostGridScreen {
         try {
             access = mc.getLevelSource().validateAndCreateAccess(id);
             LevelStorageSource.LevelStorageAccess open = access;
-            mc.setScreenAndShow(EditWorldScreen.create(mc, open, changed -> {
+            mc.gui.setScreen(EditWorldScreen.create(mc, open, changed -> {
                 open.safeClose();
-                mc.setScreenAndShow(this);
+                mc.gui.setScreen(this);
             }));
         } catch (Exception e) {
             AstraMod.LOGGER.warn("Could not edit world {}", id, e);
             if (access != null) access.safeClose();
-            mc.setScreenAndShow(new SelectWorldScreen(this));
+            mc.gui.setScreen(new SelectWorldScreen(this));
         }
     }
 
     private void delete(LevelSummary world) {
         Minecraft mc = Minecraft.getInstance();
-        mc.setScreenAndShow(new ConfirmScreen(yes -> {
+        mc.gui.setScreen(new ConfirmScreen(yes -> {
             if (yes) {
                 try (LevelStorageSource.LevelStorageAccess access = mc.getLevelSource().createAccess(world.getLevelId())) {
                     access.deleteLevel();
@@ -229,7 +229,7 @@ public class GhostWorldsScreen extends GhostGridScreen {
                     AstraMod.LOGGER.warn("Could not delete world {}", world.getLevelId(), e);
                 }
             }
-            mc.setScreenAndShow(this);
+            mc.gui.setScreen(this);
         }, Component.translatable("selectWorld.deleteQuestion"),
                 Component.translatable("selectWorld.deleteWarning", world.getLevelName()),
                 Component.translatable("selectWorld.deleteButton"), CommonComponents.GUI_CANCEL));
@@ -238,6 +238,6 @@ public class GhostWorldsScreen extends GhostGridScreen {
     @Override
     protected List<Button> buttons() {
         return List.of(new Button(tr("Klasyczna lista", "Classic list"),
-                () -> Minecraft.getInstance().setScreenAndShow(new SelectWorldScreen(this))));
+                () -> Minecraft.getInstance().gui.setScreen(new SelectWorldScreen(this))));
     }
 }

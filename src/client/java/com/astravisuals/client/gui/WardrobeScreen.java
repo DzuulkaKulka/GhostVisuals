@@ -116,7 +116,7 @@ public class WardrobeScreen extends Screen {
     @Override
     public void onClose() {
         if (com.astravisuals.client.config.ConfigManager.isAutoSave()) com.astravisuals.client.config.ConfigManager.save();
-        Minecraft.getInstance().setScreenAndShow(parent);
+        Minecraft.getInstance().gui.setScreen(parent);
     }
 
     @Override

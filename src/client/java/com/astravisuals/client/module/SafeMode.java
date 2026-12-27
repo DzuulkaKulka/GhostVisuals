@@ -16,12 +16,14 @@ import java.util.Map;
 
 /**
  * Safe mode: while it is on, risky modules ({@link Module#isRisky()}) cannot be enabled and are turned off.
- * It is always on after the game starts. Every risky module keeps its own record of being switched on;
+ * It is always on after the game starts, and comes back on when you join a different server. Every risky module keeps its own record of being switched on;
  * the record cannot be cleared from the menu and lasts until the game is closed.
  */
 public final class SafeMode {
     private static boolean on = true;
     private static boolean everOff;
+    /** Where safe mode was last switched off or a server joined; null in the main menu. */
+    private static String place;
     private static final Map<String, Use> used = new LinkedHashMap<>();
 
     /** How often a risky module was switched on in this session, and when last. */
@@ -81,6 +83,18 @@ public final class SafeMode {
         if (!on) return;
         on = false;
         everOff = true;
+        // switched off in the main menu: meant for the server joined next
+        if (net.minecraft.client.Minecraft.getInstance().level == null) place = null;
+    }
+
+    /** A server allows what another one bans, so turning safe mode off counts for one server only. */
+    public static void joined(String address) {
+        String now = address == null ? "" : address.trim().toLowerCase(java.util.Locale.ROOT);
+        boolean moved = place != null && !place.equals(now);
+        place = now;
+        if (on || !moved || now.isEmpty()) return;
+        turnOn();
+        com.astravisuals.client.hud.Notifications.info("Safe mode", "Safe mode is back on: new server");
     }
 
     /** Called when a risky module really switches on; a blocked attempt does not count. */

@@ -12,7 +12,7 @@ public class SkinChanger extends Module {
         super("SkinChanger", "Custom skin and cape, only you see them", Category.VISUALS);
         add(new ActionSetting("Wardrobe", "Open", () -> {
             Minecraft mc = Minecraft.getInstance();
-            mc.setScreenAndShow(new WardrobeScreen(mc.gui.screen()));
+            mc.gui.setScreen(new WardrobeScreen(mc.gui.screen()));
         }));
     }
 }

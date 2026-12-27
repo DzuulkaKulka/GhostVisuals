@@ -253,14 +253,14 @@ public class GhostServersScreen extends GhostGridScreen {
         Minecraft mc = Minecraft.getInstance();
         ServerList list = servers;
         ServerData data = new ServerData("", "", ServerData.Type.OTHER);
-        mc.setScreenAndShow(new ManageServerScreen(this, Component.translatable("manageServer.add.title"), yes -> {
+        mc.gui.setScreen(new ManageServerScreen(this, Component.translatable("manageServer.add.title"), yes -> {
             if (yes) {
                 ServerData hidden = list.unhide(data.ip);
                 if (hidden != null) hidden.copyNameIconFrom(data);
                 else list.add(data, false);
                 list.save();
             }
-            mc.setScreenAndShow(this);
+            mc.gui.setScreen(this);
         }, data));
     }
 
@@ -269,26 +269,26 @@ public class GhostServersScreen extends GhostGridScreen {
         ServerList list = servers;
         ServerData copy = new ServerData(data.name, data.ip, ServerData.Type.OTHER);
         copy.copyFrom(data);
-        mc.setScreenAndShow(new ManageServerScreen(this, Component.translatable("manageServer.edit.title"), yes -> {
+        mc.gui.setScreen(new ManageServerScreen(this, Component.translatable("manageServer.edit.title"), yes -> {
             if (yes) {
                 data.name = copy.name;
                 data.ip = copy.ip;
                 data.copyFrom(copy);
                 list.save();
             }
-            mc.setScreenAndShow(this);
+            mc.gui.setScreen(this);
         }, copy));
     }
 
     private void delete(ServerData data) {
         Minecraft mc = Minecraft.getInstance();
         ServerList list = servers;
-        mc.setScreenAndShow(new ConfirmScreen(yes -> {
+        mc.gui.setScreen(new ConfirmScreen(yes -> {
             if (yes) {
                 list.remove(data);
                 list.save();
             }
-            mc.setScreenAndShow(this);
+            mc.gui.setScreen(this);
         }, Component.translatable("selectServer.deleteQuestion"),
                 Component.translatable("selectServer.deleteWarning", data.name),
                 Component.translatable("selectServer.deleteButton"), CommonComponents.GUI_CANCEL));
@@ -298,12 +298,12 @@ public class GhostServersScreen extends GhostGridScreen {
         Minecraft mc = Minecraft.getInstance();
         ServerData data = new ServerData(Component.translatable("selectServer.defaultName").getString(), "",
                 ServerData.Type.OTHER);
-        mc.setScreenAndShow(new DirectJoinServerScreen(this, yes -> {
+        mc.gui.setScreen(new DirectJoinServerScreen(this, yes -> {
             if (yes) {
                 ModScreens.markDirect(data);
                 join(this, data);
             }
-            else mc.setScreenAndShow(this);
+            else mc.gui.setScreen(this);
         }, data));
     }
 
@@ -320,6 +320,6 @@ public class GhostServersScreen extends GhostGridScreen {
                 new Button(tr("Odśwież", "Refresh"), this::refresh),
                 // an anonymous subclass is not swapped back to this page
                 new Button(tr("Klasyczna lista", "Classic list"),
-                        () -> mc.setScreenAndShow(new JoinMultiplayerScreen(this) {})));
+                        () -> mc.gui.setScreen(new JoinMultiplayerScreen(this) {})));
     }
 }

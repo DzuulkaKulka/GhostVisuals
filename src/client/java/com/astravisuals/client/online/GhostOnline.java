@@ -40,7 +40,8 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>Alone, only a random id (new at every start) is sent. With other players around, a digest of the
  * player's id goes with it, and the site answers which of the players nearby also have the switch on;
- * the server address and nick are never sent. That digest is only sent once the player was told about it.
+ * the server address and nick are never sent. Nothing at all is sent until the player said yes
+ * ({@link com.astravisuals.client.gui.OnlineChoiceScreen}).
  *
  * <p>The switch lives in its own files, so importing someone's config can never turn it back on.
  */
@@ -49,7 +50,7 @@ public final class GhostOnline {
     private static final Path DIR = FabricLoader.getInstance().getConfigDir().resolve("astravisuals");
     /** The name is from the time this was only the counter: whoever switched that off stays off. */
     private static final Path OFF = DIR.resolve("online-counter.off");
-    private static final Path TOLD = DIR.resolve("online-icon.told");
+    private static final Path ON = DIR.resolve("online-counter.on");
 
     private static final String SESSION = UUID.randomUUID().toString().replace("-", "");
     private static final int MOST = 200;
@@ -64,8 +65,7 @@ public final class GhostOnline {
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
 
     private static volatile boolean on;
-    private static volatile boolean told;
-    private static boolean telling;
+    private static boolean undecided;
     private static volatile Set<UUID> users = Set.of();
     private static volatile int online;
     private static ScheduledExecutorService timer;
@@ -77,8 +77,9 @@ public final class GhostOnline {
     private GhostOnline() {}
 
     public static void start() {
-        on = !Files.exists(OFF);
-        told = Files.exists(TOLD);
+        boolean off = Files.exists(OFF);
+        on = !off && Files.exists(ON);
+        undecided = !off && !on;
         timer = Executors.newSingleThreadScheduledExecutor(task -> {
             Thread thread = new Thread(task, "ghostvisuals-online");
             thread.setDaemon(true);
@@ -91,24 +92,29 @@ public final class GhostOnline {
         return on;
     }
 
+    /** True until the player answered the question in the main menu. */
+    public static boolean needsChoice() {
+        return undecided;
+    }
+
     public static String hint() {
         if (!on) return "Off: no icons, nothing is sent";
         return online > 0 ? "Icon by nicks, " + online + " playing now" : "Icon by nicks and online counter";
     }
 
     public static void set(boolean value) {
-        if (on == value) return;
+        boolean changed = on != value;
+        if (!changed && !undecided) return;
         on = value;
+        undecided = false;
         try {
-            if (value) {
-                Files.deleteIfExists(OFF);
-            } else {
-                Files.createDirectories(DIR);
-                Files.writeString(OFF, "off");
-            }
+            Files.createDirectories(DIR);
+            Files.writeString(value ? ON : OFF, value ? "on" : "off");
+            Files.deleteIfExists(value ? OFF : ON);
         } catch (IOException e) {
             com.astravisuals.AstraMod.LOGGER.warn("Could not save the online switch", e);
         }
+        if (!changed) return; // a "no" to the question: nothing was ever sent
         timer.execute(value ? () -> {
             lastSent = 0;
             tick();
@@ -127,7 +133,7 @@ public final class GhostOnline {
         if (!on || name == null) return name;
         var self = Minecraft.getInstance().player;
         boolean ours = self != null && self.getUUID().equals(player);
-        return ours ? told ? join(name) : name : users.contains(player) ? join(name) : name;
+        return ours || users.contains(player) ? join(name) : name;
     }
 
     private static Component join(Component name) {
@@ -139,7 +145,7 @@ public final class GhostOnline {
             if (!on) return;
             long now = System.nanoTime() / 1_000_000L;
             Around around = Minecraft.getInstance().submit(GhostOnline::look).get(4, TimeUnit.SECONDS);
-            boolean company = told && around != null && !around.others.isEmpty();
+            boolean company = around != null && !around.others.isEmpty();
             long since = lastSent == 0 ? Long.MAX_VALUE : now - lastSent;
             if (!company) {
                 users = Set.of();
@@ -196,30 +202,7 @@ public final class GhostOnline {
         all.remove(self);
         List<UUID> list = new ArrayList<>(all);
         Set<UUID> others = new LinkedHashSet<>(list.subList(0, Math.min(MOST, list.size())));
-        if (!told && !telling && !others.isEmpty()) tell(mc);
         return new Around(self, others);
-    }
-
-    /** Once: what is sent and where to switch it off. */
-    private static void tell(Minecraft mc) {
-        Component text = Component.empty().append(BADGE).append(Component.literal(
-                "GhostVisuals players now see a ghost by each other's nicks. The mod sends a coded form of your "
-                + "player ID to ghostvisuals.xyz for this. To turn it off: mod menu, three dots, GhostVisuals online.")
-                .withColor(0xC8CBFF));
-        //#if 26.2
-        mc.player.sendSystemMessage(text);
-        //#else
-        //$ mc.player.displayClientMessage(text, false);
-        //#endif
-        try {
-            Files.createDirectories(DIR);
-            Files.writeString(TOLD, "told");
-        } catch (IOException e) {
-            com.astravisuals.AstraMod.LOGGER.warn("Could not save the online notice", e);
-        }
-        telling = true;
-        // time to read it and switch it off before anything is sent
-        timer.schedule(() -> { told = true; }, 60, TimeUnit.SECONDS);
     }
 
     private static void count(JsonObject answer) {

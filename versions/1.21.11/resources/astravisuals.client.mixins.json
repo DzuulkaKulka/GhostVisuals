@@ -4,6 +4,8 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "AlwaysSprintMixin",
+    "SmartChatMixin",
+    "GameFontMixin",
     "ClickRateMixin",
     "CooldownEnd",
     "CooldownView",

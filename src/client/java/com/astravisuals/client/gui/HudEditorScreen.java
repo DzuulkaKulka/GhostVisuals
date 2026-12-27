@@ -48,7 +48,7 @@ public class HudEditorScreen extends Screen {
     @Override
     public void onClose() {
         if (com.astravisuals.client.config.ConfigManager.isAutoSave()) com.astravisuals.client.config.ConfigManager.save();
-        if (parent != null) Minecraft.getInstance().setScreenAndShow(parent);
+        if (parent != null) Minecraft.getInstance().gui.setScreen(parent);
         else super.onClose();
     }
 

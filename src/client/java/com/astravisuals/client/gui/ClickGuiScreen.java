@@ -1067,7 +1067,7 @@ public class ClickGuiScreen extends Screen {
         all.add(new PaletteItem("Appearance", "Action", Msdf.PALETTE, () -> popup.toggle(), null, new int[0], 0f));
         all.add(new PaletteItem("HUD layout", "Action", Msdf.PANEL, () -> {
             if (com.astravisuals.client.hud.HudManager.get() != null) {
-                Minecraft.getInstance().setScreenAndShow(new HudEditorScreen(this));
+                Minecraft.getInstance().gui.setScreen(new HudEditorScreen(this));
             }
         }, null, new int[0], 0f));
         all.add(new PaletteItem("GhostVisuals online: " + (com.astravisuals.client.online.GhostOnline.isOn() ? "ON" : "OFF"), "Action", Msdf.GLOBE,
@@ -2478,7 +2478,7 @@ public class ClickGuiScreen extends Screen {
                 ctxOpen = false;
                 if (i == 0) popup.toggle();
                 else if (i == 1 && com.astravisuals.client.hud.HudManager.get() != null) {
-                    Minecraft.getInstance().setScreenAndShow(new HudEditorScreen(this));
+                    Minecraft.getInstance().gui.setScreen(new HudEditorScreen(this));
                 }
                 return true;
             }

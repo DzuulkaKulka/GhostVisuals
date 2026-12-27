@@ -48,7 +48,7 @@ public class HitSounds extends Module {
         add(volume);
         add(new ActionSetting("Custom sounds", "Open", () -> {
             Minecraft mc = Minecraft.getInstance();
-            mc.setScreenAndShow(new HitSoundsScreen(mc.gui.screen()));
+            mc.gui.setScreen(new HitSoundsScreen(mc.gui.screen()));
         }));
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (level.isClientSide() && player == Minecraft.getInstance().player && entity instanceof LivingEntity

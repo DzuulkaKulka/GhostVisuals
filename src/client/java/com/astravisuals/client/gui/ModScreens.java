@@ -95,7 +95,7 @@ final class ModScreens {
 
     private static void open(Factory factory) {
         try {
-            Minecraft.getInstance().setScreenAndShow(factory.create());
+            Minecraft.getInstance().gui.setScreen(factory.create());
         } catch (Throwable e) {
             AstraMod.LOGGER.warn("Could not open the mod's screen", e);
         }

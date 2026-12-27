@@ -18,12 +18,17 @@ public final class Freelook extends Module {
         instance = this;
     }
 
+    /** Some servers treat a free camera as an unfair advantage. */
+    @Override public boolean isRisky() {
+        return true;
+    }
+
     @Override public boolean isQuiet() {
         return true;
     }
 
     public static boolean active() {
-        return instance != null && instance.isEnabled();
+        return instance != null && instance.isEnabled() && !SafeMode.isOn();
     }
 
     /** Mouse movement turns only the camera while active. */

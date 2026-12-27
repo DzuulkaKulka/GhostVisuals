@@ -68,7 +68,11 @@ public class AstraClient implements ClientModInitializer {
         registerChatControls();
         com.astravisuals.client.discord.DiscordPresence.start();
         com.astravisuals.client.online.GhostOnline.start();
-
+        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            if (!overlay) com.astravisuals.client.hud.Combat.chat(message.getString());
+        });
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
+                com.astravisuals.client.module.SafeMode.joined(client.getCurrentServer() == null ? null : client.getCurrentServer().ip));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (openGui.consumeClick()) {
@@ -76,18 +80,19 @@ public class AstraClient implements ClientModInitializer {
                 if (current instanceof ClickGuiScreen) {
                     current.onClose();
                 } else if (current == null) {
-                    client.setScreenAndShow(new ClickGuiScreen());
+                    client.gui.setScreen(new ClickGuiScreen());
                 }
             }
 
             if (emoteKey.consumeClick() && client.player != null && client.gui.screen() == null) {
-                client.setScreenAndShow(new com.astravisuals.client.emote.EmoteWheelScreen());
+                client.gui.setScreen(new com.astravisuals.client.emote.EmoteWheelScreen());
             }
             com.astravisuals.client.emote.Emotes.tick(client);
 
             com.astravisuals.client.module.ModuleKeys.tick(client);
 
             com.astravisuals.client.gui.GhostMenuScreen.tick(client);
+            com.astravisuals.client.gui.OnlineChoiceScreen.tick(client);
             com.astravisuals.client.config.ConfigManager.tick();
             com.astravisuals.client.discord.DiscordPresence.tick(client);
             ModuleManager.getInstance().onTick();
