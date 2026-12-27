@@ -1,13 +1,13 @@
 # pattern => replacement (Java regular expressions), from the names of Minecraft 26.2 to those of 1.21.4
 
 # drawing
-import com\.mojang\.blaze3d\.(PrimitiveTopology|pipeline\.ColorTargetState|pipeline\.DepthStencilState|pipeline\.BindGroupLayout|platform\.CompareOp|platform\.BlendFactor); => import com.astravisuals.compat.$1;
-com\.mojang\.blaze3d\.pipeline\.DepthStencilState => com.astravisuals.compat.DepthStencilState
-com\.mojang\.blaze3d\.platform\.CompareOp => com.astravisuals.compat.CompareOp
-import com\.astravisuals\.compat\.p[a-z]+\.(\w+); => import com.astravisuals.compat.$1;
-import net\.minecraft\.client\.renderer\.BindGroupLayouts; => import com.astravisuals.compat.BindGroupLayouts;
-\bRenderPipeline\.builder\( => com.astravisuals.compat.Pipelines.builder(
-\bRenderPipeline\.Builder\b => com.astravisuals.compat.Pipelines.Builder
+import com\.mojang\.blaze3d\.(PrimitiveTopology|pipeline\.ColorTargetState|pipeline\.DepthStencilState|pipeline\.BindGroupLayout|platform\.CompareOp|platform\.BlendFactor); => import com.ghostvisuals.compat.$1;
+com\.mojang\.blaze3d\.pipeline\.DepthStencilState => com.ghostvisuals.compat.DepthStencilState
+com\.mojang\.blaze3d\.platform\.CompareOp => com.ghostvisuals.compat.CompareOp
+import com\.ghostvisuals\.compat\.p[a-z]+\.(\w+); => import com.ghostvisuals.compat.$1;
+import net\.minecraft\.client\.renderer\.BindGroupLayouts; => import com.ghostvisuals.compat.BindGroupLayouts;
+\bRenderPipeline\.builder\( => com.ghostvisuals.compat.Pipelines.builder(
+\bRenderPipeline\.Builder\b => com.ghostvisuals.compat.Pipelines.Builder
 new BlendFunction\(BlendFactor\. => BlendFactor.function(BlendFactor.
 \bDefaultVertexFormat\.ENTITY\b => DefaultVertexFormat.NEW_ENTITY
 \bGuiGraphicsExtractor\b => GuiGraphics
@@ -37,7 +37,7 @@ new OptionsScreen\(this, mc\.options, false\) => new OptionsScreen(this, mc.opti
 \bctx\.text\( => ctx.drawString(
 \bctx\.centeredText\( => ctx.drawCenteredString(
 \bctx\.itemDecorations\( => ctx.renderItemDecorations(
-\bctx\.item\( => com.astravisuals.compat.Gui2d.item(ctx, 
+\bctx\.item\( => com.ghostvisuals.compat.Gui2d.item(ctx, 
 
 # frame buffers
 Minecraft\.getInstance\(\)\.gameRenderer\.mainRenderTarget\(\) => Minecraft.getInstance().getMainRenderTarget()
@@ -47,7 +47,7 @@ Minecraft\.getInstance\(\)\.gameRenderer\.mainRenderTarget\(\) => Minecraft.getI
 (auraView\[next\]|main\.getColorTextureView\(\)), Optional\.empty\(\) => $1, java.util.OptionalInt.empty()
 
 # Fabric
-net\.fabricmc\.fabric\.api\.client\.rendering\.v1\.level\. => com.astravisuals.compat.
+net\.fabricmc\.fabric\.api\.client\.rendering\.v1\.level\. => com.ghostvisuals.compat.
 net\.fabricmc\.fabric\.api\.client\.keymapping\.v1\.KeyMappingHelper => net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper
 \bKeyMappingHelper\.registerKeyMapping\( => KeyBindingHelper.registerKeyBinding(
 \bScreenEvents\.afterExtract\( => ScreenEvents.afterRender(
@@ -59,43 +59,43 @@ public void submit\(KnifeStyle style, PoseStack => public void submit(KnifeStyle
 
 
 # the newest way of drawing, rebuilt on top of the older one
-import com\.mojang\.blaze3d\.(?:pipeline\.(BlendFunction|RenderPipeline)|textures\.(FilterMode|GpuTexture|GpuTextureView|TextureFormat)|systems\.(CommandEncoder|RenderPass)|shaders\.(UniformType)|buffers\.(GpuBuffer)|(GpuFormat)); => import com.astravisuals.compat.$1$2$3$4$5$6;
-import com\.astravisuals\.compat\.(\w+?)null+; => import com.astravisuals.compat.$1;
-import net\.minecraft\.client\.gui\.render\.(?:state\.)?(TextureSetup|GuiElementRenderState); => import com.astravisuals.compat.$1;
-import net\.minecraft\.client\.renderer\.rendertype\.(RenderSetup|OutputTarget); => import com.astravisuals.compat.$1;
-import net\.minecraft\.client\.renderer\.(RenderPipelines|SubmitNodeCollector); => import com.astravisuals.compat.$1;
-net\.minecraft\.client\.input\.(KeyEvent|MouseButtonEvent|CharacterEvent|MouseButtonInfo) => com.astravisuals.compat.$1
-net\.fabricmc\.fabric\.api\.client\.rendering\.v1\.hud\.HudElementRegistry => com.astravisuals.compat.HudElementRegistry
+import com\.mojang\.blaze3d\.(?:pipeline\.(BlendFunction|RenderPipeline)|textures\.(FilterMode|GpuTexture|GpuTextureView|TextureFormat)|systems\.(CommandEncoder|RenderPass)|shaders\.(UniformType)|buffers\.(GpuBuffer)|(GpuFormat)); => import com.ghostvisuals.compat.$1$2$3$4$5$6;
+import com\.ghostvisuals\.compat\.(\w+?)null+; => import com.ghostvisuals.compat.$1;
+import net\.minecraft\.client\.gui\.render\.(?:state\.)?(TextureSetup|GuiElementRenderState); => import com.ghostvisuals.compat.$1;
+import net\.minecraft\.client\.renderer\.rendertype\.(RenderSetup|OutputTarget); => import com.ghostvisuals.compat.$1;
+import net\.minecraft\.client\.renderer\.(RenderPipelines|SubmitNodeCollector); => import com.ghostvisuals.compat.$1;
+net\.minecraft\.client\.input\.(KeyEvent|MouseButtonEvent|CharacterEvent|MouseButtonInfo) => com.ghostvisuals.compat.$1
+net\.fabricmc\.fabric\.api\.client\.rendering\.v1\.hud\.HudElementRegistry => com.ghostvisuals.compat.HudElementRegistry
 net\.fabricmc\.fabric\.api\.client\.rendering\.v1\.hud\.VanillaHudElements => net.fabricmc.fabric.api.client.rendering.v1.IdentifiedLayer
 \bVanillaHudElements\b => IdentifiedLayer
 import net\.minecraft\.client\.renderer\.rendertype\.RenderTypes;\R => 
 net\.minecraft\.client\.renderer\.rendertype\.RenderTypes?\b => net.minecraft.client.renderer.RenderType
 \bRenderTypes\.itemCutout\( => net.minecraft.client.renderer.RenderType.entityCutoutNoCull(
 \bRenderTypes\. => net.minecraft.client.renderer.RenderType.
-\bRenderSystem\.(getDevice|getSamplerCache)\(\) => com.astravisuals.compat.Gpu.$1()
-\b(main|target|marks)\.getColorTexture\(\) => com.astravisuals.compat.Gpu.color($1)
-\b(main|target|marks)\.getDepthTexture\(\) => com.astravisuals.compat.Gpu.depth($1)
-\b(main|target|marks)\.getColorTextureView\(\) => com.astravisuals.compat.Gpu.colorView($1)
-\b(main|target|marks)\.getDepthTextureView\(\) => com.astravisuals.compat.Gpu.depthView($1)
+\bRenderSystem\.(getDevice|getSamplerCache)\(\) => com.ghostvisuals.compat.Gpu.$1()
+\b(main|target|marks)\.getColorTexture\(\) => com.ghostvisuals.compat.Gpu.color($1)
+\b(main|target|marks)\.getDepthTexture\(\) => com.ghostvisuals.compat.Gpu.depth($1)
+\b(main|target|marks)\.getColorTextureView\(\) => com.ghostvisuals.compat.Gpu.colorView($1)
+\b(main|target|marks)\.getDepthTextureView\(\) => com.ghostvisuals.compat.Gpu.depthView($1)
 new TextureTarget\("ghostvisuals players", w, h, true, .*\); => new TextureTarget(w, h, true);
-\b(?:SkyTextType\.ghost\$create|RenderTypeAccessor\.astravisuals\$create)\( => com.astravisuals.compat.PipelineType.create(
-source\.outputTarget\(\) == OUTPUT => com.astravisuals.compat.PipelineType.outputs(source, OUTPUT)
-\b(\w+)\.guiRenderState\.addGuiElement\( => com.astravisuals.compat.Gui2d.submit($1, 
+\b(?:SkyTextType\.ghost\$create|RenderTypeAccessor\.ghostvisuals\$create)\( => com.ghostvisuals.compat.PipelineType.create(
+source\.outputTarget\(\) == OUTPUT => com.ghostvisuals.compat.PipelineType.outputs(source, OUTPUT)
+\b(\w+)\.guiRenderState\.addGuiElement\( => com.ghostvisuals.compat.Gui2d.submit($1, 
 
 # flat drawing
-import org\.joml\.Matrix3x2fStack; => import com.astravisuals.compat.Gui2d;
+import org\.joml\.Matrix3x2fStack; => import com.ghostvisuals.compat.Gui2d;
 \bMatrix3x2fStack\b => Gui2d.Pose
-new Matrix3x2f\((ctx|g|graphics)\.pose\(\)\) => com.astravisuals.compat.Gui2d.matrix($1)
-\b(ctx|g|graphics)\.pose\(\) => com.astravisuals.compat.Gui2d.pose($1)
-\b(\w+)\.addVertexWith2DPose\( => com.astravisuals.compat.Gui2d.vertex($1, 
-\b(\w+)\.transformMaxBounds\( => com.astravisuals.compat.Gui2d.maxBounds($1, 
-\bctx\.scissorStack\.peek\(\) => com.astravisuals.compat.Gui2d.scissor(ctx)
-\bctx\.nextStratum\(\) => com.astravisuals.compat.Gui2d.nextStratum(ctx)
-\bctx\.blurBeforeThisStratum\(\) => com.astravisuals.compat.Gui2d.blur(ctx)
+new Matrix3x2f\((ctx|g|graphics)\.pose\(\)\) => com.ghostvisuals.compat.Gui2d.matrix($1)
+\b(ctx|g|graphics)\.pose\(\) => com.ghostvisuals.compat.Gui2d.pose($1)
+\b(\w+)\.addVertexWith2DPose\( => com.ghostvisuals.compat.Gui2d.vertex($1, 
+\b(\w+)\.transformMaxBounds\( => com.ghostvisuals.compat.Gui2d.maxBounds($1, 
+\bctx\.scissorStack\.peek\(\) => com.ghostvisuals.compat.Gui2d.scissor(ctx)
+\bctx\.nextStratum\(\) => com.ghostvisuals.compat.Gui2d.nextStratum(ctx)
+\bctx\.blurBeforeThisStratum\(\) => com.ghostvisuals.compat.Gui2d.blur(ctx)
 \bctx\.renderDeferredElements\(\); => 
 \bctx\.requestCursor\([^;]*\); => ;
 \bRenderPipelines\.GUI_TEXTURED\b => net.minecraft.client.renderer.RenderType::guiTextured
-\bextends Screen\b => extends com.astravisuals.compat.EventScreen
+\bextends Screen\b => extends com.ghostvisuals.compat.EventScreen
 
 # other names
 \bIdentifier\b => ResourceLocation
@@ -146,26 +146,26 @@ world\.getPrecipitationAt\(pos\) => Sky.precipitation(world.getBiome(pos).value(
 net/minecraft/client/renderer/state/level/ => net/minecraft/client/renderer/state/
 
 # what is left without a newer counterpart
-import com\.astravisuals\.client\.mixin\.(SkyTextType|RenderTypeAccessor|RenderSetupAccessor);\R => 
+import com\.ghostvisuals\.client\.mixin\.(SkyTextType|RenderTypeAccessor|RenderSetupAccessor);\R => 
 import com\.mojang\.blaze3d\.platform\.cursor\.CursorTypes;\R => 
-\bmc\.gameRenderer\.projectPointToScreen\( => com.astravisuals.compat.Gui2d.toScreen(
+\bmc\.gameRenderer\.projectPointToScreen\( => com.ghostvisuals.compat.Gui2d.toScreen(
 \b(getMainCamera\(\)|view)\.position\(\) => $1.getPosition()
 \b(getMainCamera\(\)|view)\.leftVector\(\) => $1.getLeftVector()
 \b(getMainCamera\(\)|view)\.upVector\(\) => $1.getUpVector()
 \b(getMainCamera\(\)|view)\.forwardVector\(\) => $1.getLookVector()
-\btexture\.getTextureView\(\) => com.astravisuals.compat.Gpu.view(texture.getId())
+\btexture\.getTextureView\(\) => com.ghostvisuals.compat.Gpu.view(texture.getId())
 import net\.minecraft\.world\.entity\.ItemOwner; => import net.minecraft.world.entity.LivingEntity;
 \bItemOwner owner => LivingEntity owner
 \bowner\.asLivingEntity\(\) => owner
-allowMouseClick\(screen\)\.register\(\(s, event\) -> \{ => allowMouseClick(screen).register((s, ex, ey, eb) -> { var event = new com.astravisuals.compat.MouseButtonEvent(ex, ey, eb);
+allowMouseClick\(screen\)\.register\(\(s, event\) -> \{ => allowMouseClick(screen).register((s, ex, ey, eb) -> { var event = new com.ghostvisuals.compat.MouseButtonEvent(ex, ey, eb);
 allowMouseRelease\(screen\)\.register\(\(s, event\) -> => allowMouseRelease(screen).register((s, ex, ey, eb) ->
 register\(\(s, x, y, sx, sy, used\) -> \{\s*GhostSkin\.scroll\(s, sy\);\s*return used;\s*\}\) => register((s, x, y, sx, sy) -> GhostSkin.scroll(s, sy))
 Math\.max\(1, (.*?getGuiScale\(\))\) => Math.max(1, (float) $1)
 
-[AstraClient]
+[GhostClient]
 \b(emoteKey|openGui)\.matches\(event\) => $1.matches(event.key(), event.scancode())
 InputConstants\.getKey\(event\) => InputConstants.getKey(event.key(), event.scancode())
-new KeyMapping\.Category\(\s*ResourceLocation\.fromNamespaceAndPath\("astravisuals", "category"\)\) => "category.astravisuals"
+new KeyMapping\.Category\(\s*ResourceLocation\.fromNamespaceAndPath\("ghostvisuals", "category"\)\) => "category.ghostvisuals"
 KeyMapping\.Category => String
 [ServerPings]
 import [\w.]+\.EventLoopGroupHolder;\R => 
@@ -197,8 +197,8 @@ SpecialModelRenderer\.BakingContext context => net.minecraft.client.model.geom.E
 quad\.direction\(\) => quad.getDirection()
 [ModuleKeys]
 isKeyDown\(window, => isKeyDown(window.getWindow(),
-[KnifeModule]
-isKeyDown\(client\.getWindow\(\), => isKeyDown(client.getWindow().getWindow(),
+[KnifeModule|Zoom]
+isKeyDown\((client|mc)\.getWindow\(\), => isKeyDown($1.getWindow().getWindow(),
 [HitSounds|TotemCustomizer]
 sound\.getIdentifier\(\) => sound.getLocation()
 [KillEffects]
@@ -212,7 +212,7 @@ getProfile\(\)\.name\(\) => getProfile().getName()
 \.handle\(\) => .getWindow()
 [ItemInHandRendererMixin]
 SubmitNodeCollector collector, => net.minecraft.client.renderer.MultiBufferSource collector,
-import com\.astravisuals\.compat\.SubmitNodeCollector;\R => 
+import com\.ghostvisuals\.compat\.SubmitNodeCollector;\R => 
 getItemSwapScale => getAttackStrengthScale
 @Inject\(method = "swingArm" => @org.spongepowered.asm.mixin.Shadow private void applyItemArmTransform(PoseStack pose, HumanoidArm arm, float equip) {}\n\n    @Inject(method = "swingArm"
 if \(Swing\.apply\(pose, attack, dir, arm\)\) ci\.cancel\(\); => if (!Swing.custom()) return;\n        applyItemArmTransform(pose, arm, equip); // here swingArm also puts the hand in place\n        Swing.apply(pose, attack, dir, arm);\n        ci.cancel();

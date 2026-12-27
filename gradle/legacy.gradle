@@ -61,7 +61,7 @@ abstract class PortSources extends DefaultTask {
     }
 
     String place(String path) {
-        return path.replace('/assets/astravisuals/shaders/', "/assets/astravisuals/${shaderFolder.get()}/")
+        return path.replace('/assets/ghostvisuals/shaders/', "/assets/ghostvisuals/${shaderFolder.get()}/")
     }
 
     // untouched files keep their date, so the compiler only sees what changed
@@ -141,9 +141,9 @@ sourceSets {
 
 loom {
     splitEnvironmentSourceSets()
-    accessWidenerPath = file('resources/astravisuals.accesswidener')
+    accessWidenerPath = file('resources/ghostvisuals.accesswidener')
     mods {
-        "astravisuals" {
+        "ghostvisuals" {
             sourceSet sourceSets.main
             sourceSet sourceSets.client
         }

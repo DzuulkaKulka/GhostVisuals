@@ -23,8 +23,12 @@ A client-side **Fabric** mod for **Minecraft 26.2, 1.21.11 and 1.21.4** (one jar
 - **Hit Sounds**: separate sounds for hits, crits and sweeps, with custom `.ogg` support.
 - **Fake Player**: a client-side dummy to practise on.
 - **OldWalkingAnimations**: legs and arms stay still while you walk, so the character glides as if standing. Drawing only.
+- **Crosshair**: draw your own crosshair pixel by pixel, with lines, shapes, fill, mirror, undo, any color, 14 ready ones and a code to share it.
+- **Zoom**: hold a key (C by default) and scroll to change the distance.
+- **Updates**: once per start the mod checks ghostvisuals.xyz for a newer version and asks whether to download it. Nothing is downloaded without your agreement, and the check can be switched off in Appearance.
+- **Language**: English by default, Polish in Appearance > Layout.
 - **Smart Chat**: joins repeated messages into one with a counter, copies a line with one click and highlights your nick. The message itself is never changed.
-- **Game Font**: changes the font of the whole game to Inter, Jakarta or your own `.ttf` or `.otf` file from `config/astravisuals/fonts`. Letters the font lacks and server icons stay from Minecraft.
+- **Game Font**: changes the font of the whole game to Inter, Jakarta or your own `.ttf` or `.otf` file from `config/ghostvisuals/fonts`. Letters the font lacks and server icons stay from Minecraft.
 - **Combat and Scoreboard**: combat timer next to the Dynamic Island, read from the action bar, the boss bar or the chat of the server (Polish and English), and a glass scoreboard.
 - **GhostVisuals online**: a small ghost next to the nicks of other GhostVisuals players, above the head and in the player list, plus the player counter on the website. The game asks once; nothing is sent until you agree, and the switch is in the menu (three dots). It sends a hash of your player ID and of the IDs of nearby players, never nicks or the server address.
 - **Configs**: named sets of all your settings with auto save, renaming, and 8-character codes to share them with friends. An imported config keeps the name its author gave it.

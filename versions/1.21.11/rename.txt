@@ -1,13 +1,13 @@
 # pattern => replacement (Java regular expressions), from the names of Minecraft 26.2 to those of 1.21.11
 
 # drawing
-import com\.mojang\.blaze3d\.(PrimitiveTopology|pipeline\.ColorTargetState|pipeline\.DepthStencilState|pipeline\.BindGroupLayout|platform\.CompareOp|platform\.BlendFactor); => import com.astravisuals.compat.$1;
-com\.mojang\.blaze3d\.pipeline\.DepthStencilState => com.astravisuals.compat.DepthStencilState
-com\.mojang\.blaze3d\.platform\.CompareOp => com.astravisuals.compat.CompareOp
-import com\.astravisuals\.compat\.p[a-z]+\.(\w+); => import com.astravisuals.compat.$1;
-import net\.minecraft\.client\.renderer\.BindGroupLayouts; => import com.astravisuals.compat.BindGroupLayouts;
-\bRenderPipeline\.builder\( => com.astravisuals.compat.Pipelines.builder(
-\bRenderPipeline\.Builder\b => com.astravisuals.compat.Pipelines.Builder
+import com\.mojang\.blaze3d\.(PrimitiveTopology|pipeline\.ColorTargetState|pipeline\.DepthStencilState|pipeline\.BindGroupLayout|platform\.CompareOp|platform\.BlendFactor); => import com.ghostvisuals.compat.$1;
+com\.mojang\.blaze3d\.pipeline\.DepthStencilState => com.ghostvisuals.compat.DepthStencilState
+com\.mojang\.blaze3d\.platform\.CompareOp => com.ghostvisuals.compat.CompareOp
+import com\.ghostvisuals\.compat\.p[a-z]+\.(\w+); => import com.ghostvisuals.compat.$1;
+import net\.minecraft\.client\.renderer\.BindGroupLayouts; => import com.ghostvisuals.compat.BindGroupLayouts;
+\bRenderPipeline\.builder\( => com.ghostvisuals.compat.Pipelines.builder(
+\bRenderPipeline\.Builder\b => com.ghostvisuals.compat.Pipelines.Builder
 new BlendFunction\(BlendFactor\. => BlendFactor.function(BlendFactor.
 \bDefaultVertexFormat\.ENTITY\b => DefaultVertexFormat.NEW_ENTITY
 \bGuiGraphicsExtractor\b => GuiGraphics
@@ -49,11 +49,11 @@ Minecraft\.getInstance\(\)\.gameRenderer\.mainRenderTarget\(\) => Minecraft.getI
 \bpass\.draw\(3, 1, 0, 0\) => pass.draw(0, 3)
 (auraView\[next\]|main\.getColorTextureView\(\)), Optional\.empty\(\) => $1, java.util.OptionalInt.empty()
 new TextureTarget\("ghostvisuals players", w, h, true, .*\); => new TextureTarget("ghostvisuals players", w, h, true);
-source\.outputTarget\(\) == OUTPUT => ((RenderSetupAccessor) (Object) ((RenderTypeAccessor) (Object) source).astravisuals\$setup()).astravisuals\$output() == OUTPUT
+source\.outputTarget\(\) == OUTPUT => ((RenderSetupAccessor) (Object) ((RenderTypeAccessor) (Object) source).ghostvisuals\$setup()).ghostvisuals\$output() == OUTPUT
 \bRenderTypes\.itemCutout\( => RenderTypes.entityCutoutNoCull(
 
 # Fabric
-net\.fabricmc\.fabric\.api\.client\.rendering\.v1\.level\. => com.astravisuals.compat.
+net\.fabricmc\.fabric\.api\.client\.rendering\.v1\.level\. => com.ghostvisuals.compat.
 net\.fabricmc\.fabric\.api\.client\.keymapping\.v1\.KeyMappingHelper => net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper
 \bKeyMappingHelper\.registerKeyMapping\( => KeyBindingHelper.registerKeyBinding(
 \bScreenEvents\.afterExtract\( => ScreenEvents.afterRender(
@@ -73,7 +73,7 @@ world\.getPrecipitationAt\(pos\) => Sky.precipitation(world.precipitationAt(pos)
 # hooks into the game
 [BossBarMixin]
 "extractRenderState" => "render"
-[HotbarMixin]
+[HotbarMixin|CrosshairMixin]
 "extract(\w+)" => "render$1"
 [GuiRendererMixin]
 "render\(\)V" => "render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"

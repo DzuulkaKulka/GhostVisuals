@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "id": "astravisuals",
+  "id": "ghostvisuals-client",
   "version": "${version}",
   "name": "GhostVisuals",
   "description": "Animated skies, glass menu and HUD.",
@@ -9,20 +9,20 @@
   ],
   "contact": {},
   "license": "MIT",
-  "icon": "assets/astravisuals/icon.png",
+  "icon": "assets/ghostvisuals/icon.png",
   "environment": "client",
   "entrypoints": {
     "main": [
-      "com.astravisuals.AstraMod"
+      "com.ghostvisuals.GhostMod"
     ],
     "client": [
-      "com.astravisuals.client.AstraClient"
+      "com.ghostvisuals.client.GhostClient"
     ]
   },
-  "accessWidener": "astravisuals.accesswidener",
+  "accessWidener": "ghostvisuals.accesswidener",
   "mixins": [
-    "astravisuals.mixins.json",
-    "astravisuals.client.mixins.json"
+    "ghostvisuals.mixins.json",
+    "ghostvisuals.client.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=0.16.10",

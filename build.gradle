@@ -16,10 +16,10 @@ base {
 
 loom {
 	splitEnvironmentSourceSets()
-	accessWidenerPath = file("src/main/resources/astravisuals.accesswidener")
+	accessWidenerPath = file("src/main/resources/ghostvisuals.accesswidener")
 
 	mods {
-		"astravisuals" {
+		"ghostvisuals" {
 			sourceSet sourceSets.main
 			sourceSet sourceSets.client
 		}
@@ -81,7 +81,7 @@ def splitParts = tasks.register('splitParts') {
 		common.mkdirs(); jars.mkdirs()
 		def zips = parts.files.collect { new java.util.zip.ZipFile(it) }
 		try {
-			def sums = zips.collect { z -> z.entries().findAll { !it.directory && it.name.startsWith('assets/') && it.name != 'assets/astravisuals/icon.png' }.collectEntries { [it.name, [it.crc, it.size]] } }
+			def sums = zips.collect { z -> z.entries().findAll { !it.directory && it.name.startsWith('assets/') && it.name != 'assets/ghostvisuals/icon.png' }.collectEntries { [it.name, [it.crc, it.size]] } }
 			def same = sums[0].findAll { name, sum -> sums.every { it[name] == sum } }.keySet()
 			same.each { name -> def f = new File(common, name); f.parentFile.mkdirs(); f.bytes = zips[0].getInputStream(zips[0].getEntry(name)).bytes }
 			zips.each { z ->
@@ -101,7 +101,7 @@ def universal = tasks.register('universal', Jar) {
 	def v = currentVersion
 	inputs.property 'version', v
 	from('gradle/universal/fabric.mod.json') { expand 'version': v }
-	from('src/main/resources/assets/astravisuals/icon.png') { into 'assets/ghostvisuals' }
+	from('src/main/resources/assets/ghostvisuals/icon.png') { into 'assets/ghostvisuals' }
 	from('LICENSE') { rename { String n -> "${n}_${licenseName}" } }
 	dependsOn splitParts
 	from(layout.buildDirectory.dir('split/common'))
@@ -118,7 +118,7 @@ tasks.named('assemble') { dependsOn universal }
 // Keep the website in sync and keep deployment files out of the client.
 tasks.register('verifyGhostRelease') {
     dependsOn universal
-    def registry = file('src/client/java/com/astravisuals/client/module/ModuleManager.java')
+    def registry = file('src/client/java/com/ghostvisuals/client/module/ModuleManager.java')
     def page = file('site/index.html')
     def artifact = universal.flatMap { it.archiveFile }
     inputs.files(registry, artifact)

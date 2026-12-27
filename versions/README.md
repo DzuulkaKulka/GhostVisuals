@@ -10,7 +10,7 @@ The code in `src/` is written for the newest game (26.2). Everything here only s
 
 1. `//#if 26.2 1.21.11` ... `//#else` ... `//#endif` in the shared code keeps only the lines of that game. Lines that 26.2 does not use start with `//$ `. Blocks cannot be nested.
 2. `rename.txt` replaces names, one `regular expression => replacement` per line. `[FileName|OtherFile]` limits the rules below it to these files, `[*]` ends that.
-3. `java/` and `resources/` hold whole files that replace a shared one or exist only in that game. `com.astravisuals.compat` has small stand-ins for classes the older game does not have.
+3. `java/` and `resources/` hold whole files that replace a shared one or exist only in that game. `com.ghostvisuals.compat` has small stand-ins for classes the older game does not have.
 4. `skip.txt` lists shared files the game does without.
 5. `shader_folder` in `gradle.properties` moves the shaders.
 
@@ -30,6 +30,6 @@ The jar in `build/libs` is a wrapper (`gradle/universal/fabric.mod.json`) with o
 
 - Start all three versions, not just 26.2. Compiling is not enough: hooks into the game (mixins) are only checked when it runs.
 - Do not look up Minecraft classes, methods or fields by their name in a string. The names differ in the released 1.21.x game. Use the access widener.
-- New entries in `astravisuals.client.mixins.json` and `astravisuals.accesswidener` have to be added to the copies in `versions/<game>/resources` too.
+- New entries in `ghostvisuals.client.mixins.json` and `ghostvisuals.accesswidener` have to be added to the copies in `versions/<game>/resources` too.
 - When a 1.21.4 or 1.21.11 method does more than its 26.2 counterpart, cancelling it skips that extra work too. Look at both before you reuse a hook (`swingArm` in 1.21.4 also places the hand).
 - Files in `assets` that are the same for all three games are stored once in the outer jar (task `splitParts`).

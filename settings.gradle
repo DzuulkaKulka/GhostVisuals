@@ -9,7 +9,7 @@ pluginManagement {
 	}
 }
 
-rootProject.name = 'astravisuals'
+rootProject.name = 'ghostvisuals'
 
 // The code in src is written for the newest game. The older ones are made from it, see versions/README.md.
 for (old in ['1.21.11', '1.21.4']) {
