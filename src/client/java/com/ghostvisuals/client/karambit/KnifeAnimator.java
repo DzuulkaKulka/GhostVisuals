@@ -72,7 +72,7 @@ public final class KnifeAnimator {
 			KnifeModel.ANIMATIONS.get(name).sample(0, first);
 			blend += wristTurn(blendFrom, first) * BLEND_PER_DEGREE;
 			if (cancel) {
-				blend += Math.max(0.0F, turnLeft(blendFrom, first)) / CANCEL_SPIN;
+				blend += Math.max(0.0F, -turnLeft(blendFrom, first)) / CANCEL_SPIN;
 			}
 		}
 		current = name;
@@ -96,17 +96,9 @@ public final class KnifeAnimator {
 	}
 
 	static void attackLight() {
-		if (!(current.equals("attack_light") && elapsed() < 0.2F) && !(current.equals("attack_heavy") && elapsed() < 0.6F)) {
+		if (!current.equals("attack_light") || elapsed() >= 0.2F) {
 			play("attack_light", BLEND_SECONDS);
 		}
-	}
-
-	static void attackHeavy() {
-		play("attack_heavy", BLEND_SECONDS);
-	}
-
-	static boolean stabbing() {
-		return current.equals("attack_heavy") && elapsed() < 1.0F;
 	}
 
 	/**
@@ -157,19 +149,22 @@ public final class KnifeAnimator {
 	}
 
 	/**
-	 * Both arms take the shortest way. The knife goes with the right one: only its place in that hand is blended, and that place always lies in
-	 * the plane beside the palm, so on no way from one pose to another does the knife leave the hand or enter the arm. The turn on the finger goes
-	 * on in its own direction (down in degrees) to the next full turn when an animation is cancelled, otherwise the short way.
+	 * Both arms take the shortest way. The knife goes with the right one, only its place in that hand is blended. First it finishes its turn on the
+	 * finger beside the open palm, in its own direction when an animation is cancelled, otherwise the short way. Only then does the hand close
+	 * around the handle: the ring goes along the palm to the side of the thumb and then in, so the blade and the ring never pass through the arm.
 	 */
 	private static void mix(float[] from, float[] to, float a) {
 		int arm = KnifeModel.index("arm") * 6;
 		int spin = KnifeModel.index("spin") * 6 + 2;
-		to[spin] += turnLeft(from, to) * (1 - a);
+		to[spin] += turnLeft(from, to) * (1 - Math.min(1.0F, a / 0.7F));
+		float close = Math.max(0.0F, (a - 0.6F) / 0.4F);
 		Matrix4f inHand0 = matrix(from, arm).invert().mul(matrix(from, 0));
 		Matrix4f inHand1 = matrix(to, arm).invert().mul(matrix(to, 0));
 		blend(from, to, arm, a);
 		blend(from, to, KnifeModel.index("arm2") * 6, a);
-		Vector3f place = inHand0.getTranslation(new Vector3f()).lerp(inHand1.getTranslation(new Vector3f()), a);
+		Vector3f start = inHand0.getTranslation(new Vector3f());
+		Vector3f place = start.lerp(inHand1.getTranslation(new Vector3f()), Math.min(1.0F, 2 * close), new Vector3f());
+		place.x = start.x + (inHand1.m30() - start.x) * Math.max(0.0F, 2 * close - 1);
 		Quaternionf hold = inHand0.getNormalizedRotation(new Quaternionf()).slerp(inHand1.getNormalizedRotation(new Quaternionf()), a);
 		Matrix4f knife = matrix(to, arm).mul(new Matrix4f().translationRotate(place, hold));
 		store(knife.getNormalizedRotation(new Quaternionf()), to, 0);
@@ -183,8 +178,8 @@ public final class KnifeAnimator {
 	/** Degrees the knife still has to turn on the finger. A cancelled turn is finished in its own direction, unless it is only a little past the end. */
 	private static float turnLeft(float[] from, float[] to) {
 		int spin = KnifeModel.index("spin") * 6 + 2;
-		float turn = wrap(from[spin] - to[spin]);
-		return turn > (cancelling ? 330 : 180) ? turn - 360 : turn;
+		float left = wrap(to[spin] - from[spin]);      // the knife turns forwards when the angle grows
+		return left > (cancelling ? 330 : 180) ? 360 - left : -left;
 	}
 
 	private static void blend(float[] from, float[] to, int i, float a) {

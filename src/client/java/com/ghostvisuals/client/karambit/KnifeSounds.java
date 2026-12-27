@@ -6,7 +6,7 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.sounds.SoundSource;
 
 /**
- * One sound per animation, named like the animation in sounds.json. Attacks have none: only the sounds of the game are heard then. Every clack inside it is timed to the animation, so the sound
+ * One sound per animation, named like the animation in sounds.json. Attacks are only the click of the knife, without a whoosh. Every clack inside it is timed to the animation, so the sound
  * starts together with it, keeps its pitch and stops when another animation takes over. Only the local player hears it.
  */
 final class KnifeSounds {

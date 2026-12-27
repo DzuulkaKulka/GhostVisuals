@@ -50,7 +50,7 @@ public final class Knife {
             ItemStack stack = player.getItemInHand(hand);
             if (level.isClientSide() && hand == InteractionHand.MAIN_HAND && !player.isSpectator() && !player.getCooldowns().isOnCooldown(stack)) {
                 if (ButterflyModule.looksLikeKnife(stack) && !KnifeAnimator.stabbing()) KnifeAnimator.attackHeavy();
-                if (SzponModule.looksLikeKnife(stack)) Karambit.attackHeavy();
+                // the karambit has no second attack: the right button does nothing with it
                 if (M9Module.looksLikeKnife(stack)) M9.attackHeavy();
             }
             return InteractionResult.PASS;

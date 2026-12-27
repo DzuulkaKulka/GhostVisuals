@@ -23,10 +23,4 @@ public final class Karambit {
     public static void attackLight() {
         KnifeAnimator.attackLight();
     }
-
-    public static void attackHeavy() {
-        if (!KnifeAnimator.stabbing()) {
-            KnifeAnimator.attackHeavy();
-        }
-    }
 }

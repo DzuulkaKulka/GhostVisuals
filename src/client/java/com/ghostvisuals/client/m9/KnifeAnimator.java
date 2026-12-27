@@ -157,19 +157,22 @@ public final class KnifeAnimator {
 	}
 
 	/**
-	 * Both arms take the shortest way. The knife goes with the right one: only its place in that hand is blended, and that place always lies in
-	 * the plane beside the palm, so on no way from one pose to another does the knife leave the hand or enter the arm. The turn on the finger goes
-	 * on in its own direction (down in degrees) to the next full turn when an animation is cancelled, otherwise the short way.
+	 * Both arms take the shortest way. The knife goes with the right one, only its place in that hand is blended. First it finishes its turn on the
+	 * open hand, in its own direction (down in degrees) when an animation is cancelled, otherwise the short way. Only then does the hand close
+	 * around the grip: it goes along the palm to its place and then in, so the blade and the guard never pass through the arm.
 	 */
 	private static void mix(float[] from, float[] to, float a) {
 		int arm = KnifeModel.index("arm") * 6;
 		int spin = KnifeModel.index("spin") * 6 + 2;
-		to[spin] += turnLeft(from, to) * (1 - a);
+		to[spin] += turnLeft(from, to) * (1 - Math.min(1.0F, a / 0.7F));
+		float close = Math.max(0.0F, (a - 0.6F) / 0.4F);
 		Matrix4f inHand0 = matrix(from, arm).invert().mul(matrix(from, 0));
 		Matrix4f inHand1 = matrix(to, arm).invert().mul(matrix(to, 0));
 		blend(from, to, arm, a);
 		blend(from, to, KnifeModel.index("arm2") * 6, a);
-		Vector3f place = inHand0.getTranslation(new Vector3f()).lerp(inHand1.getTranslation(new Vector3f()), a);
+		Vector3f start = inHand0.getTranslation(new Vector3f());
+		Vector3f place = start.lerp(inHand1.getTranslation(new Vector3f()), Math.min(1.0F, 2 * close), new Vector3f());
+		place.x = start.x + (inHand1.m30() - start.x) * Math.max(0.0F, 2 * close - 1);
 		Quaternionf hold = inHand0.getNormalizedRotation(new Quaternionf()).slerp(inHand1.getNormalizedRotation(new Quaternionf()), a);
 		Matrix4f knife = matrix(to, arm).mul(new Matrix4f().translationRotate(place, hold));
 		store(knife.getNormalizedRotation(new Quaternionf()), to, 0);
