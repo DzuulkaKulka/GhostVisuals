@@ -670,7 +670,10 @@ public class ClickGuiScreen extends Screen {
         if (m == null) return new float[]{0f, 0f, 0f, 0f};
         float itemH = 24f;
         float h = m.count() * itemH + 8f;
-        float w = Math.max(ddW, 120f);
+        // wide enough for the longest option plus the tick (and the sky preview dot)
+        float text = 0f;
+        for (int i = 0; i < m.count(); i++) text = Math.max(text, RenderUtils.stringWidth(Msdf.Face.MEDIUM, m.optionAt(i)));
+        float w = Math.max(Math.max(ddW, 120f), text * s(12f) + (Sky.isStyle(m) ? 31f : 14f) + 30f);
         float x = ddX + ddW - w;
         float y = ddY + ddH + 4f;
         if (y + h > WIN_H - 8f) y = Math.max(8f, ddY - h - 4f);
@@ -1828,7 +1831,9 @@ public class ClickGuiScreen extends Screen {
             float boxX = x + w - boxW;
             boolean openNow = mode == dropdown;
             boolean over = hit(mx, my, boxX, cy - 11f, boxW, 22f);
-            String value = RenderUtils.clip(font, mode.get(), boxW - 24f, lab);
+            // a long value may use all the space the name leaves free
+            float room = Math.max(boxW - 24f, w - RenderUtils.stringWidth(Msdf.Face.MEDIUM, mode.getName()) * lab - 34f);
+            String value = RenderUtils.clip(font, mode.get(), room, lab);
             RenderUtils.textRight(ctx, Msdf.Face.MEDIUM, value, x + w - 22f, cy, m(Theme.mulAlpha(INK, a)), lab);
             // caret (points up while the list is open)
             float cxr = boxX + boxW - 6f;
