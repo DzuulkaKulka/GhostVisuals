@@ -37,8 +37,9 @@ public class GpuTexture implements AutoCloseable {
 
     /** The frame buffer that draws into this texture alone. */
     int buffer() {
-        if (buffer == 0) {
-            buffer = GlStateManager.glGenFramebuffers();
+        // the game remakes its own textures on a resize, often under the same number, so those are attached anew each time
+        if (buffer == 0 || !owned) {
+            if (buffer == 0) buffer = GlStateManager.glGenFramebuffers();
             GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, buffer);
             GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER,
                     format == TextureFormat.DEPTH32 ? GL30.GL_DEPTH_ATTACHMENT : GL30.GL_COLOR_ATTACHMENT0, GL30.GL_TEXTURE_2D, id, 0);

@@ -44,25 +44,44 @@ final class EnemyHud extends HudElement {
     private final BooleanSetting showArmorEnch = option(new BooleanSetting("Armor enchants", true));
 
     private static final class Motion {
-        float life = Float.NaN, shownHp = -1;
-        int hurt;
+        float life = Float.NaN;
+        /** What the health bar draws now: health, absorption, health before the last hits, and its full length. */
+        float shownHp, shownAbsorb, trail, full;
+        int hurt, hits;
         long hit, seen;
         /** Where the panel sits: offset from the body's middle, size, and how far it has popped in. */
         float ox, oy, size, pop, panelHeight;
         boolean left;
         long laid, visible;
 
-        void update(float hp, float total, int hurtTime, long now) {
+        void update(float hp, float max, float absorb, int hurtTime, long now) {
+            float total = hp + absorb;
             if (seen == 0 || now - seen > 500_000_000L) {
-                shownHp = hp;
+                shownHp = trail = hp;
+                shownAbsorb = absorb;
+                full = Math.max(max, total);
                 hit = 0;
                 hurt = 0;
                 life = total;
             }
-            if (hurtTime > hurt || (total < life && (hit == 0 || now-hit > 150_000_000L))) hit = now;
+            if (hurtTime > hurt || (total < life && (hit == 0 || now-hit > 150_000_000L))) {
+                hit = now;
+                hits++;
+            }
             hurt = hurtTime;
             life = total;
             seen = now;
+        }
+
+        /** Moves the bar towards the real values; the lost part waits a moment after a hit before it drains. */
+        void ease(float hp, float max, float absorb, float dt) {
+            boolean still = !Theme.guiAnimations();
+            float k = still ? 1 : 1 - (float) Math.exp(-dt * 14);
+            shownHp += (hp - shownHp) * k;
+            shownAbsorb += (absorb - shownAbsorb) * k;
+            full += (Math.max(max, hp + absorb) - full) * k;
+            if (still || trail < shownHp) trail = shownHp;
+            else if (System.nanoTime() - hit > 250_000_000L) trail += (shownHp - trail) * (1 - (float) Math.exp(-dt * 7));
         }
     }
     private final java.util.WeakHashMap<Player,Motion> motions = new java.util.WeakHashMap<>();
@@ -298,7 +317,7 @@ final class EnemyHud extends HudElement {
             dist = 4.2f;
             hp = 14f;
             max = 20f;
-            absorb = 0f;
+            absorb = 4f;
             armor[0] = new ItemStack(Items.DIAMOND_HELMET);
             armor[1] = new ItemStack(Items.DIAMOND_CHESTPLATE);
             armor[2] = new ItemStack(Items.IRON_LEGGINGS);
@@ -317,7 +336,7 @@ final class EnemyHud extends HudElement {
 
         runtimeScale = 1;
         motion = target == null ? previewMotion : motions.computeIfAbsent(target, key -> new Motion());
-        motion.update(hp, hp+absorb, target == null ? 0 : target.hurtTime, System.nanoTime());
+        motion.update(hp, max, absorb, target == null ? 0 : target.hurtTime, System.nanoTime());
         StringBuilder labels = new StringBuilder();
         for (var group : List.of(heldEnch,armorEnch)) for (String e : group) {
             String shortName = abbreviate(e, 3);
@@ -343,8 +362,32 @@ final class EnemyHud extends HudElement {
         return String.format(java.util.Locale.ROOT, "%.1fm", dist);
     }
 
-    private static int hpColor(float ratio) {
-        return ratio > .6f ? HudStyle.GREEN : ratio > .3f ? HudStyle.AMBER : HudStyle.RED;
+    private static final int ABSORB = 0xFFFFC93C;
+
+    /** 20 instead of 20.0, but 17.5 stays exact. */
+    private static String points(float value) {
+        float tenth = Math.round(value * 10) / 10f;
+        return tenth == (int) tenth ? Integer.toString((int) tenth) : Float.toString(tenth);
+    }
+
+    /** Health fills the bar from the left in the client colour, absorption from the right in yellow. */
+    private void health(GuiGraphicsExtractor ctx, float x, float cy, float alpha, float dt, boolean body) {
+        motion.ease(hp, max, absorb, dt);
+        float length = 45, bar = body ? 5 : 3.5f, top = cy - bar / 2;
+        float full = Math.max(1, motion.full);
+        float extra = motion.shownAbsorb < .05f ? 0 : Math.max(bar * Math.min(1, motion.shownAbsorb), length * Math.min(1, motion.shownAbsorb / full));
+        float room = length - extra - Math.min(1, extra);
+        float life = Math.min(room, length * motion.shownHp / full), lost = Math.min(room, length * motion.trail / full);
+        RenderUtils.rounded(ctx, x, top, length, bar, bar / 2, HudStyle.a(0x40ffffff, alpha));
+        if (lost - life > .3f) RenderUtils.rounded(ctx, x, top, lost, bar, Math.min(bar, lost) / 2, HudStyle.a(0xA0ffffff, alpha));
+        if (life > .1f) RenderUtils.rounded(ctx, x, top, life, bar, Math.min(bar, life) / 2, HudStyle.a(Theme.accent(), alpha));
+        if (extra > 0) RenderUtils.rounded(ctx, x + length - extra, top, extra, bar, Math.min(bar, extra) / 2, HudStyle.a(ABSORB, alpha));
+
+        String main = points(hp), more = absorb > 0 ? "+" + points(absorb) : "";
+        float unit = HudStyle.width(FACE, main, 1), wide = unit + (more.isEmpty() ? 0 : .2f + HudStyle.width(FACE, more, 1));
+        float em = Math.min(body ? 7.5f : 6.5f, 23 / Math.max(.01f, wide));
+        HudStyle.text(ctx, FACE, main, x + 48, cy, HudStyle.a(Theme.accent(), alpha), em);
+        if (!more.isEmpty()) HudStyle.text(ctx, FACE, more, x + 48 + (unit + .2f) * em, cy, HudStyle.a(ABSORB, alpha), em);
     }
 
     @Override public void draw(GuiGraphicsExtractor ctx, float x, float y, float alpha, float dt, boolean editor) {
@@ -354,38 +397,15 @@ final class EnemyHud extends HudElement {
         if (body && HudStyle.glass()) RenderUtils.rounded(ctx, x, y, w, mainHeight, HudStyle.radius(mainHeight), HudStyle.a(0x48000000, alpha));
         if (h > mainHeight) ArmorHud.strip(ctx, gear, x + (w - ArmorHud.width(gear, true) * ARMOR_SCALE) / 2,
                 y + mainHeight + 3, alpha, ARMOR_SCALE, 16f, true);
-        float t = motion.hit == 0 || !Theme.guiAnimations() ? 1 : Math.min(1,(System.nanoTime()-motion.hit)/420000000f);
-        float kick = (float)Math.sin(t*Math.PI)*(1-t);
+        float since = motion.hit == 0 || !Theme.guiAnimations() ? -1 : (System.nanoTime() - motion.hit) * 1e-9f;
         var face = target instanceof net.minecraft.client.player.AbstractClientPlayer p ? p : Minecraft.getInstance().player;
-        var pose = ctx.pose();
-        pose.pushMatrix();
-        pose.translate(x+20,y+20);
-        pose.rotate(-.25f*kick);
-        pose.scale(1+.23f*kick,1-.56f*kick);
-        net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(ctx,face.getSkin(),-15,-15,30);
-        pose.popMatrix();
-        if (t<1) for (int i=0;i<10;i++) {
-            double a = i*Math.PI*.2;
-            float radius = 10+t*(14+i%3*5);
-            RenderUtils.dot(ctx,x+20+(float)Math.cos(a)*radius,y+20+(float)Math.sin(a)*radius+6*t*t,
-                    1.6f*(1-t),HudStyle.a(i%2==0?Theme.accent():HudStyle.RED,alpha*(1-t)));
-        }
+        EnemyHitFx.draw(ctx, face, x + 20, y + 20, since, motion.hits, alpha);
         float px=x+40, cy=y+5;
         int ink=HudStyle.a(HudStyle.INK,alpha);
         if (showName.get()) HudStyle.text(ctx,FACE,name,px,cy+6,ink,
                 Math.min(7.5f,(showDistance.get()?48:69)/Math.max(.01f,HudStyle.width(FACE,name,1))));
         if (showDistance.get()) HudStyle.text(ctx,FACE,dist(),x+w-5-HudStyle.width(FACE,dist(),5.5f),cy+6,HudStyle.a(HudStyle.MUTED,alpha),5.5f);
-        if (showHealth.get()) {
-            if (motion.shownHp<0) motion.shownHp=hp;
-            motion.shownHp+=(hp-motion.shownHp)*(1-(float)Math.exp(-dt*14));
-            float ratio=Math.clamp(motion.shownHp/max,0f,1f);
-            int color=HudStyle.a(hpColor(ratio),alpha);
-            float bar = body ? 5 : 3, top = cy+18.5f-bar/2;
-            RenderUtils.rounded(ctx,px,top,45,bar,bar/2,HudStyle.a(0x40ffffff,alpha));
-            if (ratio>0) RenderUtils.rounded(ctx,px,top,45*ratio,bar,Math.min(bar,45*ratio)/2,color);
-            String life=String.format(java.util.Locale.ROOT,"%.1f",hp+absorb);
-            HudStyle.text(ctx,FACE,life,px+48,cy+18.5f,color,body?7.5f:6);
-        }
+        if (showHealth.get()) health(ctx, px, cy+18.5f, alpha, dt, body);
         if (!enchants.isEmpty()) HudStyle.text(ctx,FACE,enchants,x+6,y+41,HudStyle.a(Theme.accent(),alpha),5);
     }
 }

@@ -30,6 +30,10 @@ A client-side **Fabric** mod for **Minecraft 26.2, 1.21.11 and 1.21.4** (one jar
 - **Configs**: named sets of all your settings with auto save, renaming, and 8-character codes to share them with friends. An imported config keeps the name its author gave it.
 - **Chat commands**: `,ghostvisuals` (or `,gv`) with Tab hints. `config list/load/unload/save/create/delete/share/import`, `menu`, `hud`, `look`, `color`, `bar`, `scale`, `fog`, `safemode` and `online`. They are handled in your game and never sent to the server; `,gv help` lists them.
 
+## Download
+
+Get the newest jar from [ghostvisuals.xyz](https://ghostvisuals.xyz/#dl) and put it in your `mods` folder together with Fabric API.
+
 ## Requirements
 
 - Fabric Loader and Fabric API for your game version, and one of these:
