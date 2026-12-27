@@ -61,9 +61,8 @@ Building needs Java 25. The jar in `build/libs/` works on every supported Minecr
 
 - Karambit: [model by Yukio (Sketchfab)](https://sketchfab.com/3d-models/karambit-cs2-reference-73735690ee6347c08df1484f258745d8), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified.
 - M9 Bayonet: [model by lokeig (Sketchfab)](https://sketchfab.com/3d-models/m9-bayonet-0abbb362974247478e99fefdea086cea), [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), modified. Noncommercial use only.
-- Tung Tung Tung Sahur: 3D model used with the permission of its owner.
 - Menu photos enlarged with [4xBHI_dat2_real by Philip Hofmann](https://github.com/Phhofm/models/releases/tag/4xBHI_dat2_real), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The third-party models listed in Credits keep their own licenses. The files in `src/main/resources/assets/m9` are CC BY-NC 4.0, not MIT. The model in `assets/astravisuals/sahur` is used with permission and is not covered by the MIT license.
+MIT, see [LICENSE](LICENSE). The third-party models listed in Credits keep their own licenses. The files in `src/main/resources/assets/m9` are CC BY-NC 4.0, not MIT.
