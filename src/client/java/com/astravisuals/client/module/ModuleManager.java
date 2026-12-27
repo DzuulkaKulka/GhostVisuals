@@ -22,6 +22,7 @@ public class ModuleManager {
         register(new SmartChat());
         register(new GameFont());
         register(new AlwaysSprint());
+        register(new com.astravisuals.client.module.modules.player.OldWalking());
         register(new Fullbright());
         register(new Freelook());
         register(new CameraDistance());

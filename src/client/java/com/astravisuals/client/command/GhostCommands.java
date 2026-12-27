@@ -51,6 +51,8 @@ public final class GhostCommands {
             {"online <on|off>", "icons by nicks"}};
 
     private static final List<String> CONFIG = List.of("list", "load", "unload", "save", "create", "delete", "share", "import");
+    private static final List<String> MAIN = List.of("help", "config", "menu", "hud", "look", "color", "bar", "scale", "fog", "safemode", "online");
+    private static final List<String> NAMED = List.of("load", "delete", "share");
     private static final List<String> LOOKS = List.of("solid", "blur", "glass"), SIDES = List.of("bottom", "top", "left", "right"),
             SWITCH = List.of("on", "off");
 
@@ -325,15 +327,13 @@ public final class GhostCommands {
         String low = line.toLowerCase(Locale.ROOT);
         int space = line.indexOf(' ');
         if (space < 0) {
-            boolean ours = low.length() > 1 && (NAME.startsWith(low) || SHORT.startsWith(low));
-            return ours ? matching(0, low, List.of(NAME, SHORT)) : null;
+            return matching(0, low, low.equals(SHORT) ? List.of(SHORT) : List.of(NAME));
         }
         String first = low.substring(0, space);
         if (!first.equals(NAME) && !first.equals(SHORT)) return null;
         int second = line.indexOf(' ', space + 1);
         if (second < 0) {
-            return matching(space + 1, low.substring(space + 1), List.of("help", "config", "menu", "hud", "look", "color", "bar",
-                    "scale", "fog", "safemode", "online"));
+            return matching(space + 1, low.substring(space + 1), MAIN);
         }
         String what = low.substring(space + 1, second), rest = low.substring(second + 1);
         switch (what) {
@@ -341,13 +341,29 @@ public final class GhostCommands {
             case "bar": return matching(second + 1, rest, SIDES);
             case "color": return matching(second + 1, rest, colors());
             case "safemode", "online": return matching(second + 1, rest, SWITCH);
-            case "config": break;
+            case "scale": return matching(second + 1, rest, List.of("70", "80", "90", "100", "110", "120", "130"));
+            case "fog": return matching(second + 1, rest, List.of("0", "25", "50", "75", "100"));
+            case "config", "configs": break;
             default: return null;
         }
         int third = rest.indexOf(' ');
         if (third < 0) return matching(second + 1, rest, CONFIG);
-        if (!List.of("load", "delete", "share").contains(rest.substring(0, third))) return null;
-        return matching(second + third + 2, rest.substring(third + 1), ConfigManager.list());
+        String action = rest.substring(0, third);
+        if (!NAMED.contains(action)) return null;
+        List<String> names = ConfigManager.list();
+        return matching(second + third + 2, rest.substring(third + 1), action.equals("delete") ? names.subList(1, names.size()) : names);
+    }
+
+    /** True when the line ends with a finished word that takes something after it, so Tab can move on. */
+    public static boolean wantsMore(String line) {
+        String[] words = line.toLowerCase(Locale.ROOT).split(" ", -1);
+        String last = words[words.length - 1];
+        return switch (words.length) {
+            case 1 -> last.equals(NAME) || last.equals(SHORT);
+            case 2 -> wantsMore(words[0]) && MAIN.contains(last) && !List.of("help", "menu", "hud").contains(last);
+            case 3 -> wantsMore(words[0]) && words[1].equals("config") && (NAMED.contains(last) || last.equals("create") || last.equals("import"));
+            default -> false;
+        };
     }
 
     private static Hints matching(int from, String typed, List<String> all) {

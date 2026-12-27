@@ -58,6 +58,7 @@ public final class Sky extends Module {
     private final BooleanSetting clouds = add(new BooleanSetting("Vanilla clouds", false));
     private static final float GAME_FOG = 10f, NEAREST_FOG = 12f;
     private final NumberSetting fog = add(new NumberSetting("Fog amount", GAME_FOG, 0f, 100f, 1f, "%"));
+    private final BooleanSetting matchSky = add(new BooleanSetting("Fog matches sky", true));
     private final ColorSetting fogColor = add(new ColorSetting("Fog color"));
     private final NumberSetting darkness = add(new NumberSetting("Darkness", 0f, 0f, 1f, 0.05f).asPercent());
     private final BooleanSetting tint = add(new BooleanSetting("Tint", false));
@@ -93,6 +94,7 @@ public final class Sky extends Module {
     public Sky() {
         super("Ambience", "Sky, fog, tint, darkness, weather and time of day", Category.VISUALS);
         instance = this;
+        fogColor.showWhen(() -> !matchSky.get());
         net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(RainFx::render);
     }
 
@@ -152,7 +154,8 @@ public final class Sky extends Module {
     }
 
     // Only the sky disc uses this packed colour. Its opaque shader reads the style and its stars from alpha.
-    // Black means: meet the fog at the horizon. With a fog colour of the user's own the photo keeps its horizon instead.
+    // Black means: meet the fog at the horizon. With a fog colour of the user's own the photo keeps its horizon
+    // while the fog is the game's, and takes that colour soon after it gets denser.
     public static int disc(int original) {
         if (!skyOn()) return original;
         if (photo() == null) return 0xFF000000 | STYLES[instance.style.getIndex()].zenith();
@@ -160,7 +163,26 @@ public final class Sky extends Module {
         for (int i = 0; i < STYLES.length; i++) if (photoName(i).equals(shown)) id = i;
         // coloured stars are the game's own ones, the small ones in the shader are white
         float small = instance.starColor.isAuto() ? STYLES[id].stars() * instance.stars.get() : 0f;
-        return (Math.round(small * 15f) << 4 | id) << 24 | (instance.fogColor.isAuto() ? 0 : STYLES[id].horizon());
+        return (Math.round(small * 15f) << 4 | id) << 24 | (instance.matchSky.get() ? 0 : horizon(STYLES[id].horizon()));
+    }
+
+    private static int horizon(int photo) {
+        float mix = Math.min(1f, density() * 5f);
+        int fog = instance.fogColor.rgb(com.astravisuals.client.gui.Theme.accent(), 0), out = 0;
+        for (int s = 0; s <= 16; s += 8) out |= Math.round((photo >> s & 255) * (1f - mix) + (fog >> s & 255) * mix) << s;
+        return Math.max(1, out); // 0 would mean the fog itself
+    }
+
+    /** Colour picked for the fog, or null for the game's own. Automatic is the client colour, as the menu shows it. */
+    private static Integer pickedFog() {
+        if (!instance.matchSky.get()) return instance.fogColor.rgb(com.astravisuals.client.gui.Theme.accent(), 0);
+        return instance.customSky.get() ? STYLES[instance.style.getIndex()].horizon() : null;
+    }
+
+    /** The exact colour the fog must end up with, or null. The game would brighten it with Night Vision, even to white. */
+    public static org.joml.Vector4f fogColor(org.joml.Vector4f original) {
+        Integer rgb = active() && clear() ? pickedFog() : null;
+        return rgb == null ? original : new org.joml.Vector4f((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, original.w);
     }
 
     /** The photos have a light of their own, so the game's square sun and moon stay away. */
@@ -206,9 +228,8 @@ public final class Sky extends Module {
             return null;
         }
         if (key == EnvironmentAttributes.FOG_COLOR) {
-            if (!instance.fogColor.isAuto()) return 0xFF000000 | instance.fogColor.rgb(0, 0);
-            if (custom) return 0xFF000000 | s.horizon();
-            return null;
+            Integer fog = pickedFog();
+            return fog == null ? null : (Object) (0xFF000000 | fog);
         }
         if (custom) {
             if (key == EnvironmentAttributes.CLOUD_COLOR) return instance.clouds.get() ? 0xFF000000 | s.clouds() : 0;
@@ -220,13 +241,6 @@ public final class Sky extends Module {
 //#else
 //$     public static int skyColor(int original) {
 //$         return skyOn() ? 0xFF000000 | STYLES[instance.style.getIndex()].zenith() : original;
-//$     }
-//$
-//$     /** Colour of the fog, or null for the game's own. */
-//$     public static Integer fogColor() {
-//$         if (!active()) return null;
-//$         if (!instance.fogColor.isAuto()) return instance.fogColor.rgb(0, 0);
-//$         return instance.customSky.get() ? STYLES[instance.style.getIndex()].horizon() : null;
 //$     }
 //$
 //$     public static int cloudColor(int original) {
@@ -256,9 +270,13 @@ public final class Sky extends Module {
         return Math.min(100f, 28f + 25f * (float) (Math.log(old / 1.05) / Math.log(3 / 1.05)));
     }
 
-    /** False when the fog is the game's own business: slider at rest, or the player is in water, lava, snow or blinded. */
+    /** False when the fog is the game's own business. */
     private static boolean changesFog() {
-        if (!active() || instance.fog.get() == GAME_FOG) return false;
+        return active() && instance.fog.get() != GAME_FOG && clear();
+    }
+
+    /** The player's eyes are in plain air. Water, lava, snow and blindness keep the fog of the game. */
+    private static boolean clear() {
         var p = Minecraft.getInstance().player;
         return p != null && !p.isUnderWater() && !p.isInLava() && !p.isInPowderSnow
                 && !p.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS)

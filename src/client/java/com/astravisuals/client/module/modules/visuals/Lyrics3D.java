@@ -20,6 +20,7 @@ import java.util.Random;
 /** Lyrics hung in the air in front of the player: short phrases appear one by one in different places. */
 public final class Lyrics3D extends Module {
     private final NumberSetting height = add(new NumberSetting("Height", 2, -20, 30, 1, "°"));
+    private final NumberSetting distance = add(new NumberSetting("Distance", 5, 3, 25, .5f, " blocks"));
     private final NumberSetting size = add(new NumberSetting("Size", 100, 40, 200, 5, "%").asPercent(100f));
     private final NumberSetting spread = add(new NumberSetting("Spread", 100, 40, 160, 5, "%").asPercent(100f));
     private final NumberSetting fade = add(new NumberSetting("Transition", 600, 200, 1200, 20, " ms"));
@@ -118,6 +119,8 @@ public final class Lyrics3D extends Module {
         total = Math.max(1L, total);
         float fadeMs = Math.max(1f, fade.get());
         float spreadK = spread.get() / 100f;
+        // Moving the text away shrinks the whole group, as with any object in the world; 5 blocks is the neutral distance.
+        float blocks = distance.get(), near = 5f / blocks;
         float baseEm = .11f * size.get() / 100f;
 
         Random rnd = new Random(verse.text().hashCode() * 31L + 7);
@@ -154,16 +157,16 @@ public final class Lyrics3D extends Module {
             String text = chunks.get(i);
             int slot = i;
             rnd.setSeed(verse.text().hashCode() * 31L + i * 997L);
-            float azDeg = SLOT_AZ[slot] * spreadK + (rnd.nextFloat() - .5f) * 4f;
-            float elDeg = SLOT_EL[slot] * spreadK + height.get() + (rnd.nextFloat() - .5f) * 2f - (1f - inT) * 2f;
-            float dist = 3.5f + rnd.nextFloat() * 2.5f;
+            float azDeg = (SLOT_AZ[slot] * spreadK + (rnd.nextFloat() - .5f) * 4f) * near;
+            float elDeg = height.get() + (SLOT_EL[slot] * spreadK + (rnd.nextFloat() - .5f) * 2f - (1f - inT) * 2f) * near;
+            float dist = blocks * (.7f + rnd.nextFloat() * .5f);
             float tilt = (float)Math.toRadians((rnd.nextFloat() - .5f) * 24f);
             float em = baseEm * (.9f + rnd.nextFloat() * .3f);
             float wUnits = Msdf.textWidth(text);
-            // The whole phrase must fit: at most ~24 degrees wide.
+            // The whole phrase must fit: at most ~26 degrees wide at the neutral distance.
             float angW = wUnits * em;
             if (angW > .46f) em *= .46f / angW;
-            float unit = em * dist;
+            float unit = em * near * dist;
 
             // Rotate the local phrase direction into the world once, including at the poles.
             double az = Math.toRadians(azDeg), el = Math.toRadians(elDeg);

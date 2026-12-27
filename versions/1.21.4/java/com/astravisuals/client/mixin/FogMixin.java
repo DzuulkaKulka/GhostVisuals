@@ -22,8 +22,7 @@ public abstract class FogMixin {
 
     @ModifyReturnValue(method = "computeFogColor", at = @At("RETURN"))
     private static Vector4f astravisuals$color(Vector4f original, Camera camera, float partial, ClientLevel level, int distance, float darken) {
-        Integer color = astravisuals$clear(camera) ? Sky.fogColor() : null;
-        return color == null ? original : new Vector4f((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, original.w);
+        return astravisuals$clear(camera) ? Sky.fogColor(original) : original;
     }
 
     /** Water, lava, snow and blindness keep the fog of the game. */

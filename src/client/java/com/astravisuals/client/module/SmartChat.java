@@ -47,8 +47,21 @@ public final class SmartChat extends Module {
         return true;
     }
 
+    /**
+     * The text exactly as it is drawn. getString() is longer when a line holds a player head
+     * ("[Nick head]" for one picture), which would move every highlight away from the nick.
+     */
+    private static String shown(Component line) {
+        StringBuilder out = new StringBuilder();
+        line.visit((style, part) -> {
+            out.append(part);
+            return Optional.empty();
+        }, Style.EMPTY);
+        return out.toString();
+    }
+
     public Component decorate(Component original, int count) {
-        String text = original.getString();
+        String text = shown(original);
         if (text.isBlank()) return original;
         MutableComponent result = Component.empty();
         String real = Minecraft.getInstance().getUser().getName();
@@ -56,7 +69,7 @@ public final class SmartChat extends Module {
         if (mentions.get() && !real.isBlank()) {
             String names = Pattern.quote(real);
             if (!alias.isBlank() && !alias.equalsIgnoreCase(real)) names += "|" + Pattern.quote(alias);
-            var match = Pattern.compile("(?<![a-zA-Z0-9_])(?:" + names + ")(?![a-zA-Z0-9_])",
+            var match = Pattern.compile("(?:(?<![a-zA-Z0-9_])|(?<=\u00a7.))(?:" + names + ")(?![a-zA-Z0-9_])",
                     Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE).matcher(text);
             boolean[] marked = new boolean[text.length()];
             boolean found = false;
@@ -83,7 +96,7 @@ public final class SmartChat extends Module {
         } else result.append(original);
         if (count > 1) result.append(Component.literal(" \u00d7" + count).withStyle(s -> s.withColor(0x80DFCE)));
         if (copy.get()) {
-            String value = NameChanger.apply(text);
+            String value = NameChanger.apply(text.replaceAll("[\\uFFFC\\uE000-\\uF8FF]+ ?", "").strip());
             //#if 1.21.4
             //$ ClickEvent click = new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, value);
             //#else

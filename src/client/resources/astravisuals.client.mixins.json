@@ -3,7 +3,7 @@
   "package": "com.astravisuals.client.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "AlwaysSprintMixin",
+    "AlwaysSprintMixin", "OldWalkingLimbsMixin", "OldWalkingBodyMixin", "OldWalkingHandMixin",
     "SmartChatMixin",
     "GameFontMixin",
     "ClickRateMixin",

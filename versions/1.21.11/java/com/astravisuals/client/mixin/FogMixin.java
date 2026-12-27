@@ -1,6 +1,7 @@
 package com.astravisuals.client.mixin;
 
 import com.astravisuals.client.module.modules.visuals.Sky;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
@@ -21,5 +22,10 @@ public abstract class FogMixin {
     private void astravisuals$fog(Camera camera, int renderDistance, DeltaTracker tracker, float partial,
                                   ClientLevel level, CallbackInfoReturnable<Vector4f> cir, @Local FogData data) {
         Sky.scaleFog(data);
+    }
+
+    @ModifyReturnValue(method = "computeFogColor", at = @At("RETURN"))
+    private Vector4f astravisuals$color(Vector4f original) {
+        return Sky.fogColor(original);
     }
 }

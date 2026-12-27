@@ -476,6 +476,10 @@ public final class ConfigManager {
                 // "Fog" (0 to 3) became "Fog amount" (percent)
                 if (settings != null && name.equals("Ambience") && settings.has("Fog") && !settings.has("Fog amount"))
                     settings.addProperty("Fog amount", com.astravisuals.client.module.modules.visuals.Sky.fogAmount(number(settings.get("Fog"))));
+                // Automatic fog used to take the colour of the sky. Dense fog now gets the client colour the menu showed for it.
+                if (settings != null && name.equals("Ambience") && !settings.has("Fog matches sky"))
+                    settings.addProperty("Fog matches sky", (!settings.has("Fog color") || settings.get("Fog color").getAsString().equals("auto"))
+                            && (!settings.has("Fog amount") || number(settings.get("Fog amount")) <= 10f));
                 for (Setting setting : module.getSettings()) {
                     value(settings, defSettings, setting.getName(), v -> {
                         if (setting instanceof BooleanSetting b) b.set(v.getAsBoolean());

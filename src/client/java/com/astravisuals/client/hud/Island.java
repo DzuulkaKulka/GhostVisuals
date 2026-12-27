@@ -37,7 +37,6 @@ public final class Island extends HudElement {
     private static final String BRAND = "GhostVisuals";
     private static final float MARK = 12f, MARK_GAP = 2.5f;
     private static final float COMPACT_W = 92f;
-    private static final float EXPANDED_W = 168f;
     private static final float BUBBLE_GAP = 4f;
     private static final long CONTENT_DELAY = 70_000_000L;
     private static final long HOVER_DELAY = 300_000_000L;
@@ -56,21 +55,57 @@ public final class Island extends HudElement {
     private String lastTitle = "";
     private String compactLabel = BRAND;
     private float compactWidth = COMPACT_W;
-    private float expandedWidth = EXPANDED_W;
-    private String cardTitle = "", cardArtist = "";
+    private float expandedWidth = 168f;
+    private String cardSong = "", cardAuthor = "", cardTitle = "", cardArtist = "";
     private float labelWidth;
 
-    private void fitLabel(String label) {
-        final float limit = 100f;
-        int end = Math.min(96, label.length());
-        if (end > 0 && Character.isHighSurrogate(label.charAt(end - 1))) end--;
-        while (true) {
-            compactLabel = end == label.length() ? label : label.substring(0, end) + "...";
-            labelWidth = HudStyle.width(Msdf.Face.MEDIUM, compactLabel, 7f);
-            if (labelWidth <= limit || end == 0) break;
-            end = label.offsetByCodePoints(end, -1);
-        }
+    /** Longest song name in the small capsule and on the card; only longer ones end with dots. */
+    private static final float LABEL_MAX = 150f, CARD_MAX = 190f;
+    /** Cover on the left and bars on the right of the card, with the gaps around them. */
+    private static final float CARD_LEFT = 39f, CARD_SIDES = CARD_LEFT + 30f;
+    private String label = BRAND;
+    private float labelLimit, cardLimit;
+
+    private void fitLabel(String text) {
+        label = text;
+        compactLabel = fit(Msdf.Face.MEDIUM, text, 7f, labelLimit);
+        labelWidth = HudStyle.width(Msdf.Face.MEDIUM, compactLabel, 7f);
         compactWidth = labelWidth + 38f;
+    }
+
+    private void fitCard(String song, String artist) {
+        cardSong = song;
+        cardAuthor = artist;
+        cardTitle = fit(Msdf.Face.MEDIUM, song, 7.5f, cardLimit);
+        cardArtist = fit(Msdf.Face.REGULAR, artist, 6.5f, cardLimit);
+        float content = Math.max(HudStyle.width(Msdf.Face.MEDIUM, cardTitle, 7.5f),
+                HudStyle.width(Msdf.Face.REGULAR, cardArtist, 6.5f));
+        expandedWidth = Math.max(content + CARD_SIDES, 84f);
+    }
+
+    /** The whole text when it fits, otherwise as much of it as possible with dots at the end. */
+    private static String fit(Msdf.Face face, String text, float em, float limit) {
+        int end = Math.min(120, text.length());
+        if (end > 0 && Character.isHighSurrogate(text.charAt(end - 1))) end--;
+        while (true) {
+            String out = end == text.length() ? text : text.substring(0, end).stripTrailing() + "...";
+            if (end == 0 || HudStyle.width(face, out, em) <= limit) return out;
+            end = text.offsetByCodePoints(end, -1);
+        }
+    }
+
+    /** The island may grow with the song, but never past the window. */
+    private void fitWindow(Minecraft mc) {
+        float room = mc.getWindow().getGuiScaledWidth() / Math.max(.1f, drawScale()) - 12f;
+        float small = Math.clamp(room - 2f * SIDE_W - 38f, 40f, LABEL_MAX), big = Math.clamp(room - CARD_SIDES, 40f, CARD_MAX);
+        if (small != labelLimit) {
+            labelLimit = small;
+            fitLabel(label);
+        }
+        if (big != cardLimit) {
+            cardLimit = big;
+            fitCard(cardSong, cardAuthor);
+        }
     }
     private long expandUntil;
     private long hoverSince;
@@ -160,18 +195,13 @@ public final class Island extends HudElement {
 
         String song = media.hasSession() ? media.title().strip() : BRAND;
         String artistName = media.hasSession() ? media.artist().strip() : "Nothing playing";
-        if (!song.equals(cardTitle) || !artistName.equals(cardArtist)) {
-            cardTitle = song;
-            cardArtist = artistName;
-            float content = Math.max(HudStyle.width(Msdf.Face.MEDIUM, song, 7.5f),
-                    HudStyle.width(Msdf.Face.REGULAR, artistName, 6.5f));
-            expandedWidth = Math.clamp(content + 66f, 84f, EXPANDED_W);
-        }
+        fitWindow(mc);
+        if (!song.equals(cardSong) || !artistName.equals(cardAuthor)) fitCard(song, artistName);
 
         // A new track opens the card for a moment.
         boolean session = media.hasSession() && nowPlaying.get();
         String title = session ? media.title() : "";
-        if (session && title.isBlank() && (labelWidth == 0f || !lastTitle.isBlank())) fitLabel(BRAND);
+        if (session && title.isBlank() && !lastTitle.isBlank()) fitLabel(BRAND);
         if (!title.equals(lastTitle)) {
             if (init && !title.isEmpty() && trackPopup.get()) expandUntil = now + 3_200_000_000L;
             lastTitle = title;
@@ -528,18 +558,15 @@ public final class Island extends HudElement {
     }
 
     private void card(GuiGraphicsExtractor ctx, float cw, float ch, float a) {
-        Minecraft mc = Minecraft.getInstance();
         MediaBridge media = MediaBridge.get();
         boolean session = media.hasSession();
 
         cover(ctx, 9f, 8f, 24f, 6f, a);
-        float tx = 39f, maxW = cw - tx - 30f;
-        String title = cardTitle;
-        String artist = cardArtist;
+        float tx = CARD_LEFT, maxW = cw - CARD_SIDES;
         if (lyricsMode.getIndex() == LYRICS_TITLE && ticker.has()) ticker.draw(ctx, tx, 15f, maxW, 7.5f, false, a);
-        else HudStyle.text(ctx, Msdf.Face.MEDIUM, RenderUtils.clip(mc.font, title, maxW, HudStyle.s(7.5f)), tx, 15f,
+        else HudStyle.text(ctx, Msdf.Face.MEDIUM, cardTitle, tx, 15f,
                 HudStyle.a(HudStyle.INK, a), 7.5f);
-        HudStyle.text(ctx, Msdf.Face.REGULAR, RenderUtils.clip(mc.font, artist, maxW, HudStyle.s(6.5f)), tx, 25f,
+        HudStyle.text(ctx, Msdf.Face.REGULAR, cardArtist, tx, 25f,
                 HudStyle.a(HudStyle.MUTED, a), 6.5f);
         waveform(ctx, cw - 11f, 20f, 12f, a);
 

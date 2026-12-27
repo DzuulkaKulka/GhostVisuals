@@ -11,7 +11,7 @@ A client-side **Fabric** mod for **Minecraft 26.2, 1.21.11 and 1.21.4** (one jar
 - **HUD editor**: drag, hide and reset every element. Includes a Dynamic Island (media, notifications, boss bar handling), notification cards, Armor HUD, Enemy HUD, a glass hotbar, inventory and scoreboard, keystrokes with CPS and more.
 - **Windows and Linux**: the music on the island, the lyrics and the Discord status work on both. On Linux players are read over MPRIS (Spotify, VLC, browsers and others), no extra programs needed. Flatpak or Snap versions may block access to their data.
 - **Ambience**: 12 photographic, moving skies, fog (an even 0 to 100% scale), darkness, weather and time of day (visual only).
-- **Lyrics**: synced song lyrics in the HUD, plus **Lyrics 3D** that places lyrics in the world around you with animations.
+- **Lyrics**: synced song lyrics in the HUD, plus **Lyrics 3D** that places lyrics in the world around you, at a distance you choose, with animations.
 - **Particles**: configurable particle types and amounts for the map, walking, jumping and hitting.
 - **ViewModel and Swing**: hand/item position and custom sword swing animations.
 - **Movement**: AlwaysSprint and similar helpers (disabled by Safe Mode).
@@ -22,6 +22,7 @@ A client-side **Fabric** mod for **Minecraft 26.2, 1.21.11 and 1.21.4** (one jar
 - **KnifeChanger**: your sword looks and moves like a karambit, a butterfly knife or an M9 Bayonet, with your own skin on the hand, 11 styles, and draw, inspect and attack sounds.
 - **Hit Sounds**: separate sounds for hits, crits and sweeps, with custom `.ogg` support.
 - **Fake Player**: a client-side dummy to practise on.
+- **OldWalkingAnimations**: legs and arms stay still while you walk, so the character glides as if standing. Drawing only.
 - **Smart Chat**: joins repeated messages into one with a counter, copies a line with one click and highlights your nick. The message itself is never changed.
 - **Game Font**: changes the font of the whole game to Inter, Jakarta or your own `.ttf` or `.otf` file from `config/astravisuals/fonts`. Letters the font lacks and server icons stay from Minecraft.
 - **Combat and Scoreboard**: combat timer next to the Dynamic Island, read from the action bar, the boss bar or the chat of the server (Polish and English), and a glass scoreboard.

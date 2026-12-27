@@ -18,6 +18,8 @@ public abstract class FogMixin {
     private void astravisuals$fog(Camera camera, int renderDistance, DeltaTracker tracker, float partial,
                                   ClientLevel level, CallbackInfoReturnable<FogData> cir) {
         FogData d = cir.getReturnValue();
-        if (d != null) Sky.scaleFog(d);
+        if (d == null) return;
+        Sky.scaleFog(d);
+        d.color = Sky.fogColor(d.color);
     }
 }
