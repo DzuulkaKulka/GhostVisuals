@@ -126,11 +126,11 @@ public class WardrobeScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
-        RenderUtils.shadow(ctx, px, py, W, H, 14f, 24, 0x000000, 0.55f);
+        if (Theme.background() != 0) RenderUtils.shadow(ctx, px, py, W, H, 14f, 24, 0x000000, 0.55f);
         HudStyle.surface(ctx, px, py, W, H, 14f, 0xF7131316, 1f);
         text(ctx, tr("Szafa", "Wardrobe"), px + 12, py + 13, INK, 15f);
         text(ctx, tr("Widzisz to tylko Ty", "Only you see it"), px + 82, py + 13, MUTED, 9f);
-        button(ctx, tr("Gotowe", "Done"), px + W - 52, py + 6, 44, mouseX, mouseY, false);
+        button(ctx, tr("Gotowe", "Done"), px + W - 52, py + 6, 44, mouseX, mouseY, Theme.background() == 0);
 
         button(ctx, "Skin", rx, py + 28, 104, mouseX, mouseY, !capeTab);
         button(ctx, tr("Peleryna", "Cape"), rx + 108, py + 28, 104, mouseX, mouseY, capeTab);
@@ -159,8 +159,9 @@ public class WardrobeScreen extends Screen {
                 if (Theme.background() == 0) {
                     Glass.solidCard(ctx, x - 2f, y - 2f, TILE_W + 4f, TILE_H + 4f, 4f,
                             over ? 1f : 0f, selected ? 1f : 0f, 1f);
-                }
-                if (selected || over) {
+                    if (selected) RenderUtils.border(ctx, x - 2f, y - 2f, TILE_W + 4f, TILE_H + 4f,
+                            4f, Theme.highlight(), 1.5f);
+                } else if (selected || over) {
                     RenderUtils.rounded(ctx, x - 2f, y - 2f, TILE_W + 4f, TILE_H + 4f, 4f,
                             selected ? Theme.highlight() : 0x55FFFFFF);
                 }

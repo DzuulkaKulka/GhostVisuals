@@ -860,7 +860,9 @@ public class ClickGuiScreen extends Screen {
         float beat = Theme.guiAnimations() && session ? clamp01(media.level()) : 0f;
         float grow = -5f * (1f - playing) + 2.5f * anim("beat", beat > 0.35f, dt);
         float cx = coverX - grow, cy = coverY - grow, size = COVER + grow * 2f;
-        RenderUtils.shadow(ctx, cx, cy, size, size, 22f, solidMode() ? 16 : 26, session ? accent & 0xFFFFFF : 0, al * (session ? 0.22f : 0.3f));
+        if (!solidMode()) {
+            RenderUtils.shadow(ctx, cx, cy, size, size, 22f, 26, session ? accent & 0xFFFFFF : 0, al * (session ? 0.22f : 0.3f));
+        }
         if (art != null) {
             ImgSdf.draw(ctx, art, cx, cy, size, size, 22f, m(0xFFFFFFFF));
         } else {
@@ -1532,8 +1534,8 @@ public class ClickGuiScreen extends Screen {
         float sx = searchX(), sy = searchY();
         boolean hovered = hit(mx, my, sx, sy, SEARCH_W, SEARCH_H);
         float sv = searchAnim.update((hovered || searchFocused) ? 1f : 0f, dt, 22f);
-        RenderUtils.rounded(ctx, sx, sy, SEARCH_W, SEARCH_H, SEARCH_H / 2f, m(solidMode() ? 0x59000000 : 0x33000000));
-        if (solidMode()) RenderUtils.border(ctx, sx, sy, SEARCH_W, SEARCH_H, SEARCH_H / 2f, m(Theme.mix(0x14FFFFFF, 0x38FFFFFF, sv)));
+        RenderUtils.rounded(ctx, sx, sy, SEARCH_W, SEARCH_H, SEARCH_H / 2f, m(solidMode() ? 0xFF1C1C1F : 0x33000000));
+        if (solidMode()) RenderUtils.border(ctx, sx, sy, SEARCH_W, SEARCH_H, SEARCH_H / 2f, m(Theme.mix(0x00FFFFFF, 0x30FFFFFF, sv)));
         float scy = sy + SEARCH_H / 2f;
         searchGlyph(ctx, sx + 16f, scy, 1.05f, m(Theme.mix(MUTED, INK, sv)));
         if (searchQuery.isEmpty()) {
@@ -1607,14 +1609,14 @@ public class ClickGuiScreen extends Screen {
         }
 
         if (maxScroll > 0.5f && !glassOn() && !Theme.isBlur()) {
-            int top = Glass.solidFillAt(LIST_TOP / WIN_H), bottom = Glass.solidFillAt(LIST_BOTTOM / WIN_H);
+            int solid = Glass.solidFill();
             if (scrollAnim.get() > 2f) {
                 RenderUtils.roundedGradient(ctx, gridX - 4f, LIST_TOP - 4f, gridW + 8f, 26f, 0f,
-                        m(top), m(Theme.withAlpha(top, 0f)));
+                        m(solid), m(Theme.withAlpha(solid, 0f)));
             }
             if (scrollAnim.get() < maxScroll - 2f) {
                 RenderUtils.roundedGradient(ctx, gridX - 4f, LIST_BOTTOM - 26f, gridW + 8f, 26f, 0f,
-                        m(Theme.withAlpha(bottom, 0f)), m(bottom));
+                        m(Theme.withAlpha(solid, 0f)), m(solid));
             }
         }
 
@@ -1639,7 +1641,7 @@ public class ClickGuiScreen extends Screen {
 
     private void moduleShadow(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float hover, float on) {
         if (solidMode()) {
-            // Solid has nothing to see through, so its tiles stand above the window instead of sinking into it.
+            // Solid has nothing to see through, so its tiles are plain and one step lighter than the window.
             Glass.solidCard(ctx, x + 3f, y + 3f, w - 6f, h - 6f, Math.min(14f, h * 0.30f), hover, on, al);
             return;
         }
@@ -2070,9 +2072,9 @@ public class ClickGuiScreen extends Screen {
     private void switchControl(GuiGraphicsExtractor ctx, float x, float y, float p) {
         p = clamp01(p);
         float r = TOGGLE_H / 2f;
-        RenderUtils.roundedGradient(ctx, x, y, TOGGLE_W, TOGGLE_H, r,
-                m(Theme.mix(TRACK_OFF, Theme.highlight(), p)),
-                m(Theme.mix(0x21FFFFFF, Theme.isMono() ? 0xFFDCDCDC : Theme.accent(), p)));
+        int top = Theme.mix(TRACK_OFF, Theme.highlight(), p);
+        RenderUtils.roundedGradient(ctx, x, y, TOGGLE_W, TOGGLE_H, r, m(top),
+                m(solidMode() ? top : Theme.mix(0x21FFFFFF, Theme.isMono() ? 0xFFDCDCDC : Theme.accent(), p)));
         RenderUtils.dot(ctx, x + r + (TOGGLE_W - TOGGLE_H) * p, y + r, r - 2.5f,
                 m(Theme.mix(INK, Theme.isMono() ? 0xFF171717 : Theme.onAccent(), p)));
     }

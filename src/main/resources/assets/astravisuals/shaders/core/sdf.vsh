@@ -16,9 +16,6 @@ out vec2 halfSize;
 out float cornerRadius;
 out float borderWidth;
 out float blurRadius;
-#ifdef SOLID
-out vec3 glow;
-#endif
 
 void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
@@ -28,11 +25,5 @@ void main() {
     halfSize = vec2(UV1) / 16.0;
     cornerRadius = float(UV2.x) / 16.0;
     borderWidth = float(UV2.y) / 16.0;
-#ifdef SOLID
-    // the solid surface has no blur, so the normal carries the colour of its light
-    blurRadius = 0.0;
-    glow = Normal;
-#else
     blurRadius = Normal.x * 32.0;
-#endif
 }

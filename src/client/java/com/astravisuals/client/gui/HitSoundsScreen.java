@@ -67,10 +67,10 @@ public class HitSoundsScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
-        RenderUtils.shadow(ctx, px, py, W, H, 14f, 24, 0x000000, 0.55f);
+        if (Theme.background() != 0) RenderUtils.shadow(ctx, px, py, W, H, 14f, 24, 0x000000, 0.55f);
         HudStyle.surface(ctx, px, py, W, H, 14f, 0xF7131316, 1f);
         text(ctx, "Custom hit sounds", px + 12, py + 13, INK, 15f);
-        button(ctx, "Done", px + W - 48, py + 6, 40, mouseX, mouseY);
+        button(ctx, "Done", px + W - 48, py + 6, 40, mouseX, mouseY, true);
         for (int i = 0; i < 3; i++) {
             int y = rowY(i);
             text(ctx, NAMES[i], px + 12, y - 7, INK, 10f);
@@ -80,8 +80,8 @@ public class HitSoundsScreen extends Screen {
             } else {
                 RenderUtils.rounded(ctx, px + 12, y, 206f, 16f, 5f, boxes[i].isFocused() ? 0x40FFFFFF : 0x22FFFFFF);
             }
-            button(ctx, "Apply", px + 222, y, 48, mouseX, mouseY);
-            button(ctx, "Test", px + 274, y, 44, mouseX, mouseY);
+            button(ctx, "Apply", px + 222, y, 48, mouseX, mouseY, false);
+            button(ctx, "Test", px + 274, y, 44, mouseX, mouseY, false);
         }
         text(ctx, "Discord, GitHub or any direct link. Ogg Vorbis, up to 2 MB.", px + 12, py + H - 10, MUTED, 9f);
         super.extractRenderState(ctx, mouseX, mouseY, delta);
@@ -91,9 +91,9 @@ public class HitSoundsScreen extends Screen {
         RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, value, x, cy, color, size / 11f);
     }
 
-    private static void button(GuiGraphicsExtractor ctx, String label, int x, int y, int w, int mx, int my) {
+    private static void button(GuiGraphicsExtractor ctx, String label, int x, int y, int w, int mx, int my, boolean primary) {
         if (Theme.background() == 0) {
-            Glass.solidCard(ctx, x, y, w, 16f, 5f, in(mx, my, x, y, w, 16) ? 1f : 0f, 0f, 1f);
+            Glass.solidCard(ctx, x, y, w, 16f, 5f, in(mx, my, x, y, w, 16) ? 1f : 0f, primary ? 1f : 0f, 1f);
         } else {
             RenderUtils.rounded(ctx, x, y, w, 16f, 5f, in(mx, my, x, y, w, 16) ? 0x48FFFFFF : 0x1CFFFFFF);
         }

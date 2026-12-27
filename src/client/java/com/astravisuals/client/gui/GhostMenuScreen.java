@@ -320,7 +320,7 @@ public class GhostMenuScreen extends Screen {
             float ry = y + 20f + i * RESUME_ROW;
             warm[i] += ((i == hover ? 1f : 0f) - warm[i]) * ease;
             if (Theme.background() == 0) {
-                Glass.solidCard(ctx, x + 4, ry + 1.5f, CARD_W - 8, RESUME_ROW - 3, 10f, warm[i], 0f, alpha);
+                Glass.solidCard(ctx, x + 4, ry + 1.5f, CARD_W - 8, RESUME_ROW - 3, 10f, warm[i], warm[i], alpha);
             } else {
                 if (warm[i] > .02f) RenderUtils.rounded(ctx, x + 4, ry, CARD_W - 8, RESUME_ROW, 12f, white(.13f * warm[i] * alpha));
             }

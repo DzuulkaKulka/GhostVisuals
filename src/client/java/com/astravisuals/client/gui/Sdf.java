@@ -41,29 +41,6 @@ public final class Sdf {
             .withPrimitiveTopology(PrimitiveTopology.QUADS)
             .build();
 
-    private static final RenderPipeline SOLID = RenderPipeline.builder()
-            .withShaderDefine("SOLID", 1)
-            .withLocation(Identifier.fromNamespaceAndPath("astravisuals", "pipeline/sdf_solid"))
-            .withBindGroupLayout(BindGroupLayouts.MATRICES_PROJECTION)
-            .withVertexShader(Identifier.fromNamespaceAndPath("astravisuals", "core/sdf"))
-            .withFragmentShader(Identifier.fromNamespaceAndPath("astravisuals", "core/sdf"))
-            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-            .withVertexBinding(0, DefaultVertexFormat.ENTITY)
-            .withPrimitiveTopology(PrimitiveTopology.QUADS)
-            .build();
-
-    private static final RenderPipeline SOLID_HUMP = RenderPipeline.builder()
-            .withShaderDefine("SOLID", 1)
-            .withShaderDefine("HUMP", 1)
-            .withLocation(Identifier.fromNamespaceAndPath("astravisuals", "pipeline/sdf_solid_hump"))
-            .withBindGroupLayout(BindGroupLayouts.MATRICES_PROJECTION)
-            .withVertexShader(Identifier.fromNamespaceAndPath("astravisuals", "core/sdf"))
-            .withFragmentShader(Identifier.fromNamespaceAndPath("astravisuals", "core/sdf"))
-            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-            .withVertexBinding(0, DefaultVertexFormat.ENTITY)
-            .withPrimitiveTopology(PrimitiveTopology.QUADS)
-            .build();
-
     /** Packs the hill under a panel into the radius value the HUMP shaders read. */
     static int humpData(float bumpHalf, float depth) {
         return (Math.clamp(Math.round(bumpHalf * 2f), 0, 255) << 7) | Math.clamp(Math.round(depth * 8f), 0, 127);
@@ -72,17 +49,6 @@ public final class Sdf {
     /** A panel of height {@code h} (hill included) with a soft bump of the given depth centred under it. */
     public static void hump(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float bumpHalf,
                             float depth, float border, float blur, int color) {
-        hump(ctx, x, y, w, h, bumpHalf, depth, border, blur, color, -1);
-    }
-
-    /** {@link #hump} as an opaque slab lit from above; {@code glow} is the colour of that light. */
-    static void solidHump(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float bumpHalf,
-                          float depth, int color, int glow) {
-        hump(ctx, x, y, w, h, bumpHalf, depth, 0f, 0f, color, glow & 0xFFFFFF);
-    }
-
-    private static void hump(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float bumpHalf,
-                             float depth, float border, float blur, int color, int glow) {
         if (w <= 0f || h <= depth || (color >>> 24) < 6) return;
         if (border > 0f) border = Math.max(border, px(ctx));
         float pad = blur + 2f;
@@ -95,8 +61,8 @@ public final class Sdf {
         float[] py = {y0, y1, y1, y0};
         float[] lx = {x0 - cx, x0 - cx, x1 - cx, x1 - cx};
         float[] ly = {y0 - cy, y1 - cy, y1 - cy, y0 - cy};
-        submit(ctx, new State(glow < 0 ? HUMP : SOLID_HUMP, pose, px, py, lx, ly, new int[]{color, color, color, color}, w / 2f, h / 2f,
-                humpData(bumpHalf, depth) / 16f, border, blur, glow, ctx.scissorStack.peek(), bounds));
+        submit(ctx, new State(HUMP, pose, px, py, lx, ly, new int[]{color, color, color, color}, w / 2f, h / 2f,
+                humpData(bumpHalf, depth) / 16f, border, blur, ctx.scissorStack.peek(), bounds));
     }
 
     /** Size of one physical screen pixel in the current local (design) units. */
@@ -174,7 +140,7 @@ public final class Sdf {
             float[] py = {y - pad, y + h + pad, y + h + pad, y - pad};
             float[] lx = {a - cx, a - cx, b - cx, b - cx};
             float[] ly = {py[0] - cy, py[1] - cy, py[2] - cy, py[3] - cy};
-            submit(ctx, new State(PIPELINE, pose, px, py, lx, ly, new int[]{from, from, to, to}, w / 2f, h / 2f, r, 0f, 0f, -1,
+            submit(ctx, new State(PIPELINE, pose, px, py, lx, ly, new int[]{from, from, to, to}, w / 2f, h / 2f, r, 0f, 0f,
                     ctx.scissorStack.peek(), bounds));
         }
     }
@@ -184,18 +150,8 @@ public final class Sdf {
         drawCols(ctx, x, y, w, h, radius, border, blur, new int[]{top, bottom, bottom, top}, pad);
     }
 
-    /** An opaque slab lit from above; {@code glow} is the colour of that light. */
-    static void solid(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius, int color, int glow) {
-        drawCols(ctx, x, y, w, h, radius, 0f, 0f, new int[]{color, color, color, color}, 2f, glow & 0xFFFFFF);
-    }
-
     private static void drawCols(GuiGraphicsExtractor ctx, float x, float y, float w, float h,
                                  float radius, float border, float blur, int[] col, float pad) {
-        drawCols(ctx, x, y, w, h, radius, border, blur, col, pad, -1);
-    }
-
-    private static void drawCols(GuiGraphicsExtractor ctx, float x, float y, float w, float h,
-                                 float radius, float border, float blur, int[] col, float pad, int glow) {
         if (border > 0f) border = Math.max(border, px(ctx));
         if (w <= 0f || h <= 0f) return;
         if (blur <= 0f) {
@@ -222,7 +178,7 @@ public final class Sdf {
         float[] py = {y0, y1, y1, y0};
         float[] lx = {x0 - cx, x0 - cx, x1 - cx, x1 - cx};
         float[] ly = {y0 - cy, y1 - cy, y1 - cy, y0 - cy};
-        submit(ctx, new State(glow < 0 ? PIPELINE : SOLID, pose, px, py, lx, ly, col, w / 2f, h / 2f, r, border, blur, glow,
+        submit(ctx, new State(PIPELINE, pose, px, py, lx, ly, col, w / 2f, h / 2f, r, border, blur,
                 ctx.scissorStack.peek(), bounds));
     }
 
@@ -261,7 +217,7 @@ public final class Sdf {
         if (bounds == null) return;
 
         int[] col = {color, color, color, color};
-        submit(ctx, new State(PIPELINE, pose, px, py, lx, ly, col, hl, hw, hw, 0f, 0f, -1, ctx.scissorStack.peek(), bounds));
+        submit(ctx, new State(PIPELINE, pose, px, py, lx, ly, col, hl, hw, hw, 0f, 0f, ctx.scissorStack.peek(), bounds));
     }
 
     private static void submit(GuiGraphicsExtractor ctx, State state) {
@@ -269,7 +225,7 @@ public final class Sdf {
     }
 
     private record State(RenderPipeline pipeline, Matrix3x2fc pose, float[] px, float[] py, float[] lx, float[] ly, int[] col,
-                         float halfW, float halfH, float radius, float border, float blur, int glow,
+                         float halfW, float halfH, float radius, float border, float blur,
                          ScreenRectangle scissorArea, ScreenRectangle bounds)
             implements GuiElementRenderState {
 
@@ -279,10 +235,7 @@ public final class Sdf {
             int hh = Math.round(halfH * 16f);
             int rr = Math.round(radius * 16f);
             int bw = Math.round(border * 16f);
-            // a slab has no blur, there the normal carries its light
-            float nx = glow < 0 ? Math.min(blur / 32f, 1f) : (glow >> 16 & 255) / 255f;
-            float ny = glow < 0 ? 0f : (glow >> 8 & 255) / 255f;
-            float nz = glow < 0 ? 0f : (glow & 255) / 255f;
+            float bl = Math.min(blur / 32f, 1f);
 
             for (int i = 0; i < 4; i++) {
                 vc.addVertexWith2DPose(pose, px[i], py[i])
@@ -290,7 +243,7 @@ public final class Sdf {
                         .setUv(lx[i], ly[i])
                         .setUv1(hw, hh)
                         .setUv2(rr, bw)
-                        .setNormal(nx, ny, nz);
+                        .setNormal(bl, 0f, 0f);
             }
         }
 

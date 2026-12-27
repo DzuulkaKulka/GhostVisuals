@@ -146,7 +146,7 @@ public class SettingsPopup {
         pose.translate(pivotX,pivotY);
         pose.scale(zoom,zoom);
         pose.translate(-pivotX,-pivotY);
-        RenderUtils.shadow(ctx, x, y, W, h, 22f, 34, 0x000000, 0.6f * a);
+        if (Theme.background() != 0) RenderUtils.shadow(ctx, x, y, W, h, 22f, 34, 0x000000, 0.6f * a);
         com.astravisuals.client.hud.HudStyle.surface(ctx, x, y, W, h, 22f, 0xF7131316, a);
 
         float e = entrance(0);
@@ -408,7 +408,7 @@ public class SettingsPopup {
     }
 
     private static void knob(GuiGraphicsExtractor ctx, float cx, float cy, int color, float a) {
-        RenderUtils.shadow(ctx, cx - 8f, cy - 8f, 16f, 16f, 8f, 6, 0x000000, 0.5f * a);
+        if (Theme.background() != 0) RenderUtils.shadow(ctx, cx - 8f, cy - 8f, 16f, 16f, 8f, 6, 0x000000, 0.5f * a);
         RenderUtils.dot(ctx, cx, cy, 8f, col(0xFFFFFFFF, a));
         RenderUtils.dot(ctx, cx, cy, 5.5f, col(color, a));
     }

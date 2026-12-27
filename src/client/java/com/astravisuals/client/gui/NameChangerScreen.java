@@ -62,7 +62,7 @@ public class NameChangerScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
-        RenderUtils.shadow(ctx, px, py, W, H, 14f, 24, 0x000000, 0.55f);
+        if (Theme.background() != 0) RenderUtils.shadow(ctx, px, py, W, H, 14f, 24, 0x000000, 0.55f);
         HudStyle.surface(ctx, px, py, W, H, 14f, 0xF7131316, 1f);
         RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, "Name Changer", px + 12, py + 14, INK, 15f / 11f);
         if (Theme.background() == 0) {

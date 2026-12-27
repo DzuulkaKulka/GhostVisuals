@@ -26,8 +26,8 @@ final class MenuDraw {
     }
 
     static void field(GuiGraphicsExtractor ctx, float x, float y, float w, float h, boolean focused) {
-        RenderUtils.rounded(ctx, x, y, w, h, 5f, 0x66000000);
-        RenderUtils.border(ctx, x, y, w, h, 5f, focused ? Theme.highlight() : 0x38FFFFFF);
+        RenderUtils.rounded(ctx, x, y, w, h, 5f, 0xFF0E0E10);
+        RenderUtils.border(ctx, x, y, w, h, 5f, focused ? Theme.highlight() : 0xFF404044);
     }
 
     static int white(float alpha) {
@@ -63,7 +63,7 @@ final class MenuDraw {
 
     /** A small panel that floats over everything else, cut from the same material. */
     static void floating(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius, float alpha) {
-        RenderUtils.shadow(ctx, x, y, w, h, radius, 10, 0x000000, .45f * alpha);
+        if (Theme.background() != 0) RenderUtils.shadow(ctx, x, y, w, h, radius, 10, 0x000000, .45f * alpha);
         if (Theme.background() == 0) Glass.solid(ctx, x, y, w, h, radius, alpha);
         else glass(ctx, x, y, w, h, radius, alpha);
     }
@@ -85,7 +85,7 @@ final class MenuDraw {
     static void light(GuiGraphicsExtractor ctx, float cx, float cy, float size, int colour, float alpha) {
         float breath = colour != ServerPings.WAIT || !Theme.guiAnimations() ? 1f
                 : .55f + .45f * (float) Math.sin(System.currentTimeMillis() % 1000L / 1000.0 * Math.PI * 2);
-        if (colour == ServerPings.GOOD) RenderUtils.glow(ctx, cx - size / 2f, cy - size / 2f, size, size, size / 2f, 2,
+        if (Theme.background() != 0 && colour == ServerPings.GOOD) RenderUtils.glow(ctx, cx - size / 2f, cy - size / 2f, size, size, size / 2f, 2,
                 Theme.withAlpha(colour, 1f), .35f * alpha);
         RenderUtils.rounded(ctx, cx - size / 2f, cy - size / 2f, size, size, size / 2f,
                 Theme.withAlpha(colour, alpha * breath));

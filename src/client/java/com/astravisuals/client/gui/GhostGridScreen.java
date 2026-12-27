@@ -347,7 +347,9 @@ public abstract class GhostGridScreen extends Screen {
         float x = searchX(), w = searchW(), mid = BAR_Y + BAR_H / 2f;
         glass(ctx, x, BAR_Y, w, BAR_H, BAR_H / 2f, intro);
         float lit = warm("#search", !search.isEmpty() || free && inside(mx, my, x, BAR_Y, w, BAR_H));
-        if (lit > .02f) RenderUtils.border(ctx, x, BAR_Y, w, BAR_H, BAR_H / 2f,
+        if (Theme.background() == 0) {
+            RenderUtils.border(ctx, x, BAR_Y, w, BAR_H, BAR_H / 2f, white((.14f + .22f * lit) * intro));
+        } else if (lit > .02f) RenderUtils.border(ctx, x, BAR_Y, w, BAR_H, BAR_H / 2f,
                 search.isEmpty() ? white(.34f * lit * intro) : Theme.withAlpha(Theme.accent(), .85f * lit * intro));
         RenderUtils.drawSearchIcon(ctx, x + 11f, mid, white((search.isEmpty() ? .55f : .95f) * intro));
         if (search.isEmpty()) {
@@ -491,7 +493,7 @@ public abstract class GhostGridScreen extends Screen {
         if (carried != null) {
             ctx.nextStratum();
             ctx.requestCursor(CursorTypes.RESIZE_ALL);
-            RenderUtils.shadow(ctx, (float) (mx - dragX), (float) (my - dragY), cellW(), cellH(), 15f, 14, 0, .5f);
+            if (Theme.background() != 0) RenderUtils.shadow(ctx, (float) (mx - dragX), (float) (my - dragY), cellW(), cellH(), 15f, 14, 0, .5f);
             cell(ctx, carried, (float) (mx - dragX), (float) (my - dragY), cellW(), cellH(), 1f, 1f, 0f, -1, -1);
         }
         hoverCard(ctx, hover, keyboard >= 0, dt);
@@ -601,8 +603,12 @@ public abstract class GhostGridScreen extends Screen {
             ctx.pose().scale(s, s);
             ctx.pose().translate(-x - w / 2f, -y - h / 2f);
         }
-        glass(ctx, x, y, w, h, radius, alpha);
-        if (up > .02f) {
+        if (Theme.background() == 0) {
+            Glass.solidCard(ctx, x, y, w, h, radius, up, up, alpha);
+        } else {
+            glass(ctx, x, y, w, h, radius, alpha);
+        }
+        if (Theme.background() != 0 && up > .02f) {
             RenderUtils.rounded(ctx, x, y, w, h, radius, white(.07f * up * alpha));
             RenderUtils.border(ctx, x, y, w, h, radius, Theme.withAlpha(Theme.accent(), .85f * up * alpha));
         }
