@@ -40,8 +40,8 @@ import java.util.UUID;
 
 /**
  * A farewell for a player you see die. Client side only, in one of several kinds: an angel carries
- * the body away, lightning strikes it, a ghost leaves it, it goes limp and flies (see Ragdoll), or a
- * chess bishop takes its square (see BishopStrike).
+ * the body away, lightning strikes it, a ghost leaves it, it goes limp and flies (see Ragdoll), a
+ * chess bishop takes its square (see BishopStrike), or Tung Tung Tung Sahur bats it away (see SahurStrike).
  */
 public class KillEffects extends Module {
 
@@ -56,14 +56,14 @@ public class KillEffects extends Module {
     private static final Identifier GLOW = Identifier.fromNamespaceAndPath("astravisuals", "angel/glow.png");
 
     private static final Identifier ECHO = logo("echo"), GHOST = logo("body"), SHADE = logo("shade"), FACE = logo("face");
-    private static final int ANGEL = 0, LIGHTNING = 1, SPIRIT = 2, RAGDOLL = 3, RANDOM = 4, BISHOP = 5;
+    private static final int ANGEL = 0, LIGHTNING = 1, SPIRIT = 2, RAGDOLL = 3, RANDOM = 4, BISHOP = 5, SAHUR = 6;
     private static final int STRIKE_AT = 3, LIGHTNING_END = 30, SPIRIT_AT = 6, SPIRIT_END = 75, LIMP_FADE = 100, LIMP_END = 120;
 
     private static KillEffects instance;
 
     // configs keep the number of the effect, so new ones go to the end
     private final ModeSetting effect = new ModeSetting("Effect",
-            new String[]{"Angel", "Lightning", "Ghost", "Ragdoll", "Random", "Bishop"}, ANGEL);
+            new String[]{"Angel", "Lightning", "Ghost", "Ragdoll", "Random", "Bishop", "Tung Tung Tung Sahur"}, ANGEL);
 
     /** The picked colour, or the part's own colour while none is picked. */
     private static int tinted(int fallback) {
@@ -93,6 +93,7 @@ public class KillEffects extends Module {
         int kind;
         Ragdoll ragdoll;
         BishopStrike bishop;
+        SahurStrike sahur;
         long seed;
     }
 
@@ -210,6 +211,10 @@ public class KillEffects extends Module {
             show.bishop = new BishopStrike(level, show.at, mc.player.position());
             sound(show.at, SoundEvents.NOTE_BLOCK_BASEDRUM.value(), 1.5f, 0.6f);
         }
+        if (show.kind == SAHUR) {
+            show.sahur = new SahurStrike(level, show.at, mc.player.position());
+            sound(show.at, SoundEvents.CHICKEN_EGG, 1.6f, 0.7f);
+        }
         if (show.kind == ANGEL) sound(show.at, SoundEvents.BEACON_ACTIVATE, 0.8f, 1.6f);
         return true;
     }
@@ -317,11 +322,36 @@ public class KillEffects extends Module {
         return age > BishopStrike.HIT_AT && tickRagdoll(show, age - BishopStrike.HIT_AT);
     }
 
+    private boolean tickSahur(Show show, int age) {
+        if (age == 1) burst(ParticleTypes.POOF, show.sahur.standing(age).add(0, 0.4, 0), 14, 0.9, 0.08);
+        // tung, tung, tung
+        if (age == SahurStrike.STEP_1 || age == SahurStrike.STEP_2 || age == SahurStrike.STEP_3) {
+            Vec3 foot = show.sahur.standing(age);
+            sound(foot, SoundEvents.NOTE_BLOCK_BASEDRUM.value(), 3f, 0.75f);
+            sound(foot, SoundEvents.WOOD_HIT, 2f, 0.6f);
+            burst(ParticleTypes.POOF, foot.add(0, 0.1, 0), 5, 0.7, 0.05);
+        }
+        if (age == SahurStrike.HIT_AT - 3) sound(show.at, SoundEvents.PLAYER_ATTACK_SWEEP, 1.8f, 0.7f);
+        if (age == SahurStrike.HIT_AT) {
+            show.ragdoll = limp(show, show.body, show.body.getSkin(), show.sahur.direction(), 0.78, 0.62);
+            remove(show.body);
+            Vec3 middle = show.at.add(0, 1.4, 0);
+            sound(show.at, SoundEvents.MACE_SMASH_GROUND_HEAVY, 1.6f, 1.15f);
+            sound(show.at, SoundEvents.PLAYER_ATTACK_CRIT, 2f, 0.7f);
+            sound(show.at, SoundEvents.WOOD_BREAK, 2f, 0.7f);
+            burst(ParticleTypes.CRIT, middle, 45, 0.6, 1.4);
+            burst(ParticleTypes.POOF, middle, 7, 0.7, 0.25);
+        }
+        if (age == SahurStrike.END - 2) burst(ParticleTypes.POOF, show.sahur.standing(age).add(0, 1, 0), 24, 1.2, 0.06);
+        return age > SahurStrike.HIT_AT && tickRagdoll(show, age - SahurStrike.HIT_AT);
+    }
+
     /** @return true once the show is over */
     private boolean tick(Show show) {
         int age = ++show.age;
         if (show.kind == RAGDOLL) return tickRagdoll(show, age);
         if (show.kind == BISHOP) return tickBishop(show, age);
+        if (show.kind == SAHUR) return tickSahur(show, age);
         if (show.kind == LIGHTNING) {
             boolean over = tickLightning(show, age);
             if (over) remove(show.body);
@@ -363,6 +393,12 @@ public class KillEffects extends Module {
                 float limp = age - BishopStrike.HIT_AT;
                 if (show.ragdoll != null) show.ragdoll.render(ctx, partial, 1 - smooth(LIMP_FADE, LIMP_END, limp));
                 show.bishop.render(ctx, age, tinted(0xFFFFFF), !tint.isAuto());
+                continue;
+            }
+            if (show.kind == SAHUR) {
+                float limp = age - SahurStrike.HIT_AT;
+                if (show.ragdoll != null) show.ragdoll.render(ctx, partial, 1 - smooth(LIMP_FADE, LIMP_END, limp));
+                show.sahur.render(ctx, age, tint.isAuto() ? 0xFFFFFF : Theme.mix(0xFFFFFFFF, 0xFF000000 | tinted(0xFFFFFF), 0.6f) & 0xFFFFFF);
                 continue;
             }
             if (show.kind == LIGHTNING) {

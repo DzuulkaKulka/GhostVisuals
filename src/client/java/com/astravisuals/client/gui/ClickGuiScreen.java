@@ -54,12 +54,10 @@ public class ClickGuiScreen extends Screen {
     // ── Layout (design units) ─────────────────────────────────────────
     private static final float WIN_W = 1040f;
     private static final float WIN_H = 552f;
-    private static final float WIN_R = 24f;
     private static final float PAD = 32f;
     private static final float TOP_H = 146f;
     private static final float LIST_TOP = 164f;
     private static final float LIST_BOTTOM = WIN_H - 28f;
-    private static final int COLS = 3;
     private static final float GAP = 14f;
     private static final float CARD_H = 78f;
     private static final float ROW_STEP = 90f;
@@ -70,12 +68,9 @@ public class ClickGuiScreen extends Screen {
     private static final float SEARCH_H = 36f;
     private static final float gridX = PAD;
     private static final float gridW = WIN_W - PAD * 2f;
-    private static final float cardW = (gridW - GAP * (COLS - 1)) / COLS;
 
-    private static final float DOCK_Y = WIN_H + 16f;
-    private static final float DOCK_H = 64f;
-    private static final float DOCK_STEP = 52f;
-    private static final float TOTAL_H = DOCK_Y + DOCK_H;
+    /** The category bar: how thick it is and how far from the window. */
+    private static final float DOCK_H = 64f, DOCK_GAP = 16f, DOCK_ROOM = DOCK_GAP + DOCK_H;
     // the settings window of the module in expandedModule; sheetModule keeps drawing while it fades out
     private static final float SHEET_W = 440f, SHEET_HEAD = 76f, SHEET_PAD = 14f, TILE_PAD = 6f, TILE_GAP = 6f;
     private final Animation sheetA = new Animation(0f);
@@ -88,6 +83,8 @@ public class ClickGuiScreen extends Screen {
 
     /** 0 = Home, 1 = All, 2.. = categories, then Configs. */
     private int nav = 0;
+    /** The page that was open last, for menus that open where they were left. */
+    private static int lastNav;
     private boolean bindingGui;
     private boolean bindingEmote;
     private Module expandedModule;
@@ -165,7 +162,7 @@ public class ClickGuiScreen extends Screen {
     private static final float CLOSE_MS = 300f;
     private static final float DROP = 150f;          // droplet diameter the window grows out of / collapses into
     // current window shape (design units, centred in the window frame) and glass optics
-    private float shapeW = WIN_W, shapeH = WIN_H, shapeR = WIN_R + 8f;
+    private float shapeW = WIN_W, shapeH = WIN_H, shapeR = Theme.round(32f);
     private float glassBlur = Glass.BLUR, glassThick = 18f, glassTint = Glass.TINT;
     private long openStart;
     private long closeStart;
@@ -217,6 +214,7 @@ public class ClickGuiScreen extends Screen {
 
     public ClickGuiScreen() {
         super(Component.literal("Ghost"));
+        nav = Theme.startPage() == 2 ? lastNav : Theme.startPage();
     }
 
     @Override
@@ -439,16 +437,36 @@ public class ClickGuiScreen extends Screen {
         return clamp(v, 0f, 1f);
     }
 
+    /** Room for the category bar next to the window, in the order bottom, top, left, right. */
+    private final Animation[] room = new Animation[4];
+
+    private float room(int side) {
+        if (room[side] == null) room[side] = new Animation(Theme.bar() == side ? DOCK_ROOM : 0f);
+        return room[side].get();
+    }
+
+    private void updateRoom(float dt) {
+        for (int side = 0; side < 4; side++) {
+            float want = Theme.bar() == side ? DOCK_ROOM : 0f;
+            room(side);
+            if (Theme.guiAnimations()) room[side].update(want, dt, 14f);
+            else room[side].set(want);
+        }
+    }
+
+    private float totalW() { return WIN_W + room(Theme.BAR_LEFT) + room(Theme.BAR_RIGHT); }
+    private float totalH() { return WIN_H + room(Theme.BAR_TOP) + room(Theme.BAR_BOTTOM); }
+
     private float originX(float scale) {
-        return (width - WIN_W * scale) / 2f + dragX;
+        return (width - totalW() * scale) / 2f + room(Theme.BAR_LEFT) * scale + dragX;
     }
 
     private float originY(float scale) {
-        return (height - TOTAL_H * scale) / 2f + dragY;
+        return (height - totalH() * scale) / 2f + room(Theme.BAR_TOP) * scale + dragY;
     }
 
     private float uiScale() {
-        float fit = Math.min(width / WIN_W, height / TOTAL_H);
+        float fit = Math.min(width / totalW(), height / totalH());
         return Math.max(0.01f, Math.min(2.5f, fit * Math.min(0.97f, 0.86f * Theme.guiScale())));
     }
 
@@ -474,6 +492,7 @@ public class ClickGuiScreen extends Screen {
         frameDt = dt;
         cursorBlink = (cursorBlink + dt * 1.6f) % 1f;
         float open = openA.update(1f, dt, 20f);
+        updateRoom(dt);
 
         float scale = uiScale();
         float px = originX(scale);
@@ -507,7 +526,7 @@ public class ClickGuiScreen extends Screen {
             if (t >= 1f || e < 0.004f) {
                 phase = P_LIVE;
             } else {
-                ctx.fill(0, 0, width, height, Theme.mulAlpha(Theme.isBlur() || Theme.isGlass() ? 0x50000000 : 0x8C000000, easeOut(t)));
+                ctx.fill(0, 0, width, height, Theme.mulAlpha(Theme.dimColor(), easeOut(t)));
                 drawShards(ctx, e, true);
                 return;
             }
@@ -519,7 +538,7 @@ public class ClickGuiScreen extends Screen {
                 super.onClose();
                 return;
             }
-            ctx.fill(0, 0, width, height, Theme.mulAlpha(Theme.isBlur() || Theme.isGlass() ? 0x50000000 : 0x8C000000, 1f - easeOut(t)));
+            ctx.fill(0, 0, width, height, Theme.mulAlpha(Theme.dimColor(), 1f - easeOut(t)));
             drawShards(ctx, t, false);
             return;
         }
@@ -565,7 +584,7 @@ public class ClickGuiScreen extends Screen {
         } else {
             shapeW = WIN_W;
             shapeH = WIN_H;
-            shapeR = WIN_R + 8f;
+            shapeR = Theme.round(32f);
             winA = open;
             glassBlur = Glass.BLUR;
             glassThick = 18f;
@@ -573,7 +592,7 @@ public class ClickGuiScreen extends Screen {
             dim = open;
         }
 
-        ctx.fill(0, 0, width, height, Theme.mulAlpha(Theme.isBlur() || Theme.isGlass() ? 0x50000000 : 0x8C000000, dim));
+        ctx.fill(0, 0, width, height, Theme.mulAlpha(Theme.dimColor(), dim));
 
         Matrix3x2fStack pose = ctx.pose();
         pose.pushMatrix();
@@ -625,7 +644,7 @@ public class ClickGuiScreen extends Screen {
         al = 1f;
         if (!closing) {
             drawPalette(ctx, lx, ly, dt);
-            popup.render(ctx, WIN_W, WIN_H, glassOn() ? WIN_R + 8f : WIN_R, dt, lx, ly);
+            popup.render(ctx, WIN_W, WIN_H, glassOn() ? Theme.round(32f) : Theme.round(24f), dt, lx, ly);
             drawContextMenu(ctx, lx, ly, dt);
         }
 
@@ -636,7 +655,7 @@ public class ClickGuiScreen extends Screen {
     private static float shapeRadius(float w, float h) {
         float grow = clamp01(Math.min((w - DROP) / (WIN_W - DROP), (h - DROP) / (WIN_H - DROP)));
         float k = smooth(0.05f, 0.9f, grow);
-        return Math.min(w, h) / 2f * (1f - k) + (WIN_R + 8f) * k;
+        return Math.min(w, h) / 2f * (1f - k) + (Theme.round(32f)) * k;
     }
 
     /** Damped spring 0 -> 1. @param hz natural frequency, @param zeta damping ratio (< 1 overshoots) */
@@ -1107,7 +1126,7 @@ public class ClickGuiScreen extends Screen {
 
     private void goTo(int page) {
         if (page == nav && searchQuery.isEmpty()) return;
-        nav = page;
+        nav = lastNav = page;
         dropdown = null;
         searchQuery = "";
         inspect(null);
@@ -1172,7 +1191,7 @@ public class ClickGuiScreen extends Screen {
         Matrix3x2fStack pose = ctx.pose();
 
         // dim the window behind the palette
-        RenderUtils.rounded(ctx, 0f, 0f, WIN_W, WIN_H, WIN_R, m(0x99000000));
+        RenderUtils.rounded(ctx, 0f, 0f, WIN_W, WIN_H, Theme.round(24f), m(0x99000000));
 
         float x = palX(), y = palY() + (1f - p) * 10f, w = PAL_W, h = palH();
         pose.pushMatrix();
@@ -1324,7 +1343,7 @@ public class ClickGuiScreen extends Screen {
         if (glassOn()) {
             Glass.menu(ctx, x, y, shapeW, sheetH, shapeR, Glass.tint(glassTint), al, glassBlur, glassThick);
         } else {
-            float r = full ? WIN_R : Math.max(WIN_R, shapeR);
+            float r = full ? Theme.round(24f) : Math.max(Theme.round(24f), shapeR);
             if (Theme.isBlur()) Glass.frost(ctx, x, y, shapeW, sheetH, r, al, .58f);
             else Glass.solid(ctx, x, y, shapeW, sheetH, r, al);
         }
@@ -1351,17 +1370,36 @@ public class ClickGuiScreen extends Screen {
         return glyph(navCategory(i));
     }
 
-    // A single geometry calculation is shared by the dock and pointer hit testing.
-    private float dockWidth() { return 22f + (navCount() + 1) * DOCK_STEP + 24f; }
+    // One geometry for drawing the bar and for the pointer. "Along" runs through the icons, "across" is the other way.
+    /** The side and the names now on screen; they follow the setting once the bar has faded out. */
+    private int dockSide = Theme.bar();
+    private boolean dockNames = Theme.barNames();
+    private final Animation dockSwap = new Animation(1f);
 
-    private float dockCenter(int index) {
+    private boolean dockUpright() { return dockSide >= Theme.BAR_LEFT; }
+    private float dockStep() { return !dockNames ? 52f : dockUpright() ? 56f : 66f; }
+    private float dockLength() { return 22f + (navCount() + 1) * dockStep() + 24f; }
+    private float dockStart() { return ((dockUpright() ? WIN_H : WIN_W) - dockLength()) / 2f; }
+
+    private float dockAlong(int index) {
         float groupGap = (index >= 2 ? 12f : 0f) + (index == configsNav() ? 12f : 0f);
-        return (WIN_W - dockWidth()) / 2f + 11f + (index + 0.5f) * DOCK_STEP + groupGap;
+        return dockStart() + 11f + (index + 0.5f) * dockStep() + groupGap;
+    }
+
+    private float dockAcross() {
+        float out = DOCK_GAP + DOCK_H / 2f;
+        return switch (dockSide) {
+            case Theme.BAR_TOP, Theme.BAR_LEFT -> -out;
+            case Theme.BAR_RIGHT -> WIN_W + out;
+            default -> WIN_H + out;
+        };
     }
 
     private int dockHit(float mx, float my) {
+        float along = dockUpright() ? my : mx, across = dockUpright() ? mx : my;
+        if (Math.abs(across - dockAcross()) > DOCK_H / 2f - 5f) return -1;
         for (int i = 0; i <= configsNav(); i++) {
-            if (hit(mx, my, dockCenter(i) - 25f, DOCK_Y + 5f, 50f, DOCK_H - 10f)) return i;
+            if (Math.abs(along - dockAlong(i)) <= dockStep() / 2f - 1f) return i;
         }
         return -1;
     }
@@ -1370,38 +1408,67 @@ public class ClickGuiScreen extends Screen {
     private final Animation dockVisible = new Animation(1f);
 
     private void drawDock(GuiGraphicsExtractor ctx, float mx, float my, float dt) {
-        float show = enter(0.18f, 0.32f);
+        boolean stays = dockSide == Theme.bar() && dockNames == Theme.barNames();
+        float swap = dockSwap.update(stays ? 1f : 0f, dt, 24f);
+        if (!stays && (swap < 0.05f || !Theme.guiAnimations())) {
+            dockSide = Theme.bar();
+            dockNames = Theme.barNames();
+            dockSelection = null;
+        }
+        if (!Theme.guiAnimations()) dockSwap.set(swap = 1f);
+        float show = enter(0.18f, 0.32f) * swap;
         if (show < 0.01f) return;
         float before = al;
         al *= show;
-        float w = dockWidth(), x = (WIN_W - w) / 2f, y = DOCK_Y + 14f * (1f - show);
-        float cy = y + DOCK_H / 2f;
-        RenderUtils.shadow(ctx, x, y, w, DOCK_H, 32f, 18, 0, al * 0.46f);
-        if (glassOn()) Glass.menu(ctx, x, y, w, DOCK_H, 32f, Glass.tint(Glass.TINT), al, Glass.BLUR, 9f);
-        else if (Theme.isBlur()) Glass.frost(ctx, x, y, w, DOCK_H, 32f, al, .58f);
-        else Glass.solid(ctx, x, y, w, DOCK_H, 32f, al);
+        boolean upright = dockUpright();
+        float outward = dockSide == Theme.BAR_TOP || dockSide == Theme.BAR_LEFT ? -1f : 1f;
+        float middle = dockAcross() + outward * 14f * (1f - show);
+        float w = upright ? DOCK_H : dockLength(), h = upright ? dockLength() : DOCK_H;
+        float x = upright ? middle - DOCK_H / 2f : dockStart(), y = upright ? dockStart() : middle - DOCK_H / 2f;
+        float r = Theme.round(32f);
+        RenderUtils.shadow(ctx, x, y, w, h, r, 18, 0, al * 0.46f);
+        if (glassOn()) Glass.menu(ctx, x, y, w, h, r, Glass.tint(Glass.TINT), al, Glass.BLUR, 9f);
+        else if (Theme.isBlur()) Glass.frost(ctx, x, y, w, h, r, al, .58f);
+        else Glass.solid(ctx, x, y, w, h, r, al);
         int over = paletteOpen || popup.isOpen() || ctxOpen ? -1 : dockHit(mx, my);
-        float want = dockCenter(nav);
+        float want = dockAlong(nav);
         if (dockSelection == null) dockSelection = new Spring(want, 430f, 35f);
         if (!Theme.guiAnimations()) dockSelection.set(want);
         float pos = dockSelection.update(want, dt);
         float active = dockVisible.update(searchQuery.isEmpty() ? 1f : 0f, dt, 20f);
         float stretch = Math.min(5f, Math.abs(want - pos) * 0.05f);
-        RenderUtils.rounded(ctx, pos - 2f - stretch, cy + 17f, 4f + 2f * stretch, 4f, 2f, m(Theme.mulAlpha(Theme.highlight(), active)));
+        int marker = m(Theme.mulAlpha(Theme.highlight(), active));
+        // the marker sits on the edge away from the names: below the icons, or beside them on an upright bar
+        if (upright) RenderUtils.rounded(ctx, middle + outward * (dockNames ? 27f : 22f) - 2f, pos - 2f - stretch, 4f, 4f + 2f * stretch, 2f, marker);
+        else RenderUtils.rounded(ctx, pos - 2f - stretch, middle + (dockNames ? 22f : 17f), 4f + 2f * stretch, 4f, 2f, marker);
         for (int i = 0; i <= configsNav(); i++) {
-            float cx = dockCenter(i);
-            if (i == 2 || i == configsNav()) RenderUtils.vLine(ctx, cx - 32f, cy - 10f, 20f, m(LINE_HI));
+            float along = dockAlong(i);
+            if (i == 2 || i == configsNav()) {
+                float line = along - dockStep() / 2f - 6f;
+                if (upright) RenderUtils.hLine(ctx, middle - 10f, line, 20f, m(LINE_HI));
+                else RenderUtils.vLine(ctx, line, middle - 10f, 20f, m(LINE_HI));
+            }
             float hv = anim("dock" + i, over == i, dt);
-            float selected = active * (1f - smooth(8f, 22f, Math.abs(pos - cx)));
+            float selected = active * (1f - smooth(8f, 22f, Math.abs(pos - along)));
             int color = Theme.mix(Theme.mix(0xFFA8A8A8, INK, hv), Theme.highlight(), selected);
-            RenderUtils.lucide(ctx, navGlyph(i), cx, cy - hv * 2f - selected * 2f, 19f + Math.max(hv, selected) * 3f, m(color));
+            float cx = upright ? middle : along, cy = upright ? along : middle;
+            float lift = upright ? 0f : hv * 2f + selected * 2f;
+            float grow = Math.max(hv, selected) * 3f;
+            if (dockNames) {
+                RenderUtils.lucide(ctx, navGlyph(i), cx, cy - 9f - lift * 0.5f, 17f + grow * 0.6f, m(color));
+                RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, navLabel(i), cx, cy + 11f, m(color), s(10f));
+            } else {
+                RenderUtils.lucide(ctx, navGlyph(i), cx, cy - lift, 19f + grow, m(color));
+            }
         }
-        if (over >= 0) {
+        if (over >= 0 && !dockNames) {
             String name = navLabel(over);
             float tw = RenderUtils.stringWidth(Msdf.Face.MEDIUM, name) * s(12f) + 24f;
-            float cx = dockCenter(over);
-            com.astravisuals.client.hud.HudStyle.surface(ctx, cx - tw / 2f, y - 37f, tw, 27f, 13.5f, 0xF5121212, al);
-            RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, name, cx, y - 23.5f, m(INK), s(12f));
+            float along = dockAlong(over);
+            float tx = !upright ? along - tw / 2f : dockSide == Theme.BAR_LEFT ? x + w + 10f : x - 10f - tw;
+            float ty = upright ? along - 13.5f : dockSide == Theme.BAR_TOP ? y + h + 10f : y - 37f;
+            com.astravisuals.client.hud.HudStyle.surface(ctx, tx, ty, tw, 27f, 13.5f, 0xF5121212, al);
+            RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, name, tx + tw / 2f, ty + 13.5f, m(INK), s(12f));
         }
         al = before;
     }
@@ -1511,7 +1578,7 @@ public class ClickGuiScreen extends Screen {
             for (CardLayout card : cards) {
                 int order = idx++;
                 if (card.y + card.h < LIST_TOP - 8f || card.y > LIST_BOTTOM + 8f) continue;
-                float ce2 = !Theme.guiAnimations() ? 1f : easeOutN(clamp01((since(contentNanos) - Math.min(order / COLS, 8) * 23f) / 260f), 3f);
+                float ce2 = !Theme.guiAnimations() ? 1f : easeOutN(clamp01((since(contentNanos) - Math.min(order / Theme.columns(), 8) * 23f) / 260f), 3f);
                 if (ce2 < 0.999f) {
                     al = baseAl * ce2;
                     ctx.pose().pushMatrix();
@@ -1904,7 +1971,7 @@ public class ClickGuiScreen extends Screen {
 
         al = alpha * clamp01(fade);
         boolean glass = glassOn();
-        RenderUtils.rounded(ctx, 0f, 0f, WIN_W, WIN_H, WIN_R, m(glass ? 0x66000000 : 0x99000000));
+        RenderUtils.rounded(ctx, 0f, 0f, WIN_W, WIN_H, Theme.round(24f), m(glass ? 0x66000000 : 0x99000000));
         var pose = ctx.pose();
         pose.pushMatrix();
         float k = 0.94f + 0.06f * clamp01(fade);
@@ -1914,7 +1981,7 @@ public class ClickGuiScreen extends Screen {
         RenderUtils.shadow(ctx, x, y, w, h, 18f, 30, 0x000000, 0.6f * al);
         if (glass) {
             // the same liquid glass as the main window: blurred, refracting, with a bright rim
-            Glass.menu(ctx, x, y, w, h, WIN_R + 8f, Glass.tint(Glass.TINT), al, Glass.BLUR, 18f);
+            Glass.menu(ctx, x, y, w, h, Theme.round(32f), Glass.tint(Glass.TINT), al, Glass.BLUR, 18f);
         } else if (Theme.isBlur()) {
             Glass.frost(ctx, x, y, w, h, 18f, al, .62f);
         } else {
@@ -2539,14 +2606,16 @@ public class ClickGuiScreen extends Screen {
         }
 
         List<Module> modules = getFilteredModules();
-        int rows = (modules.size() + COLS - 1) / COLS;
+        int columns = Theme.columns();
+        float cardW = (gridW - GAP * (columns - 1)) / columns;
+        int rows = (modules.size() + columns - 1) / columns;
         float viewport = LIST_BOTTOM - LIST_TOP;
         maxScroll = Math.max(0f, rows * ROW_STEP - viewport);
         scroll = clamp(scroll, 0f, maxScroll);
         for (int i = 0; i < modules.size(); i++) {
-            int col = i % COLS;
+            int col = i % columns;
             cards.add(new CardLayout(modules.get(i), gridX + col * (cardW + GAP),
-                    LIST_TOP - scroll + i / COLS * ROW_STEP, cardW, CARD_H));
+                    LIST_TOP - scroll + i / columns * ROW_STEP, cardW, CARD_H));
         }
     }
 

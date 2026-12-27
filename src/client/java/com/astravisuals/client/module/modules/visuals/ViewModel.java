@@ -18,13 +18,13 @@ public final class ViewModel extends Module {
 
     private NumberSetting[] hand(String side) {
         return new NumberSetting[]{
-                add(new NumberSetting(side + " X", 0f, -2f, 2f, 0.01f)),
-                add(new NumberSetting(side + " Y", 0f, -2f, 2f, 0.01f)),
-                add(new NumberSetting(side + " Z", 0f, -2f, 2f, 0.01f)),
+                add(new NumberSetting(side + " X", 0f, -2f, 2f, 0.01f).asSignedPercent()),
+                add(new NumberSetting(side + " Y", 0f, -2f, 2f, 0.01f).asSignedPercent()),
+                add(new NumberSetting(side + " Z", 0f, -2f, 2f, 0.01f).asSignedPercent()),
                 add(new NumberSetting(side + " Rotate X", 0f, -180f, 180f, 1f, "\u00B0")),
                 add(new NumberSetting(side + " Rotate Y", 0f, -180f, 180f, 1f, "\u00B0")),
                 add(new NumberSetting(side + " Rotate Z", 0f, -180f, 180f, 1f, "\u00B0")),
-                add(new NumberSetting(side + " Scale", 1f, 0.2f, 2f, 0.01f))};
+                add(new NumberSetting(side + " Scale", 1f, 0.2f, 2f, 0.01f).asPercent(1f))};
     }
 
     public ViewModel() {

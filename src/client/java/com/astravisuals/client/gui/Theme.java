@@ -93,6 +93,85 @@ public final class Theme {
         return isMono() ? 0xFFFAFAFA : accentColor;
     }
 
+    /** Where the category bar sits around the menu. */
+    public static final int BAR_BOTTOM = 0, BAR_TOP = 1, BAR_LEFT = 2, BAR_RIGHT = 3;
+    private static int bar = BAR_BOTTOM;
+    private static boolean barNames;
+    private static int columns = 3;
+    private static int startPage;
+    private static int corners = 100;
+    private static int dim = 50;
+
+    public static int bar() {
+        return bar;
+    }
+
+    public static void setBar(int side) {
+        bar = Math.max(0, Math.min(3, side));
+    }
+
+    /** Names under the icons of the category bar. */
+    public static boolean barNames() {
+        return barNames;
+    }
+
+    public static void setBarNames(boolean value) {
+        barNames = value;
+    }
+
+    /** Module cards next to each other, 2 to 4. */
+    public static int columns() {
+        return columns;
+    }
+
+    public static void setColumns(int value) {
+        columns = Math.max(2, Math.min(4, value));
+    }
+
+    /** The page the menu opens on: 0 Home, 1 all modules, 2 the last one used. */
+    public static int startPage() {
+        return startPage;
+    }
+
+    public static void setStartPage(int value) {
+        startPage = Math.max(0, Math.min(2, value));
+    }
+
+    /** How round the menu window is, in percent. */
+    public static int corners() {
+        return corners;
+    }
+
+    public static void setCorners(int value) {
+        corners = Math.max(0, Math.min(100, value));
+    }
+
+    public static float round(float radius) {
+        return radius * (.15f + .85f * corners / 100f);
+    }
+
+    /** How dark the game gets behind the menu, in percent; 50 is the usual look. */
+    public static int dim() {
+        return dim;
+    }
+
+    public static void setDim(int value) {
+        dim = Math.max(0, Math.min(100, value));
+    }
+
+    public static int dimColor() {
+        return Math.min(235, (background == 0 ? 0x8C : 0x50) * dim / 50) << 24;
+    }
+
+    public static void resetLayout() {
+        bar = BAR_BOTTOM;
+        barNames = false;
+        columns = 3;
+        startPage = 0;
+        corners = 100;
+        dim = 50;
+    }
+
     private static float guiScale = 1f;
 
     public static float guiScale() {

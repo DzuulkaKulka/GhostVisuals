@@ -17,7 +17,8 @@ public class MenuGlassMixin {
     @Inject(method = "processBlurEffect", at = @At("HEAD"), cancellable = true)
     private void astravisuals$menuGlass(CallbackInfo ci) {
         var screen = Minecraft.getInstance().screen;
-        if (!(screen instanceof GhostMenuScreen) && !(screen instanceof GhostGridScreen) && !GhostSkin.skins(screen)) return;
+        if (!(screen instanceof GhostMenuScreen) && !(screen instanceof GhostGridScreen) 
+                && !(screen instanceof com.astravisuals.client.gui.OnlineChoiceScreen) && !GhostSkin.skins(screen)) return;
         GlassBackdrop.copyNow();
         ci.cancel();
     }

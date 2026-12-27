@@ -5,7 +5,7 @@ import com.astravisuals.client.module.setting.NumberSetting;
 /** How far the F5 camera stays from the player. Walls still stop it, the same as in vanilla. */
 public final class CameraDistance extends Module {
     private static CameraDistance instance;
-    private final NumberSetting distance = add(new NumberSetting("Distance", 10f, 2f, 30f, 0.5f));
+    private final NumberSetting distance = add(new NumberSetting("Distance", 10f, 2f, 30f, 0.5f, " blocks"));
 
     public CameraDistance() {
         super("CameraDistance", "Move the F5 camera further from your character, up to 30 blocks", Category.VISUALS);

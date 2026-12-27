@@ -37,7 +37,7 @@ public class HitSounds extends Module {
             new ModeSetting("Normal hit", OPTIONS, 3),
             new ModeSetting("Crit", OPTIONS, 1),
             new ModeSetting("Sweep", OPTIONS, 2)};
-    private final NumberSetting volume = new NumberSetting("Volume", 100, 10, 200, 5, "%");
+    private final NumberSetting volume = new NumberSetting("Volume", 100, 10, 200, 5, "%").asPercent(100f);
     private final int[] heard = {-1, -1, -1};
     private long muteUntil;
 

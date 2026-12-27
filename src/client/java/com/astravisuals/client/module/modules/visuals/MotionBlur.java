@@ -7,7 +7,7 @@ import com.astravisuals.client.module.setting.NumberSetting;
 /** Blends each frame with the one before it, so fast movement smears. */
 public final class MotionBlur extends Module {
     private static MotionBlur instance;
-    private final NumberSetting strength = add(new NumberSetting("Strength", 4f, 1f, 9f, 1f));
+    private final NumberSetting strength = add(new NumberSetting("Strength", 4f, 1f, 9f, 1f).asPercent());
 
     public MotionBlur() {
         super("MotionBlur", "Smooth smear when you look around or move", Category.VISUALS);

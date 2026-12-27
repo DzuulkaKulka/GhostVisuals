@@ -53,15 +53,16 @@ public final class Sky extends Module {
     private final BooleanSetting customSky = add(new BooleanSetting("Custom sky", true));
     private final ModeSetting style = add(new ModeSetting("Style",
             Arrays.stream(STYLES).map(Style::name).toArray(String[]::new), 1));
-    private final NumberSetting stars = add(new NumberSetting("Stars", 1f, 0f, 1f, 0.05f));
+    private final NumberSetting stars = add(new NumberSetting("Stars", 1f, 0f, 1f, 0.05f).asPercent());
     private final ColorSetting starColor = add(new ColorSetting("Star color"));
     private final BooleanSetting clouds = add(new BooleanSetting("Vanilla clouds", false));
-    private final NumberSetting fog = add(new NumberSetting("Fog", 1f, 0f, 3f, 0.05f));
+    private static final float GAME_FOG = 10f, NEAREST_FOG = 12f;
+    private final NumberSetting fog = add(new NumberSetting("Fog amount", GAME_FOG, 0f, 100f, 1f, "%"));
     private final ColorSetting fogColor = add(new ColorSetting("Fog color"));
-    private final NumberSetting darkness = add(new NumberSetting("Darkness", 0f, 0f, 1f, 0.05f));
+    private final NumberSetting darkness = add(new NumberSetting("Darkness", 0f, 0f, 1f, 0.05f).asPercent());
     private final BooleanSetting tint = add(new BooleanSetting("Tint", false));
     private final ColorSetting tintColor = add(new ColorSetting("Tint color"));
-    private final NumberSetting tintStrength = add(new NumberSetting("Tint strength", 0.6f, 0.05f, 1f, 0.05f));
+    private final NumberSetting tintStrength = add(new NumberSetting("Tint strength", 0.6f, 0.05f, 1f, 0.05f).asPercent());
     private final ModeSetting weather = add(new ModeSetting("Weather",
             new String[]{"Game", "Clear", "Rain", "Snow", "Thunder"}, 0));
     private final BooleanSetting prettyRain = add(new BooleanSetting("Pretty rain", true));
@@ -249,41 +250,62 @@ public final class Sky extends Module {
                 color.z * (rgb & 255) / 255f, color.w);
     }
 
-    /** Applies the Fog slider to the distances Minecraft is about to render with (above 1 = denser, below 1 = clearer). */
+    /** The old slider went from 0 to 3 with the game's fog at 1. Gives the new value that looks the same. */
+    public static float fogAmount(float old) {
+        if (old <= 1f) return GAME_FOG * Math.max(0f, old);
+        return Math.min(100f, 28f + 25f * (float) (Math.log(old / 1.05) / Math.log(3 / 1.05)));
+    }
+
+    /** False when the fog is the game's own business: slider at rest, or the player is in water, lava, snow or blinded. */
+    private static boolean changesFog() {
+        if (!active() || instance.fog.get() == GAME_FOG) return false;
+        var p = Minecraft.getInstance().player;
+        return p != null && !p.isUnderWater() && !p.isInLava() && !p.isInPowderSnow
+                && !p.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS)
+                && !p.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS);
+    }
+
+    /** 0 at the game's own fog, 1 at the densest; below the game's fog it stays 0. */
+    private static float density() {
+        return Math.max(0f, (instance.fog.get() - GAME_FOG) / (100f - GAME_FOG));
+    }
+
+    /** Below the game's fog: how many times further away it moves. Out of sight at 0%. */
+    private static float further() {
+        return (float) Math.pow(40, Math.max(0f, 1f - instance.fog.get() / GAME_FOG));
+    }
+
+    /** Every step of the slider takes the same share of the view, which looks even; dividing the distance does not. */
+    private static float fogEnd(float end) {
+        return end * further() * (float) Math.pow(Math.min(NEAREST_FOG, end) / end, density());
+    }
+
+    /** The start slides from the game's place to the eye, so there is no jump when the slider leaves the game's fog. */
+    private static float fogStart(float start, float end) {
+        return start * (fogEnd(end) / end) * (1f - density());
+    }
+
+    /** The sky keeps a part of itself in dense fog, or its photo would be lost. It is close, so it clears with small steps. */
+    private static float skyFog(float end) {
+        return end * (float) Math.pow(8, Math.max(0f, 1f - instance.fog.get() / GAME_FOG)) * (float) Math.pow(3, -density());
+    }
+
+    /** Applies the Fog amount slider to the distances Minecraft is about to render with. */
 //#if 26.2 1.21.11
     public static void scaleFog(net.minecraft.client.renderer.fog.FogData d) {
-        if (!active()) return;
-        float f = instance.fog.get();
-        if (f == 1f) return;
-        var mc = Minecraft.getInstance();
-        if (mc.player == null || mc.player.isUnderWater() || mc.player.isInLava()) return;
-        float k = f <= 0.01f ? 40f : 1f / f;
-        if (f > 1f) {
-            // Dense fog must start from what is actually visible, not from the huge default distance.
-            float end = Math.min(d.environmentalEnd, d.renderDistanceEnd);
-            d.environmentalEnd = end * k;
-            d.environmentalStart = Math.min(d.environmentalStart, d.renderDistanceStart) * k;
-        } else {
-            d.environmentalStart *= k;
-            d.environmentalEnd *= k;
-            d.renderDistanceStart *= k;
-            d.renderDistanceEnd *= k;
-        }
-        d.skyEnd *= k;
-        d.cloudEnd *= k;
+        if (!changesFog()) return;
+        d.environmentalStart = fogStart(d.environmentalStart, d.environmentalEnd);
+        d.environmentalEnd = fogEnd(d.environmentalEnd);
+        d.renderDistanceStart = fogStart(d.renderDistanceStart, d.renderDistanceEnd);
+        d.renderDistanceEnd = fogEnd(d.renderDistanceEnd);
+        d.skyEnd = skyFog(d.skyEnd);
+        d.cloudEnd = skyFog(d.cloudEnd);
     }
 //#else
-//$     public static net.minecraft.client.renderer.FogParameters scaleFog(net.minecraft.client.renderer.FogParameters d) {
-//$         if (!active()) return d;
-//$         float f = instance.fog.get();
-//$         var mc = Minecraft.getInstance();
-//$         if (f == 1f || mc.player == null || mc.player.isUnderWater() || mc.player.isInLava()) return d;
-//$         float k = f <= 0.01f ? 40f : 1f / f;
-//$         // dense fog begins at the eye, the way the newest game mixes it
-//$         if (f > 1f) return new net.minecraft.client.renderer.FogParameters(0, d.end() * k,
-//$                 com.mojang.blaze3d.shaders.FogShape.SPHERE, d.red(), d.green(), d.blue(), d.alpha());
-//$         return new net.minecraft.client.renderer.FogParameters(d.start() * k, d.end() * k, d.shape(),
-//$                 d.red(), d.green(), d.blue(), d.alpha());
+//$     public static net.minecraft.client.renderer.FogParameters scaleFog(net.minecraft.client.renderer.FogParameters d, boolean sky) {
+//$         if (!changesFog()) return d;
+//$         return new net.minecraft.client.renderer.FogParameters(sky ? skyFog(d.start()) : fogStart(d.start(), d.end()),
+//$                 sky ? skyFog(d.end()) : fogEnd(d.end()), d.shape(), d.red(), d.green(), d.blue(), d.alpha());
 //$     }
 //#endif
 }

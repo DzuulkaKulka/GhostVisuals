@@ -7,10 +7,10 @@ A client-side **Fabric** mod for **Minecraft 26.2, 1.21.11 and 1.21.4** (one jar
 ## Features
 
 - **Main Menu**: a Liquid Glass title screen with living backgrounds (blurred album art, accent color or one of 12 moving landscapes), a mini music player, a card that takes you back to your last server or world, its own Singleplayer and Multiplayer pages with four layouts (tiles, list, cards, small tiles), search, sorting, pinning and drag to reorder, server details on hover, a reconnect button, synced song lyrics, glass versions of the server edit, direct connection, delete, connecting and disconnect screens, quick access to ViaFabricPlus, vProxyManager and In-Game Account Switcher when installed, and a button on the classic title screen to switch back.
-- **Liquid Glass GUI**: translucent, blurred, animated menus and widgets.
+- **Liquid Glass GUI**: translucent, blurred, animated menus and widgets. In Appearance you pick the accent color, the background (solid, blur or glass) and the layout: the category bar at the bottom, top, left or right, names under its icons, 2 to 4 modules in a row, the page the menu opens on, corner roundness and how dark the game gets behind.
 - **HUD editor**: drag, hide and reset every element. Includes a Dynamic Island (media, notifications, boss bar handling), notification cards, Armor HUD, Enemy HUD, a glass hotbar, inventory and scoreboard, keystrokes with CPS and more.
 - **Windows and Linux**: the music on the island, the lyrics and the Discord status work on both. On Linux players are read over MPRIS (Spotify, VLC, browsers and others), no extra programs needed. Flatpak or Snap versions may block access to their data.
-- **Ambience**: 12 photographic, moving skies, fog, darkness, weather and time of day (visual only).
+- **Ambience**: 12 photographic, moving skies, fog (an even 0 to 100% scale), darkness, weather and time of day (visual only).
 - **Lyrics**: synced song lyrics in the HUD, plus **Lyrics 3D** that places lyrics in the world around you with animations.
 - **Particles**: configurable particle types and amounts for the map, walking, jumping and hitting.
 - **ViewModel and Swing**: hand/item position and custom sword swing animations.
@@ -18,7 +18,7 @@ A client-side **Fabric** mod for **Minecraft 26.2, 1.21.11 and 1.21.4** (one jar
 - **Safe Mode**: on by default and back on when you join a different server. It blocks modules that could be considered an unfair advantage on servers. Each of them keeps its own record, shown under its name, of being switched on since the game started.
 - **Skin Changer**: custom skin and capes (including transparent ones), visible only to you.
 - **Name Changer**: shows a different nickname for you on your screen.
-- **Kill Effects**: what happens to players you see die: a glowing angel, lightning, a ghost, a ragdoll or a blocky chess bishop that flies in from afar and knocks them into a ragdoll.
+- **Kill Effects**: what happens to players you see die: a glowing angel, lightning, a ghost, a ragdoll or a blocky chess bishop that flies in from afar and knocks them into a ragdoll, or Tung Tung Tung Sahur, who runs up and bats them away.
 - **KnifeChanger**: your sword looks and moves like a karambit, a butterfly knife or an M9 Bayonet, with your own skin on the hand, 11 styles, and draw, inspect and attack sounds.
 - **Hit Sounds**: separate sounds for hits, crits and sweeps, with custom `.ogg` support.
 - **Fake Player**: a client-side dummy to practise on.
@@ -26,7 +26,8 @@ A client-side **Fabric** mod for **Minecraft 26.2, 1.21.11 and 1.21.4** (one jar
 - **Game Font**: changes the font of the whole game to Inter, Jakarta or your own `.ttf` or `.otf` file from `config/astravisuals/fonts`. Letters the font lacks and server icons stay from Minecraft.
 - **Combat and Scoreboard**: combat timer next to the Dynamic Island, read from the action bar, the boss bar or the chat of the server (Polish and English), and a glass scoreboard.
 - **GhostVisuals online**: a small ghost next to the nicks of other GhostVisuals players, above the head and in the player list, plus the player counter on the website. The game asks once; nothing is sent until you agree, and the switch is in the menu (three dots). It sends a hash of your player ID and of the IDs of nearby players, never nicks or the server address.
-- **Configs**: named sets of all your settings with auto save, renaming, and 8-character codes to share them with friends.
+- **Configs**: named sets of all your settings with auto save, renaming, and 8-character codes to share them with friends. An imported config keeps the name its author gave it.
+- **Chat commands**: `,ghostvisuals` (or `,gv`) with Tab hints. `config list/load/unload/save/create/delete/share/import`, `menu`, `hud`, `look`, `color`, `bar`, `scale`, `fog`, `safemode` and `online`. They are handled in your game and never sent to the server; `,gv help` lists them.
 
 ## Requirements
 
@@ -60,8 +61,9 @@ Building needs Java 25. The jar in `build/libs/` works on every supported Minecr
 
 - Karambit: [model by Yukio (Sketchfab)](https://sketchfab.com/3d-models/karambit-cs2-reference-73735690ee6347c08df1484f258745d8), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified.
 - M9 Bayonet: [model by lokeig (Sketchfab)](https://sketchfab.com/3d-models/m9-bayonet-0abbb362974247478e99fefdea086cea), [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), modified. Noncommercial use only.
+- Tung Tung Tung Sahur: 3D model used with the permission of its owner.
 - Menu photos enlarged with [4xBHI_dat2_real by Philip Hofmann](https://github.com/Phhofm/models/releases/tag/4xBHI_dat2_real), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The third-party models listed in Credits keep their own licenses. The files in `src/main/resources/assets/m9` are CC BY-NC 4.0, not MIT.
+MIT, see [LICENSE](LICENSE). The third-party models listed in Credits keep their own licenses. The files in `src/main/resources/assets/m9` are CC BY-NC 4.0, not MIT. The model in `assets/astravisuals/sahur` is used with permission and is not covered by the MIT license.

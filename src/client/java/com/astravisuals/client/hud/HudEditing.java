@@ -419,7 +419,7 @@ public final class HudEditing {
                     adjusting=n;
                     sliding=true;
                     sliderTo(mx);
-                } else n.set(n.get()+dir*n.stepValue());
+                } else n.nudge(dir);
             }
             resize(sw,sh);
             menuY=Math.min(menuY,Math.max(5,sh-menuHeight()-5));
@@ -660,7 +660,7 @@ public final class HudEditing {
             List<Setting> shown=shownOptions();
             int i=first+(int)((my-menuY-HEADER)/ROW);
             if(shown.size()>capacity) first=Math.clamp(first-dir,0,shown.size()-capacity);
-            else if(i<shown.size() && shown.get(i) instanceof NumberSetting n) n.set(n.get()+dir*n.stepValue());
+            else if(i<shown.size() && shown.get(i) instanceof NumberSetting n) n.nudge(dir);
         }
         return true;
     }

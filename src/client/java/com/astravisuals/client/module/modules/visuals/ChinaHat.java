@@ -24,9 +24,9 @@ public final class ChinaHat extends Module {
     private final ModeSetting style = add(new ModeSetting("Style", new String[]{"Glass", "Straw", "Neon", "Galaxy"}, GLASS));
     private final ColorSetting color = add(new ColorSetting("Color"));
     private final ColorSetting second = add(new ColorSetting("Second color").showWhen(() -> style.getIndex() != STRAW));
-    private final NumberSetting radius = add(new NumberSetting("Width", 0.62f, 0.35f, 1.1f, 0.01f));
-    private final NumberSetting height = add(new NumberSetting("Height", 0.28f, 0.08f, 0.6f, 0.01f));
-    private final NumberSetting opacity = add(new NumberSetting("Opacity", 0.55f, 0.15f, 1f, 0.05f).showWhen(() -> style.getIndex() != STRAW));
+    private final NumberSetting radius = add(new NumberSetting("Width", 0.62f, 0.35f, 1.1f, 0.01f).asPercent());
+    private final NumberSetting height = add(new NumberSetting("Height", 0.28f, 0.08f, 0.6f, 0.01f).asPercent());
+    private final NumberSetting opacity = add(new NumberSetting("Opacity", 0.55f, 0.15f, 1f, 0.05f).asPercent().showWhen(() -> style.getIndex() != STRAW));
     private final BooleanSetting sparks = add(new BooleanSetting("Sparks", true).showWhen(() -> style.getIndex() != STRAW));
     private final BooleanSetting others = add(new BooleanSetting("On other players", false));
 

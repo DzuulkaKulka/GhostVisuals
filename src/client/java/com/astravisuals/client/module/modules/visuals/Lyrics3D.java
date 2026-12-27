@@ -20,12 +20,12 @@ import java.util.Random;
 /** Lyrics hung in the air in front of the player: short phrases appear one by one in different places. */
 public final class Lyrics3D extends Module {
     private final NumberSetting height = add(new NumberSetting("Height", 2, -20, 30, 1, "°"));
-    private final NumberSetting size = add(new NumberSetting("Size", 100, 40, 200, 5, "%"));
-    private final NumberSetting spread = add(new NumberSetting("Spread", 100, 40, 160, 5, "%"));
+    private final NumberSetting size = add(new NumberSetting("Size", 100, 40, 200, 5, "%").asPercent(100f));
+    private final NumberSetting spread = add(new NumberSetting("Spread", 100, 40, 160, 5, "%").asPercent(100f));
     private final NumberSetting fade = add(new NumberSetting("Transition", 600, 200, 1200, 20, " ms"));
     private final ModeSetting anim = add(new ModeSetting("Animation", new String[]{"Off", "Float", "Pop", "Float + Pop"}, 3));
     private final ModeSetting exit = add(new ModeSetting("Exit", new String[]{"Fade", "Letters fall"}, 1));
-    private final NumberSetting motion = add(new NumberSetting("Motion", 100, 20, 200, 10, "%"));
+    private final NumberSetting motion = add(new NumberSetting("Motion", 100, 20, 200, 10, "%").asPercent(100f));
     private final BooleanSetting accentWords = add(new BooleanSetting("Accent words", true));
 
     private static final float[] SLOT_AZ = {-13f, 11f, -3f};

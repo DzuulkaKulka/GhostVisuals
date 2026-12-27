@@ -1,6 +1,5 @@
 package com.astravisuals.client.gui;
 
-import com.astravisuals.client.hud.HudStyle;
 import com.astravisuals.client.online.GhostOnline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -13,7 +12,7 @@ import org.lwjgl.glfw.GLFW;
 
 /** Asked once, in the main menu: may the mod talk to the website? Until the answer nothing is sent. */
 public class OnlineChoiceScreen extends Screen {
-    private static final int INK = 0xFFFAFAFA, TEXT = 0xFFC9CCD4, MUTED = 0xFFB2B5BE;
+    private static final int INK = 0xFFFAFAFA, TEXT = 0xFFF4F6FC, MUTED = 0xFFE0E5F0;
     private static final int W = 320, H = 164, BUTTON_W = 142, BUTTON_H = 24;
 
     private final Screen parent;
@@ -42,15 +41,21 @@ public class OnlineChoiceScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         MenuBackground.draw(ctx, width, height, MenuOptions.background().getIndex());
-        ctx.fill(0, 0, width, height, 0x66000000);
+        ctx.fill(0, 0, width, height, 0x42030812);
         ctx.nextStratum();
         ctx.blurBeforeThisStratum();
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
-        RenderUtils.shadow(ctx, px, py, W, H, 14f, 24, 0x000000, 0.55f);
-        HudStyle.surface(ctx, px, py, W, H, 14f, 0xF7131316, 1f);
+        RenderUtils.shadow(ctx, px, py, W, H, 17f, 18, 0x030916, .36f);
+        // Sample only the menu landscape. Keep the consent text legible over snow and bright skies.
+        if (GlassBackdrop.ready()) {
+            Glass.menu(ctx, px, py, W, H, 17f, Glass.tint(.65f), 1f, 18f, 15f);
+        } else {
+            RenderUtils.rounded(ctx, px, py, W, H, 17f, 0xDC101522);
+        }
+        RenderUtils.border(ctx, px, py, W, H, 17f, 0x54FFFFFF, .65f);
         text(ctx, MenuText.tr("Włączyć GhostVisuals online?", "Turn on GhostVisuals online?"), py + 20, INK, 15f);
         String[] lines = {
                 MenuText.tr("Ty i inni gracze z tym modem zobaczycie duszka przy nickach,", "You and other players with this mod see a ghost by your nicks,"),
@@ -85,7 +90,12 @@ public class OnlineChoiceScreen extends Screen {
 
     /** Both answers look the same on purpose. */
     private void button(GuiGraphicsExtractor ctx, String label, int x, int mx, int my) {
-        RenderUtils.rounded(ctx, x, buttonY(), BUTTON_W, BUTTON_H, 7f, in(mx, my, x) ? 0x48FFFFFF : 0x22FFFFFF);
+        boolean hover = in(mx, my, x);
+        if (GlassBackdrop.ready()) {
+            Glass.menu(ctx, x, buttonY(), BUTTON_W, BUTTON_H, 11f, Glass.tint(.70f), 1f, 12f, 5f);
+        }
+        RenderUtils.rounded(ctx, x, buttonY(), BUTTON_W, BUTTON_H, 11f, hover ? 0x36FFFFFF : 0x17FFFFFF);
+        RenderUtils.border(ctx, x, buttonY(), BUTTON_W, BUTTON_H, 11f, hover ? 0xBCFFFFFF : 0x60FFFFFF, .65f);
         RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, label, x + BUTTON_W / 2f, buttonY() + BUTTON_H / 2f, INK, 1f);
     }
 

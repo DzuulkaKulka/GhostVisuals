@@ -39,7 +39,7 @@ public class KnifeModule extends Module {
         super("KnifeChanger", "Your sword looks and moves like a karambit, a butterfly knife or an M9 Bayonet", Category.VISUALS);
         knife = add(new ModeSetting("Nóż", new String[] {"Karambit", "Butterfly", "M9 Bayonet"}, KARAMBIT));
         style = add(new ModeSetting("Styl", STYLES, 0));
-        volume = add(new NumberSetting("Głośność", 1f, 0f, 1f, 0.05f));
+        volume = add(new NumberSetting("Głośność", 1f, 0f, 1f, 0.05f).asPercent());
         inspect = add(new KeySetting("Oglądanie noża", GLFW.GLFW_KEY_V));
         cancel = add(new KeySetting("Anuluj animację", GLFW.GLFW_KEY_R));
         closeOpen = add(new KeySetting("Zamknij / otwórz", GLFW.GLFW_KEY_G).showWhen(() -> knife.getIndex() == BUTTERFLY));

@@ -18,7 +18,7 @@ public final class GlassOptics {
     private int packed;
 
     private NumberSetting percent(String name, int value, int min, int max) {
-        return new NumberSetting(name, value, min, max, 5, "%");
+        return new NumberSetting(name, value, min, max, 5, "%").asPercent();
     }
 
     private GlassOptics() {}

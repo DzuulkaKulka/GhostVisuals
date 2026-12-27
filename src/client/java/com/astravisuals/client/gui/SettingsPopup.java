@@ -29,6 +29,21 @@ public class SettingsPopup {
     private static final String[] BACKGROUNDS = {"Solid", "Blur", "Liquid Glass"};
     private static final String[] ROWS = {"Animations", "Toggle sound", "Song lyrics", "Discord status", "Main menu"};
 
+    // the second page: where things sit in the menu
+    private static final float TAB_W = 68f, TAB_H = 26f, TAB_Y = 17f;
+    private static final String[] TABS = {"Look", "Layout"};
+    private static final float BAR_Y = 84f, NAMES_Y = 124f, COLS_Y = 188f, START_Y = 254f, CORNERS_Y = 326f, DIM_Y = 378f;
+    private static final String[] BARS = {"Bottom", "Top", "Left", "Right"}, COLUMNS = {"2", "3", "4"},
+            PAGES = {"Home", "All modules", "Last page"};
+    private static final int CORNERS = 100, DIM = 101;
+    private int tab;
+    private long sectionNanos;
+    private final Animation tabPos = new Animation(0f);
+    private final Animation barPos = new Animation(Theme.bar()), columnPos = new Animation(Theme.columns() - 2),
+            pagePos = new Animation(Theme.startPage()), namesKnob = new Animation(Theme.barNames() ? 1f : 0f);
+
+    private float tabsX() { return x + W - PAD - 34f - TAB_W * 2f; }
+
     private float progress;
     private long frameNanos;
     private float zoom = 1f, pivotX, pivotY;
@@ -48,7 +63,7 @@ public class SettingsPopup {
 
     private boolean open;
     private long openedNanos;
-    private int dragging = -1; // 0 hue, 1 volume, 2 interface scale
+    private int dragging = -1; // 0 hue, 1 volume, 2 interface scale, 3 and up glass
     private float pendingScale = -1f;
     private float volume = 1f;
 
@@ -68,7 +83,7 @@ public class SettingsPopup {
             return;
         }
         open = true;
-        openedNanos = frameNanos = System.nanoTime();
+        openedNanos = sectionNanos = frameNanos = System.nanoTime();
         Minecraft mc = Minecraft.getInstance();
         if (mc.options != null) {
             volume = (float) (double) mc.options.getSoundSourceOptionInstance(SoundSource.MASTER).get();
@@ -143,8 +158,88 @@ public class SettingsPopup {
         RenderUtils.dot(ctx, cx, cy, 13f, col(Theme.mix(0x14FFFFFF, 0x30FFFFFF, hv), al));
         RenderUtils.lucide(ctx, Msdf.CROSS, cx, cy, 13f, col(INK, al));
 
+        // ── pages ──
+        float tx0 = tabsX() + ox, at = tabPos.update(tab, dt, 20f);
+        RenderUtils.rounded(ctx, tx0, y + TAB_Y, TAB_W * 2f, TAB_H, TAB_H / 2f, col(0x20FFFFFF, al));
+        RenderUtils.rounded(ctx, tx0 + 2f + at * TAB_W, y + TAB_Y + 2f, TAB_W - 4f, TAB_H - 4f, TAB_H / 2f - 2f, col(Theme.highlight(), al));
+        for (int i = 0; i < 2; i++) {
+            float near = clamp(1f - Math.abs(at - i));
+            RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, TABS[i], tx0 + TAB_W * (i + 0.5f), y + TAB_Y + TAB_H / 2f,
+                    col(Theme.mix(INK, Theme.isMono() ? 0xFF101012 : Theme.onAccent(), near), al), 11.5f / 11f);
+        }
+        if (tab == 1) layoutPage(ctx, a, dt);
+        else lookPage(ctx, a, dt, mx, my);
+
+        e = section(9);
+        al = a * e;
+        ox = (1f - e) * 26f;
+        float rv = resetHover.update(over(mx, my, x + PAD, y + RESET_Y, trackW(), RESET_H) ? 1f : 0f, dt, 22f);
+        RenderUtils.rounded(ctx, trackX() + ox, y + RESET_Y, trackW(), RESET_H, RESET_H / 2f,
+                col(Theme.mix(0x12FFFFFF, 0x26FFFFFF, rv), al));
+        RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, "Restore default look", x + W / 2f + ox, y + RESET_Y + RESET_H / 2f,
+                col(INK, al), 12f / 11f);
+        pose.popMatrix();
+    }
+
+    private void layoutPage(GuiGraphicsExtractor ctx, float a, float dt) {
+        float e = section(1), al = a * e, ox = (1f - e) * 26f;
+        label(ctx, "Category bar", y + BAR_Y - 14f, ox, al);
+        choice(ctx, BARS, barPos.update(Theme.bar(), dt, 20f), y + BAR_Y, ox, al);
+        e = section(2);
+        al = a * e;
+        ox = (1f - e) * 26f;
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, "Names under icons", trackX() + ox, y + NAMES_Y + ROW_H / 2f, col(INK, al), 12.5f / 11f);
+        toggle(ctx, namesKnob.update(Theme.barNames() ? 1f : 0f, dt, 18f), y + NAMES_Y + ROW_H / 2f, ox, al);
+        e = section(3);
+        al = a * e;
+        ox = (1f - e) * 26f;
+        label(ctx, "Module cards in a row", y + COLS_Y - 14f, ox, al);
+        choice(ctx, COLUMNS, columnPos.update(Theme.columns() - 2, dt, 20f), y + COLS_Y, ox, al);
+        e = section(4);
+        al = a * e;
+        ox = (1f - e) * 26f;
+        label(ctx, "Open the menu on", y + START_Y - 14f, ox, al);
+        choice(ctx, PAGES, pagePos.update(Theme.startPage(), dt, 20f), y + START_Y, ox, al);
+        e = section(5);
+        al = a * e;
+        ox = (1f - e) * 26f;
+        label(ctx, "Rounded corners", y + CORNERS_Y - 16f, ox, al);
+        value(ctx, Theme.corners() + "%", y + CORNERS_Y - 16f, ox, al);
+        slider(ctx, y + CORNERS_Y, Theme.corners() / 100f, ox, al);
+        e = section(6);
+        al = a * e;
+        ox = (1f - e) * 26f;
+        label(ctx, "Darken the game behind", y + DIM_Y - 16f, ox, al);
+        value(ctx, Theme.dim() + "%", y + DIM_Y - 16f, ox, al);
+        slider(ctx, y + DIM_Y, Theme.dim() / 100f, ox, al);
+    }
+
+    /** A row of equal choices with a pill on the picked one. */
+    private void choice(GuiGraphicsExtractor ctx, String[] names, float pos, float cy, float ox, float a) {
+        float each = (trackW() - 6f) / names.length, start = trackX() + ox + 3f;
+        RenderUtils.rounded(ctx, start - 3f, cy, trackW(), SEG_H, 15f, col(0x20FFFFFF, a));
+        RenderUtils.rounded(ctx, start + pos * each, cy + 3f, each, 24f, 12f, col(Theme.highlight(), a));
+        for (int i = 0; i < names.length; i++) {
+            int ink = Theme.mix(INK, Theme.isMono() ? 0xFF101012 : Theme.onAccent(), clamp(1f - Math.abs(pos - i)));
+            RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, names[i], start + each * (i + 0.5f), cy + 15f, col(ink, a), 1f);
+        }
+    }
+
+    private int choiceAt(String[] names, float mx) {
+        return Math.max(0, Math.min(names.length - 1, (int) ((mx - trackX() - 3f) / ((trackW() - 6f) / names.length))));
+    }
+
+    private void toggle(GuiGraphicsExtractor ctx, float t, float mid, float ox, float a) {
+        float tx = x + W - PAD - 36f + ox;
+        RenderUtils.rounded(ctx, tx, mid - 10f, 36f, 20f, 10f, col(Theme.mix(0x3DFFFFFF, Theme.highlight(), t), a));
+        int dot = Theme.mix(INK, Theme.isMono() ? 0xFF171717 : Theme.onAccent(), t);
+        RenderUtils.dot(ctx, tx + 10f + 16f * t, mid, 7.5f, col(dot, a));
+    }
+
+    private void lookPage(GuiGraphicsExtractor ctx, float a, float dt, float mx, float my) {
+        float e, al, ox;
         // ── accent colour ──
-        e = entrance(1);
+        e = section(1);
         al = a * e;
         ox = (1f - e) * 26f;
         label(ctx, "Accent color", y + 68f, ox, al);
@@ -155,7 +250,7 @@ public class SettingsPopup {
             boolean current = isCurrent(preset);
             boolean hover = Math.abs(mx - sx) <= SWATCH_R + 4f && Math.abs(my - sy) <= SWATCH_R + 4f;
             float t = swatches[i].update(current ? 1f : hover ? 0.45f : 0f, dt, 18f);
-            float pop = a * Animation.easeOutCubic(clamp((since() - 65f - i * 21f) / 250f));
+            float pop = a * Animation.easeOutCubic(clamp((sinceSection() - 65f - i * 21f) / 250f));
             float r = SWATCH_R * (0.6f + 0.4f * pop) + t * 1.5f;
             RenderUtils.dot(ctx, sx + ox, sy, r, col(preset.color(), pop));
             if (current) {
@@ -167,7 +262,7 @@ public class SettingsPopup {
         float hy = y + HUE_Y;
         float left = trackX() + ox + HUE_INSET;
         float span = trackW() - 2f*HUE_INSET;
-        float reveal = entrance(2);
+        float reveal = section(2);
         // Only the two external caps are round. Adjacent gradients share their boundary.
         RenderUtils.dot(ctx,left,hy,5f,col(Theme.hsl(0f,.72f,.65f),al*reveal));
         RenderUtils.dot(ctx,left+span,hy,5f,col(Theme.hsl(359f,.72f,.65f),al*reveal));
@@ -179,7 +274,7 @@ public class SettingsPopup {
         }
         if (!Theme.isMono()) knob(ctx,left+span*clamp(Theme.getAccentHue()/359f),hy,Theme.accent(),al*reveal);
 
-        e = entrance(2);
+        e = section(2);
         al = a * e;
         ox = (1f - e) * 26f;
         label(ctx, "Background", y + SEG_Y - 14f, ox, al);
@@ -210,7 +305,7 @@ public class SettingsPopup {
                 slider(ctx,rowY,control.percent(),gx-x,al);
             }
         }
-        e = entrance(3);
+        e = section(3);
         al = a * e;
         ox = (1f - e) * 26f;
         float scale = pendingScale >= 0f ? pendingScale : Theme.guiScale();
@@ -224,7 +319,7 @@ public class SettingsPopup {
         // ── switches ──
         boolean[] on = {Theme.guiAnimations(), Theme.toggleSounds(), Theme.lyrics(), Theme.discordStatus(), MenuOptions.enabled()};
         for (int i = 0; i < ROWS.length; i++) {
-            e = entrance(4 + i);
+            e = section(4 + i);
             al = a * e;
             ox = (1f - e) * 26f;
             float ry = y + ROW_Y + i * ROW_H;
@@ -235,30 +330,29 @@ public class SettingsPopup {
                         trackX() + ox, mid + 10f, col(MUTED, al), 9.5f / 11f);
             }
             float t = knobs[i].update(on[i] ? 1f : 0f, dt, 18f);
-            float tx = x + W - PAD - 36f + ox;
-            RenderUtils.rounded(ctx, tx, mid - 10f, 36f, 20f, 10f, col(Theme.mix(0x3DFFFFFF, Theme.highlight(), t), al));
-            int dot = Theme.mix(INK, Theme.isMono() ? 0xFF171717 : Theme.onAccent(), t);
-            RenderUtils.dot(ctx, tx + 10f + 16f * t, mid, 7.5f, col(dot, al));
+            toggle(ctx, t, mid, ox, al);
         }
-
-        e = entrance(9);
-        al = a * e;
-        ox = (1f - e) * 26f;
-        float rv = resetHover.update(over(mx, my, x + PAD, y + RESET_Y, trackW(), RESET_H) ? 1f : 0f, dt, 22f);
-        RenderUtils.rounded(ctx, trackX() + ox, y + RESET_Y, trackW(), RESET_H, RESET_H / 2f,
-                col(Theme.mix(0x12FFFFFF, 0x26FFFFFF, rv), al));
-        RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, "Restore default look", x + W / 2f + ox, y + RESET_Y + RESET_H / 2f,
-                col(INK, al), 12f / 11f);
-        pose.popMatrix();
     }
 
     private float since() {
         return Theme.guiAnimations() ? (System.nanoTime() - openedNanos) / 1_000_000f : 10_000f;
     }
 
-    /** 0..1 eased entrance of the n-th section. */
+    private float sinceSection() {
+        return Theme.guiAnimations() ? (System.nanoTime() - sectionNanos) / 1_000_000f : 10_000f;
+    }
+
+    /** 0..1 eased entrance of the n-th part of the sheet; the parts of a page start again when it is picked. */
     private float entrance(int n) {
-        float t = clamp((since() - 40f - n * 38f) / 300f);
+        return eased(since(), n);
+    }
+
+    private float section(int n) {
+        return eased(sinceSection(), n);
+    }
+
+    private static float eased(float since, int n) {
+        float t = clamp((since - 40f - n * 38f) / 300f);
         float u = 1f - t;
         return 1f - u * u * u;
     }
@@ -307,7 +401,7 @@ public class SettingsPopup {
         float screenX = mx;
         mx = localX(mx);
         my = localY(my);
-        if (open && Theme.isGlass() && over(mx,my,opticsX(),y+SEG_Y-18,W,294)) {
+        if (open && tab == 0 && Theme.isGlass() && over(mx,my,opticsX(),y+SEG_Y-18,W,294)) {
             float gy=y+SEG_Y-18;
             if(over(mx,my,opticsX()+W-46,gy+11,32,32)) GlassOptics.current.reset();
             for(int i=0;i<GlassOptics.current.controls.size();i++) {
@@ -323,6 +417,20 @@ public class SettingsPopup {
 
         if (over(mx, my, x + W - PAD - 22f, y + 16f, 28f, 28f)) {
             close();
+            return true;
+        }
+        if (over(mx, my, tabsX(), y + TAB_Y, TAB_W * 2f, TAB_H)) {
+            int page = mx < tabsX() + TAB_W ? 0 : 1;
+            if (page != tab) sectionNanos = System.nanoTime();
+            tab = page;
+            return true;
+        }
+        if (over(mx, my, trackX(), y + RESET_Y, trackW(), RESET_H)) {
+            restore();
+            return true;
+        }
+        if (tab == 1) {
+            layoutClick(mx, my, screenX);
             return true;
         }
         for (int i = 0; i < Theme.PRESETS.length; i++) {
@@ -360,23 +468,43 @@ public class SettingsPopup {
                 return true;
             }
         }
-        if (over(mx, my, trackX(), y + RESET_Y, trackW(), RESET_H)) {
-            Theme.setAccentHue(-1f);
-            Theme.setBackground(2);
-            GlassOptics.current.reset();
-            Theme.setGuiScale(1f);
-            Theme.setGuiAnimations(true);
-            Theme.setToggleSounds(true);
-            Theme.setLyrics(true);
-            Theme.setDiscordStatus(true);
-            MenuOptions.setEnabled(true);
-        }
         return true;
+    }
+
+    private void layoutClick(float mx, float my, float screenX) {
+        if (over(mx, my, trackX(), y + BAR_Y, trackW(), SEG_H)) Theme.setBar(choiceAt(BARS, mx));
+        else if (over(mx, my, trackX(), y + NAMES_Y, trackW(), ROW_H)) Theme.setBarNames(!Theme.barNames());
+        else if (over(mx, my, trackX(), y + COLS_Y, trackW(), SEG_H)) Theme.setColumns(2 + choiceAt(COLUMNS, mx));
+        else if (over(mx, my, trackX(), y + START_Y, trackW(), SEG_H)) Theme.setStartPage(choiceAt(PAGES, mx));
+        else if (mx >= trackX() - 8f && mx <= trackX() + trackW() + 8f) {
+            if (Math.abs(my - y - CORNERS_Y) <= 11f) dragging = CORNERS;
+            else if (Math.abs(my - y - DIM_Y) <= 11f) dragging = DIM;
+            if (dragging >= 0) mouseDragged(screenX);
+        }
+    }
+
+    private static void restore() {
+        Theme.setAccentHue(-1f);
+        Theme.setBackground(2);
+        GlassOptics.current.reset();
+        Theme.setGuiScale(1f);
+        Theme.setGuiAnimations(true);
+        Theme.setToggleSounds(true);
+        Theme.setLyrics(true);
+        Theme.setDiscordStatus(true);
+        MenuOptions.setEnabled(true);
+        Theme.resetLayout();
     }
 
     public boolean mouseDragged(float mx) {
         if (!open || dragging < 0) return false;
         mx = localX(mx);
+        if (dragging >= CORNERS) {
+            int percent = Math.round(clamp((mx - trackX()) / trackW()) * 100f);
+            if (dragging == CORNERS) Theme.setCorners(percent);
+            else Theme.setDim(percent);
+            return true;
+        }
         if (dragging >= 3) {
             GlassOptics.current.controls.get(dragging-3).setPercent(clamp((mx-opticsX()-PAD)/trackW()));
             return true;

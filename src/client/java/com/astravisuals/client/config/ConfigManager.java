@@ -292,8 +292,22 @@ public final class ConfigManager {
         }
     }
 
+    /** The text for a friend: also carries the name, so the config is called the same on the other side. */
+    public static String shareText(String name) {
+        String text = exportText(name);
+        if (text == null || DEFAULT.equals(name)) return text;
+        JsonObject o = JsonParser.parseString(text).getAsJsonObject();
+        o.addProperty("name", name);
+        return PRETTY.toJson(o);
+    }
+
+    private static String sharedName(JsonObject o) {
+        JsonElement e = o.remove("name");
+        return e == null || !e.isJsonPrimitive() ? "" : sanitize(e.getAsString());
+    }
+
     /**
-     * Stores JSON text as a new config named after {@code base} (made unique) and returns the name or null.
+     * Stores JSON text as a new config with the name its author gave it, or else named after {@code base} (made unique) and returns the name or null.
      * It is loaded too, unless that would throw away changes the player has not saved.
      */
     public static String importText(String base, String json) {
@@ -302,7 +316,8 @@ public final class ConfigManager {
             if (!parsed.isJsonObject()) return null;
             JsonObject obj = parsed.getAsJsonObject();
             if (!obj.has("modules") && !obj.has("appearance") && !obj.has("hud")) return null;
-            String name = sanitize(base);
+            String name = sharedName(obj);
+            if (name.isEmpty()) name = sanitize(base);
             if (name.isEmpty()) name = "Imported";
             String unique = name;
             for (int i = 2; Files.exists(file(unique)) || unique.equalsIgnoreCase(DEFAULT); i++) {
@@ -327,7 +342,8 @@ public final class ConfigManager {
         if (raw == null) return "";
         String s = raw.trim().replaceAll("[^A-Za-z0-9 _\\-]", "").replaceAll("\\s+", " ");
         if (s.length() > 24) s = s.substring(0, 24).trim();
-        if (s.toLowerCase(Locale.ROOT).equals(DEFAULT)) return "";
+        // Windows keeps a few names for itself
+        if (s.toLowerCase(Locale.ROOT).matches(DEFAULT + "|con|prn|aux|nul|(com|lpt)\\d")) return "";
         return s;
     }
 
@@ -348,6 +364,12 @@ public final class ConfigManager {
         appearance.addProperty("discord", Theme.discordStatus());
         appearance.addProperty("mainMenu", MenuOptions.enabled());
         appearance.addProperty("menuBackground", MenuOptions.background().getIndex());
+        appearance.addProperty("bar", Theme.bar());
+        appearance.addProperty("barNames", Theme.barNames());
+        appearance.addProperty("columns", Theme.columns());
+        appearance.addProperty("startPage", Theme.startPage());
+        appearance.addProperty("corners", Theme.corners());
+        appearance.addProperty("dim", Theme.dim());
         JsonObject optics = new JsonObject();
         for (NumberSetting n : GlassOptics.current.controls) optics.addProperty(n.getName(), n.get());
         appearance.add("glass2", optics);
@@ -451,6 +473,9 @@ public final class ConfigManager {
                 // "Red on hit" became "Color on hit" when the colour could be picked
                 if (settings != null && name.equals("TargetEffects") && settings.has("Red on hit") && !settings.has("Color on hit"))
                     settings.add("Color on hit", settings.get("Red on hit"));
+                // "Fog" (0 to 3) became "Fog amount" (percent)
+                if (settings != null && name.equals("Ambience") && settings.has("Fog") && !settings.has("Fog amount"))
+                    settings.addProperty("Fog amount", com.astravisuals.client.module.modules.visuals.Sky.fogAmount(number(settings.get("Fog"))));
                 for (Setting setting : module.getSettings()) {
                     value(settings, defSettings, setting.getName(), v -> {
                         if (setting instanceof BooleanSetting b) b.set(v.getAsBoolean());
@@ -488,6 +513,12 @@ public final class ConfigManager {
         value(from, def, "lyrics", v -> Theme.setLyrics(v.getAsBoolean()));
         value(from, def, "discord", v -> Theme.setDiscordStatus(v.getAsBoolean()));
         value(from, def, "guiScale", v -> Theme.setGuiScale(number(v)));
+        value(from, def, "bar", v -> Theme.setBar(v.getAsInt()));
+        value(from, def, "barNames", v -> Theme.setBarNames(v.getAsBoolean()));
+        value(from, def, "columns", v -> Theme.setColumns(v.getAsInt()));
+        value(from, def, "startPage", v -> Theme.setStartPage(v.getAsInt()));
+        value(from, def, "corners", v -> Theme.setCorners(v.getAsInt()));
+        value(from, def, "dim", v -> Theme.setDim(v.getAsInt()));
         // the main menu used to be a module: keep what older configs chose
         JsonObject oldMenu = object(modules, "MainMenu"), oldMenuSettings = object(oldMenu, "settings");
         if (from.has("mainMenu") || oldMenu == null) value(from, def, "mainMenu", v -> MenuOptions.setEnabled(v.getAsBoolean()));

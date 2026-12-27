@@ -40,15 +40,15 @@ public final class Particles extends Module {
 
     private final ColorSetting color = add(new ColorSetting("Color"));
     private final ModeSetting ambientType = add(new ModeSetting("Map type", TYPES, 2));
-    private final NumberSetting ambient = add(new NumberSetting("Map amount", 12, 0, 100, 1, "/s"));
+    private final NumberSetting ambient = add(new NumberSetting("Map amount", 12, 0, 100, 1, "/s").asPercent());
     private final NumberSetting radius = add(new NumberSetting("Map radius", 12, 4, 24, 1, " blocks"));
     private final ModeSetting moveType = add(new ModeSetting("Walking type", TYPES, 0));
-    private final NumberSetting move = add(new NumberSetting("Walking amount", 6, 0, 60, 1, "/s"));
+    private final NumberSetting move = add(new NumberSetting("Walking amount", 6, 0, 60, 1, "/s").asPercent());
     private final ModeSetting jumpType = add(new ModeSetting("Jump type", TYPES, 1));
-    private final NumberSetting jump = add(new NumberSetting("Jump amount", 8, 0, 60, 1));
+    private final NumberSetting jump = add(new NumberSetting("Jump amount", 8, 0, 60, 1).asPercent());
     private final ModeSetting hitType = add(new ModeSetting("Hit type", TYPES, 3));
-    private final NumberSetting hit = add(new NumberSetting("Hit amount", 10, 0, 80, 1));
-    private final NumberSetting size = add(new NumberSetting("Size", 100, 40, 250, 10, "%"));
+    private final NumberSetting hit = add(new NumberSetting("Hit amount", 10, 0, 80, 1).asPercent());
+    private final NumberSetting size = add(new NumberSetting("Size", 100, 40, 250, 10, "%").asPercent(100f));
 
     private static final class P {
         double x, y, z, px, py, pz, vx, vy, vz;

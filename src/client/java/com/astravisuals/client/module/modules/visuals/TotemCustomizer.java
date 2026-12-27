@@ -14,7 +14,7 @@ import net.minecraft.world.item.Items;
 /** Size of the totem that flies across the screen and loudness of its sound. */
 public final class TotemCustomizer extends Module {
     private static TotemCustomizer instance;
-    private final NumberSetting size = add(new NumberSetting("Size on screen", 60f, 0f, 150f, 5f, "%"));
+    private final NumberSetting size = add(new NumberSetting("Size on screen", 60f, 0f, 150f, 5f, "%").asPercent());
     private final NumberSetting volume = add(new NumberSetting("Sound volume", 50f, 0f, 100f, 5f, "%"));
 
     public TotemCustomizer() {

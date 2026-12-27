@@ -16,8 +16,8 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(FogRenderer.class)
 public abstract class FogMixin {
     @ModifyReturnValue(method = "setupFog", at = @At("RETURN"))
-    private static FogParameters astravisuals$fog(FogParameters original, Camera camera) {
-        return astravisuals$clear(camera) ? Sky.scaleFog(original) : original;
+    private static FogParameters astravisuals$fog(FogParameters original, Camera camera, FogRenderer.FogMode mode) {
+        return astravisuals$clear(camera) ? Sky.scaleFog(original, mode == FogRenderer.FogMode.FOG_SKY) : original;
     }
 
     @ModifyReturnValue(method = "computeFogColor", at = @At("RETURN"))

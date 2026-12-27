@@ -29,7 +29,7 @@ import java.util.Map;
  */
 public final class DamageNumbers extends Module {
     private static DamageNumbers instance;
-    private final NumberSetting size = add(new NumberSetting("Size", 1.6f, 1f, 3f, 0.1f, "x"));
+    private final NumberSetting size = add(new NumberSetting("Size", 1.6f, 1f, 3f, 0.1f, "x").asPercent());
     private final ModeSetting unit = add(new ModeSetting("Show as", new String[]{"Health points", "Hearts"}, 0));
 
     private static final class Watch {

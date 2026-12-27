@@ -48,7 +48,7 @@ public final class CloudConfigs {
 
     public static void share(String configName, Consumer<Result> done) {
         if (!gate(SHARE, done)) return;
-        String text = ConfigManager.exportText(configName);
+        String text = ConfigManager.shareText(configName);
         if (text == null) {
             finish(done, new Result("Could not read the config", true, null));
             return;

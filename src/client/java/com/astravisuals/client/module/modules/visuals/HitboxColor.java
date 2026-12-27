@@ -20,7 +20,7 @@ public final class HitboxColor extends Module {
     private static HitboxColor instance;
     private final ColorSetting color = add(new ColorSetting("Color", 0xFF4455));
     private final ModeSetting who = add(new ModeSetting("Show on", new String[]{"Players", "All mobs", "Only F3+B"}, 0));
-    private final NumberSetting thickness = add(new NumberSetting("Thickness", 2f, 1f, 6f, 0.5f));
+    private final NumberSetting thickness = add(new NumberSetting("Thickness", 2f, 1f, 6f, 0.5f).asPercent());
     private final BooleanSetting redOnHit = add(new BooleanSetting("Red on hit", true));
 
     public HitboxColor() {

@@ -41,8 +41,8 @@ public class TargetEffects extends Module {
                     "Helix", "Magic circle", "Lightning", "Vortex"}, RINGS);
     private final ColorSetting tint = new ColorSetting("Color");
     private final ColorSetting second = new ColorSetting("Second color").showWhen(this::glowing);
-    private final NumberSetting size = new NumberSetting("Size", 1f, 0.6f, 1.8f, 0.1f, "x");
-    private final NumberSetting speed = new NumberSetting("Speed", 1f, 0.2f, 3f, 0.1f, "x");
+    private final NumberSetting size = new NumberSetting("Size", 1f, 0.6f, 1.8f, 0.1f, "x").asPercent(1f);
+    private final NumberSetting speed = new NumberSetting("Speed", 1f, 0.2f, 3f, 0.1f, "x").asPercent(1f);
     private final BooleanSetting ground = new BooleanSetting("Ground light", true).showWhen(this::glowing);
     private final BooleanSetting sparks = new BooleanSetting("Sparks", true).showWhen(this::glowing);
     private final BooleanSetting colorOnHit = new BooleanSetting("Color on hit", true);

@@ -19,7 +19,7 @@ public final class Swing extends Module {
             "Block hit", "Heavy bonk", "Roll 360", "From me", "Chop", "Stab", "Sweep", "Whirl", "Custom"};
     private static final int FIRST_KEYFRAME = 7;
     private final ModeSetting style = add(new ModeSetting("Animation", STYLES, 0));
-    private final NumberSetting strength = add(new NumberSetting("Strength", 1f, 0.2f, 2f, 0.05f));
+    private final NumberSetting strength = add(new NumberSetting("Strength", 1f, 0.2f, 2f, 0.05f).asPercent(1f));
     private final NumberSetting ticks = add(new NumberSetting("Duration", 7f, 4f, 16f, 1f, " ticks"));
     private final BooleanSetting blocks = add(new BooleanSetting("Animate on blocks", false));
     private final BooleanSetting holdPose = add(new BooleanSetting("Keep start pose", false));

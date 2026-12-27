@@ -16,9 +16,9 @@ public abstract class Chams extends Module {
             new String[]{"Outline", "Liquid Metal", "Fire", "Ocean", "Lava", "Galaxy"}, 0));
     private final ColorSetting color = add(new ColorSetting("Glow color"));
     private final BooleanSetting outline = add(new BooleanSetting("Outline bloom", true));
-    private final NumberSetting size = add(new NumberSetting("Glow size", 1f, 0.3f, 2.5f, 0.1f, "x"));
-    private final NumberSetting trail = add(new NumberSetting("Trail", 0.8f, 0f, 1f, 0.05f));
-    private final NumberSetting fill = add(new NumberSetting("Fill", 0.9f, 0f, 1f, 0.05f));
+    private final NumberSetting size = add(new NumberSetting("Glow size", 1f, 0.3f, 2.5f, 0.1f, "x").asPercent(1f));
+    private final NumberSetting trail = add(new NumberSetting("Trail", 0.8f, 0f, 1f, 0.05f).asPercent());
+    private final NumberSetting fill = add(new NumberSetting("Fill", 0.9f, 0f, 1f, 0.05f).asPercent());
 
     protected Chams(String name, String description) {
         super(name, description, Category.VISUALS);

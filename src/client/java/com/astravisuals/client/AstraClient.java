@@ -68,6 +68,7 @@ public class AstraClient implements ClientModInitializer {
         registerChatControls();
         com.astravisuals.client.discord.DiscordPresence.start();
         com.astravisuals.client.online.GhostOnline.start();
+        com.astravisuals.client.command.GhostCommands.register();
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (!overlay) com.astravisuals.client.hud.Combat.chat(message.getString());
         });
@@ -93,6 +94,7 @@ public class AstraClient implements ClientModInitializer {
 
             com.astravisuals.client.gui.GhostMenuScreen.tick(client);
             com.astravisuals.client.gui.OnlineChoiceScreen.tick(client);
+            com.astravisuals.client.command.GhostCommands.tick(client);
             com.astravisuals.client.config.ConfigManager.tick();
             com.astravisuals.client.discord.DiscordPresence.tick(client);
             ModuleManager.getInstance().onTick();
