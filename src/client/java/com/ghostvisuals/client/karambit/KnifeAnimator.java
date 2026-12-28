@@ -149,7 +149,7 @@ public final class KnifeAnimator {
 	}
 
 	/**
-	 * Both arms take the shortest way. The knife goes with the right one, only its place in that hand is blended. First it finishes its turn on the
+	 * The arm takes the shortest way. The knife goes with it, only its place in the hand is blended. First it finishes its turn on the
 	 * finger beside the open palm, in its own direction when an animation is cancelled, otherwise the short way. Only then does the hand close
 	 * around the handle: the ring goes along the palm to the side of the thumb and then in, so the blade and the ring never pass through the arm.
 	 */
@@ -161,7 +161,6 @@ public final class KnifeAnimator {
 		Matrix4f inHand0 = matrix(from, arm).invert().mul(matrix(from, 0));
 		Matrix4f inHand1 = matrix(to, arm).invert().mul(matrix(to, 0));
 		blend(from, to, arm, a);
-		blend(from, to, KnifeModel.index("arm2") * 6, a);
 		Vector3f start = inHand0.getTranslation(new Vector3f());
 		Vector3f place = start.lerp(inHand1.getTranslation(new Vector3f()), Math.min(1.0F, 2 * close), new Vector3f());
 		place.x = start.x + (inHand1.m30() - start.x) * Math.max(0.0F, 2 * close - 1);

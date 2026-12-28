@@ -32,7 +32,7 @@ A client-side **Fabric** mod for **Minecraft 26.2, 1.21.11 and 1.21.4** (one jar
 - **Combat and Scoreboard**: combat timer next to the Dynamic Island, read from the action bar, the boss bar or the chat of the server (Polish and English), and a glass scoreboard.
 - **GhostVisuals online**: a small ghost next to the nicks of other GhostVisuals players, above the head and in the player list, plus the player counter on the website. The game asks once; nothing is sent until you agree, and the switch is in the menu (three dots). It sends a hash of your player ID and of the IDs of nearby players, never nicks or the server address.
 - **Configs**: named sets of all your settings with auto save, renaming, and 8-character codes to share them with friends. An imported config keeps the name its author gave it.
-- **Chat commands**: `,ghostvisuals` (or `,gv`) with Tab hints. `config list/load/unload/save/create/delete/share/import`, `menu`, `hud`, `look`, `color`, `bar`, `scale`, `fog`, `safemode` and `online`. They are handled in your game and never sent to the server; `,gv help` lists them.
+- **Chat commands**: `,ghostvisuals` (or `,gv`) with Tab hints. `config list/load/unload/save/create/delete/share/import`, `menu`, `hud`, `look`, `color`, `bar`, `scale`, `fog`, `bossbar`, `safemode` and `online`. They are handled in your game and never sent to the server; `,gv help` lists them.
 
 ## Download
 

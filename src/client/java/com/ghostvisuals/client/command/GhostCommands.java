@@ -7,6 +7,7 @@ import com.ghostvisuals.client.config.ConfigManager;
 import com.ghostvisuals.client.gui.ClickGuiScreen;
 import com.ghostvisuals.client.gui.HudEditorScreen;
 import com.ghostvisuals.client.gui.Theme;
+import com.ghostvisuals.client.hud.BossBars;
 import com.ghostvisuals.client.module.Module;
 import com.ghostvisuals.client.module.ModuleManager;
 import com.ghostvisuals.client.module.SafeMode;
@@ -49,11 +50,12 @@ public final class GhostCommands {
             {"bar <bottom|top|left|right>", "category bar"},
             {"scale <70-130>", "menu size"},
             {"fog <0-100>", "fog of Ambience"},
+            {"bossbar <on|off>", "server boss bars, only for you"},
             {"safemode <on|off>", "block the risky modules"},
             {"online <on|off>", "icons by nicks"}};
 
     private static final List<String> CONFIG = List.of("list", "load", "unload", "save", "create", "delete", "share", "import");
-    private static final List<String> MAIN = List.of("help", "config", "menu", "hud", "look", "color", "bar", "scale", "fog", "safemode", "online");
+    private static final List<String> MAIN = List.of("help", "config", "menu", "hud", "look", "color", "bar", "scale", "fog", "bossbar", "safemode", "online");
     private static final List<String> NAMED = List.of("load", "delete", "share");
     private static final List<String> LOOKS = List.of("solid", "blur", "glass"), SIDES = List.of("bottom", "top", "left", "right"),
             SWITCH = List.of("on", "off");
@@ -122,6 +124,7 @@ public final class GhostCommands {
                 changed(Lang.t("Menu size: ") + v + "%");
             });
             case "fog" -> number("fog", rest, 0, 100, GhostCommands::fog);
+            case "bossbar" -> pick("bossbar", SWITCH, rest, i -> bossBars(i == 0));
             case "safemode" -> pick("safemode", SWITCH, rest, i -> safeMode(i == 0));
             case "online" -> pick("online", SWITCH, rest, i -> {
                 GhostOnline.set(i == 0);
@@ -247,6 +250,13 @@ public final class GhostCommands {
         }
     }
 
+    private static void bossBars(boolean on) {
+        Theme.setBossBars(on);
+        if (!on) changed(Lang.t("Server boss bars are hidden, only for you"));
+        else changed(Lang.t("Server boss bars are visible")
+                + (BossBars.mode == BossBars.HIDE_BARS ? Lang.t(". The island still hides them, change Bossbar in its settings") : ""));
+    }
+
     private static void fog(int percent) {
         for (Module module : ModuleManager.getInstance().getModules()) {
             if (!module.getName().equals("Ambience")) continue;
@@ -342,7 +352,7 @@ public final class GhostCommands {
             case "look": return matching(second + 1, rest, LOOKS);
             case "bar": return matching(second + 1, rest, SIDES);
             case "color": return matching(second + 1, rest, colors());
-            case "safemode", "online": return matching(second + 1, rest, SWITCH);
+            case "bossbar", "safemode", "online": return matching(second + 1, rest, SWITCH);
             case "scale": return matching(second + 1, rest, List.of("70", "80", "90", "100", "110", "120", "130"));
             case "fog": return matching(second + 1, rest, List.of("0", "25", "50", "75", "100"));
             case "config", "configs": break;

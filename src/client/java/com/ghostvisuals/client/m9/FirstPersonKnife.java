@@ -34,9 +34,7 @@ public final class FirstPersonKnife {
 		// the vanilla lowering is only wanted while the knife is being put away: taking it out is the draw animation
 		boolean leaving = !mainHand || !M9Module.looksLikeKnife(player.getMainHandItem());
 		float[] pose = mainHand ? KnifeAnimator.frame(partialTick) : KnifeAnimator.rest();
-		// the second arm is shown when that hand is free; an item in it is drawn by the game
-		boolean otherHand = mainHand && player.getOffhandItem().isEmpty();
-		KnifeRenderer.submit(player, poseStack, collector, pose, left, otherHand, leaving ? inverseArmHeight : 0.0F, light, stack.hasFoil());
+		KnifeRenderer.submit(player, poseStack, collector, pose, left, leaving ? inverseArmHeight : 0.0F, light, stack.hasFoil());
 		return true;
 	}
 }

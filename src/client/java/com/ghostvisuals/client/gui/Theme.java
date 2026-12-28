@@ -163,6 +163,17 @@ public final class Theme {
         return Math.min(235, (background == 0 ? 0x8C : 0x50) * dim / 50) << 24;
     }
 
+    private static boolean bossBars = true;
+
+    /** Whether boss bars sent by the server are drawn. Off hides them for this player only. */
+    public static boolean bossBars() {
+        return bossBars;
+    }
+
+    public static void setBossBars(boolean value) {
+        bossBars = value;
+    }
+
     public static void resetLayout() {
         bar = BAR_BOTTOM;
         barNames = false;

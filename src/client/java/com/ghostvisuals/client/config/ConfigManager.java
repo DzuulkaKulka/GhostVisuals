@@ -372,6 +372,7 @@ public final class ConfigManager {
         appearance.addProperty("startPage", Theme.startPage());
         appearance.addProperty("corners", Theme.corners());
         appearance.addProperty("dim", Theme.dim());
+        appearance.addProperty("bossBars", Theme.bossBars());
         JsonObject optics = new JsonObject();
         for (NumberSetting n : GlassOptics.current.controls) optics.addProperty(n.getName(), n.get());
         appearance.add("glass2", optics);
@@ -538,6 +539,7 @@ public final class ConfigManager {
         value(from, def, "startPage", v -> Theme.setStartPage(v.getAsInt()));
         value(from, def, "corners", v -> Theme.setCorners(v.getAsInt()));
         value(from, def, "dim", v -> Theme.setDim(v.getAsInt()));
+        value(from, def, "bossBars", v -> Theme.setBossBars(v.getAsBoolean()));
         // the main menu used to be a module: keep what older configs chose
         JsonObject oldMenu = object(modules, "MainMenu"), oldMenuSettings = object(oldMenu, "settings");
         if (from.has("mainMenu") || oldMenu == null) value(from, def, "mainMenu", v -> MenuOptions.setEnabled(v.getAsBoolean()));

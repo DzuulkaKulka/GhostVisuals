@@ -15,8 +15,8 @@ import org.joml.Vector3f;
 
 /**
  * Draws the vanilla player arm, with the player's own skin and sleeve, at the "arm" bone of the model, as wide on the
- * screen as the empty hand and in one size for every skin, and the other arm at the bone "arm2". The knife lies across the palm of the
- * first one and stays there; all of that is in the keys of the bones. Wide and slim arms have the fist in the same place.
+ * screen as the empty hand and in one size for every skin. How the hand holds the knife is in
+ * the keys of the bones. Wide and slim arms have the fist in the same place.
  */
 final class KnifeArm {
 	/** Centre of the fist in the pixels of the right arm part, FIST of src/arm.py. The left arm is its mirror image. */
@@ -36,16 +36,8 @@ final class KnifeArm {
 	}
 
 	/** @param knife model pixels to view, already mirrored for the left hand */
-	static void submit(AbstractClientPlayer player, Matrix4f knife, float[] channels, SubmitNodeCollector collector, boolean leftHand, boolean otherHand, int light) {
-		submitArm("arm", player, knife, channels, collector, leftHand, leftHand, light);
-		if (otherHand) {      // bone "arm2": the mirror image of the first arm
-			submitArm("arm2", player, knife, channels, collector, leftHand, !leftHand, light);
-		}
-	}
-
-	/** @param left which arm of the player this is */
-	private static void submitArm(String name, AbstractClientPlayer player, Matrix4f knife, float[] channels, SubmitNodeCollector collector, boolean mirrored, boolean left, int light) {
-		int bone = KnifeModel.index(name);
+	static void submit(AbstractClientPlayer player, Matrix4f knife, float[] channels, SubmitNodeCollector collector, boolean left, int light) {
+		int bone = KnifeModel.index("arm");
 		if (bone < 0 || player.isInvisible()) {
 			return;
 		}
@@ -54,7 +46,7 @@ final class KnifeArm {
 		float[] pivot = KnifeModel.bones[bone].pivot();
 		float skinPixel = 1.0F / 16.0F / KnifeModel.FIRST_PERSON.getScale(new Vector3f()).x;   // in model pixels
 		Matrix4f part = new Matrix4f(knife).mul(KnifeModel.pose(channels)[bone])
-			.translate(pivot[0], pivot[1], pivot[2]).scale(skinPixel).scale(mirrored == left ? 1 : -1, 1, 1)
+			.translate(pivot[0], pivot[1], pivot[2]).scale(skinPixel)
 			.translate(PALM_X - FIST_X, 0, BACK_Z).scale(SIZE).translate(-PALM_X, -FIST_Y, -BACK_Z);
 		if (player.getSkin().model() == PlayerModelType.SLIM) {
 			part.translate(PALM_X, 0, 0).scale(SLIM_WIDTH, 1, 1).translate(-PALM_X, 0, 0);

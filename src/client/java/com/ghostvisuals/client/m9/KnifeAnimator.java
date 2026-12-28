@@ -157,19 +157,20 @@ public final class KnifeAnimator {
 	}
 
 	/**
-	 * Both arms take the shortest way. The knife goes with the right one, only its place in that hand is blended. First it finishes its turn on the
-	 * open hand, in its own direction (down in degrees) when an animation is cancelled, otherwise the short way. Only then does the hand close
+	 * The arm takes the shortest way. The knife goes with it, only its place in the hand is blended. First it finishes its turn on the
+	 * open hand, in its own direction (down in degrees) when an animation is cancelled, otherwise the short way. Only then, or at once when there is nothing to turn, does the hand close
 	 * around the grip: it goes along the palm to its place and then in, so the blade and the guard never pass through the arm.
 	 */
 	private static void mix(float[] from, float[] to, float a) {
 		int arm = KnifeModel.index("arm") * 6;
 		int spin = KnifeModel.index("spin") * 6 + 2;
-		to[spin] += turnLeft(from, to) * (1 - Math.min(1.0F, a / 0.7F));
-		float close = Math.max(0.0F, (a - 0.6F) / 0.4F);
+		float turn = turnLeft(from, to);
+		to[spin] += turn * (1 - Math.min(1.0F, a / 0.7F));
+		float wait = 0.6F * Math.min(1.0F, Math.abs(turn) / 45.0F);      // nothing left to turn: the hand closes all the way through, not at the end
+		float close = Math.max(0.0F, (a - wait) / (1 - wait));
 		Matrix4f inHand0 = matrix(from, arm).invert().mul(matrix(from, 0));
 		Matrix4f inHand1 = matrix(to, arm).invert().mul(matrix(to, 0));
 		blend(from, to, arm, a);
-		blend(from, to, KnifeModel.index("arm2") * 6, a);
 		Vector3f start = inHand0.getTranslation(new Vector3f());
 		Vector3f place = start.lerp(inHand1.getTranslation(new Vector3f()), Math.min(1.0F, 2 * close), new Vector3f());
 		place.x = start.x + (inHand1.m30() - start.x) * Math.max(0.0F, 2 * close - 1);

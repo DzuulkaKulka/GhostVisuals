@@ -1,5 +1,6 @@
 package com.ghostvisuals.client.mixin;
 
+import com.ghostvisuals.client.gui.Theme;
 import com.ghostvisuals.client.hud.BossBars;
 import com.ghostvisuals.client.hud.Combat;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -50,8 +51,10 @@ public class BossBarMixin {
             }
             if (!combatBar) Combat.barGone();
         }
-        BossBars.count = events.size();
-        if (BossBars.mode == BossBars.HIDE_BARS && !events.isEmpty()) {
+        // turned off with ",ghostvisuals bossbar off": the island also acts as if there were none
+        boolean off = !Theme.bossBars();
+        BossBars.count = off ? 0 : events.size();
+        if (off || BossBars.mode == BossBars.HIDE_BARS && !events.isEmpty()) {
             events.putAll(ghostvisuals$stash);
             ghostvisuals$stash.clear();
             ci.cancel();
