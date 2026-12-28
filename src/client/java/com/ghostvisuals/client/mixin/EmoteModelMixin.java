@@ -13,6 +13,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class EmoteModelMixin {
     @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V", at = @At("TAIL"))
     private void ghostvisuals$dance(HumanoidRenderState state, CallbackInfo ci) {
-        if (state instanceof AvatarRenderState avatar) Emotes.limbs(avatar.id, (HumanoidModel<?>) (Object) this);
+        if (state instanceof AvatarRenderState avatar) Emotes.limbs(avatar.id, (HumanoidModel<?>) (Object) this, state.walkAnimationPos, state.walkAnimationSpeed);
     }
 }

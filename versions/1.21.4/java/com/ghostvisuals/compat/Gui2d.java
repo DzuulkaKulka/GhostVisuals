@@ -112,6 +112,10 @@ public final class Gui2d {
         return pose(ctx.pose());
     }
 
+    public static PoseStack stack(GuiGraphics ctx) {
+        return ctx.pose();
+    }
+
     public static Pose pose(PoseStack stack) {
         return POSES.computeIfAbsent(stack, Pose::new);
     }

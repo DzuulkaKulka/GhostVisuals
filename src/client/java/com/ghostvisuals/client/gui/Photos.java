@@ -31,7 +31,7 @@ public final class Photos {
 
     private Photos() {}
 
-    /** The texture of {@code photos/<name>.jpg}, or null until it is there. Render thread only. */
+    /** The texture of {@code photos/<name>.jpg} or, for a name with a folder, {@code cosmetics/<name>.png}, or null until it is there. Render thread only. */
     public static Identifier get(String name) {
         long now = System.nanoTime();
         Photo photo = LOADED.get(name);
@@ -74,7 +74,8 @@ public final class Photos {
 
     private static NativeImage decode(String name) throws java.io.IOException {
         byte[] file;
-        try (InputStream in = Photos.class.getResourceAsStream("/assets/ghostvisuals/photos/" + name + ".jpg")) {
+        String path = name.indexOf('/') < 0 ? "photos/" + name + ".jpg" : "cosmetics/" + name + ".png";
+        try (InputStream in = Photos.class.getResourceAsStream("/assets/ghostvisuals/" + path)) {
             if (in == null) throw new java.io.FileNotFoundException(name);
             file = in.readAllBytes();
         }
@@ -84,13 +85,13 @@ public final class Photos {
             data.put(file).flip();
             var w = stack.mallocInt(1);
             var h = stack.mallocInt(1);
-            pixels = STBImage.stbi_load_from_memory(data, w, h, stack.mallocInt(1), 3);
+            pixels = STBImage.stbi_load_from_memory(data, w, h, stack.mallocInt(1), 4);
             if (pixels == null) throw new java.io.IOException(STBImage.stbi_failure_reason());
             NativeImage image = new NativeImage(w.get(0), h.get(0), false);
             int at = 0;
             for (int y = 0; y < h.get(0); y++) {
-                for (int x = 0; x < w.get(0); x++, at += 3) {
-                    image.setPixel(x, y, 0xFF000000 | (pixels.get(at) & 255) << 16 | (pixels.get(at + 1) & 255) << 8 | pixels.get(at + 2) & 255);
+                for (int x = 0; x < w.get(0); x++, at += 4) {
+                    image.setPixel(x, y, (pixels.get(at + 3) & 255) << 24 | (pixels.get(at) & 255) << 16 | (pixels.get(at + 1) & 255) << 8 | pixels.get(at + 2) & 255);
                 }
             }
             return image;

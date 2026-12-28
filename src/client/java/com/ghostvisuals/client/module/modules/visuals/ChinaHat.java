@@ -1,5 +1,6 @@
 package com.ghostvisuals.client.module.modules.visuals;
 
+import com.ghostvisuals.client.emote.Emotes;
 import com.ghostvisuals.client.module.Category;
 import com.ghostvisuals.client.module.Module;
 import com.ghostvisuals.client.module.setting.BooleanSetting;
@@ -14,6 +15,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /** A cone hat that sits on the head and follows it. */
@@ -50,18 +52,20 @@ public final class ChinaHat extends Module {
     }
 
     /** The head: points given in its own space come out relative to the neck. */
-    private record Head(float yaw, float pitch) {
+    private record Head(Quaternionf turn) {
         Vector3f put(float x, float y, float z) {
-            return new Vector3f(x, y, z).rotateX(pitch).rotateY(-yaw);
+            return turn.transform(new Vector3f(x, y, z));
         }
     }
 
     private void hat(LevelRenderContext ctx, Player player) {
         float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        Head head = new Head((float) Math.toRadians(player.getViewYRot(partial)),
-                (float) Math.toRadians(player.isFallFlying() || player.isSwimming() ? 0 : player.getViewXRot(partial)));
+        Head head = new Head(new Quaternionf().rotationY((float) -Math.toRadians(player.getViewYRot(partial)))
+                .rotateX((float) Math.toRadians(player.isFallFlying() || player.isSwimming() ? 0 : player.getViewXRot(partial))));
         // the head turns around the neck, a little under the eyes
-        Vector3f neck = WorldDraw.relative(player.getEyePosition(partial)).add(0, -0.12f, 0);
+        Vector3f neck = new Vector3f(0, player.getEyeHeight() - 0.12f, 0);
+        Emotes.head(player.getId(), neck, head.turn);
+        neck.add(WorldDraw.relative(player.getEyePosition(partial).add(0, -player.getEyeHeight(), 0)));
         float armour = player.getItemBySlot(EquipmentSlot.HEAD).isEmpty() ? 0 : 0.05f;
         float brim = 0.36f + armour, tall = height.get(), r = radius.get();
         int mode = style.getIndex();

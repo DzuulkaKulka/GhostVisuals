@@ -6,7 +6,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 
 /** Small drawings shared by the Ghost menus. */
-final class MenuDraw {
+public final class MenuDraw {
 
     private MenuDraw() {}
 
@@ -43,7 +43,7 @@ final class MenuDraw {
     }
 
     /** The very same material as the client's own window and dock, in the style chosen in Appearance. */
-    static void glass(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius, float alpha) {
+    public static void glass(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius, float alpha) {
         if (Theme.background() == 0) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.gui.screen() instanceof GhostGridScreen) {
@@ -62,7 +62,7 @@ final class MenuDraw {
     }
 
     /** A small panel that floats over everything else, cut from the same material. */
-    static void floating(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius, float alpha) {
+    public static void floating(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius, float alpha) {
         if (Theme.background() != 0) RenderUtils.shadow(ctx, x, y, w, h, radius, 10, 0x000000, .45f * alpha);
         if (Theme.background() == 0) Glass.solid(ctx, x, y, w, h, radius, alpha);
         else glass(ctx, x, y, w, h, radius, alpha);

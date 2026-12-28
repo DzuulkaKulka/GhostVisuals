@@ -1,5 +1,6 @@
 package com.ghostvisuals.client.mixin;
 
+import com.ghostvisuals.client.emote.Emotes;
 import com.ghostvisuals.client.gui.PlayerMarks;
 import com.ghostvisuals.compat.MarkBuffers;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -23,7 +24,7 @@ public class PlayerMarkStateMixin {
     @ModifyVariable(method = RENDER, at = @At("HEAD"), argsOnly = true)
     private MultiBufferSource ghostvisuals$both(MultiBufferSource buffers, LivingEntityRenderState state) {
         var self = Minecraft.getInstance().player;
-        boolean other = state instanceof PlayerRenderState player && self != null && player.id != self.getId();
+        boolean other = state instanceof PlayerRenderState player && self != null && player.id != self.getId() && !Emotes.preview(player.id);
         PlayerMarks.player(other);
         return other ? new MarkBuffers(buffers) : buffers;
     }

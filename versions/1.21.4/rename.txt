@@ -50,6 +50,7 @@ Minecraft\.getInstance\(\)\.gameRenderer\.mainRenderTarget\(\) => Minecraft.getI
 net\.fabricmc\.fabric\.api\.client\.rendering\.v1\.level\. => com.ghostvisuals.compat.
 net\.fabricmc\.fabric\.api\.client\.keymapping\.v1\.KeyMappingHelper => net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper
 \bKeyMappingHelper\.registerKeyMapping\( => KeyBindingHelper.registerKeyBinding(
+\bKeyMappingHelper\.getBoundKeyOf\( => KeyBindingHelper.getBoundKeyOf(
 \bScreenEvents\.afterExtract\( => ScreenEvents.afterRender(
 \bScreens\.getWidgets\( => Screens.getButtons(
 
@@ -129,6 +130,8 @@ world\.getPrecipitationAt\(pos\) => Sky.precipitation(world.getBiome(pos).value(
 [*]
 
 # hooks into the game
+[EmotePreview]
+renderer\.render\(player, made => renderer.extractRenderState(player, made
 [BossBarMixin|TabBelowIslandMixin]
 "extractRenderState" => "render"
 [HotbarMixin]
@@ -223,7 +226,7 @@ PoseStack poseStack, SubmitNodeCollector collector, int light, CallbackInfo ci\)
 "onButton" => "onPress"
 long window, MouseButtonInfo info, int action, => long window, int button, int action, int mods,
 info\.button\(\) => button
-[EmoteBodyMixin|EmoteModelMixin|CapeCutoutMixin]
+[EmoteBodyMixin|EmoteModelMixin|EmoteHandsMixin|EmoteWingsMixin|EmotePreview|CapeCutoutMixin]
 \bAvatarRenderer\b => PlayerRenderer
 \bAvatarRenderState\b => PlayerRenderState
 [CapeCutoutMixin]
@@ -234,3 +237,7 @@ CallbackInfoReturnable<SoundEngine\.PlayResult> => CallbackInfo
 CallbackInfoReturnable => CallbackInfo
 cir\.setReturnValue\(SoundEngine\.PlayResult\.NOT_STARTED\) => cir.cancel()
 method = "play" => method = "play(Lnet/minecraft/client/resources/sounds/SoundInstance;)V"
+[EmoteHandsMixin|EmoteWingsMixin]
+"submit\(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector; => "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;
+import com\.ghostvisuals\.compat\.SubmitNodeCollector; => import net.minecraft.client.renderer.MultiBufferSource;
+SubmitNodeCollector collector => MultiBufferSource collector

@@ -19,7 +19,8 @@ A client-side **Fabric** mod for **Minecraft 26.2, 1.21.11 and 1.21.4** (one jar
 - **Skin Changer**: custom skin and capes (including transparent ones), visible only to you.
 - **Name Changer**: shows a different nickname for you on your screen.
 - **Kill Effects**: what happens to players you see die: a glowing angel, lightning, a ghost, a ragdoll or a blocky chess bishop that flies in from afar and knocks them into a ragdoll, or Tung Tung Tung Sahur, who runs up and bats them away.
-- **KnifeChanger**: your sword looks and moves like a karambit, a butterfly knife or an M9 Bayonet, with your own skin on the hand, 11 styles, and draw, inspect and attack sounds.
+- **Cosmetics**: a page in the menu with things to wear, each with its picture. Melee has 33 knives (karambit, butterfly and M9 Bayonet in 11 styles) that replace the look of your sword, with your own skin on the hand and draw, inspect and attack sounds. Capes has 24 Mojang capes. Backpacks and Wings are empty for now.
+- **Emotes**: hold B, point at one of 16 dances and let go. A few steps do not stop a dance, a longer walk does.
 - **Hit Sounds**: separate sounds for hits, crits and sweeps, with custom `.ogg` support.
 - **Fake Player**: a client-side dummy to practise on.
 - **OldWalkingAnimations**: legs and arms stay still while you walk, so the character glides as if standing. Drawing only.

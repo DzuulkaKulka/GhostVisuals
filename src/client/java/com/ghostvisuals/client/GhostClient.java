@@ -27,6 +27,18 @@ public class GhostClient implements ClientModInitializer {
         return emoteKey.matches(event);
     }
 
+    /** Asks the keyboard or the mouse itself, because an open screen takes the keys away from the game. */
+    public static boolean emoteKeyDown() {
+        return held(emoteKey);
+    }
+
+    public static boolean held(KeyMapping mapping) {
+        InputConstants.Key key = KeyMappingHelper.getBoundKeyOf(mapping);
+        long window = net.minecraft.client.Minecraft.getInstance().getWindow().handle();
+        if (key.getType() == InputConstants.Type.MOUSE) return GLFW.glfwGetMouseButton(window, key.getValue()) == GLFW.GLFW_PRESS;
+        return key.getType() == InputConstants.Type.KEYSYM && key.getValue() > 0 && GLFW.glfwGetKey(window, key.getValue()) == GLFW.GLFW_PRESS;
+    }
+
     public static void bindEmoteKey(net.minecraft.client.input.KeyEvent event) {
         emoteKey.setKey(InputConstants.getKey(event));
         KeyMapping.resetMapping();
@@ -87,6 +99,7 @@ public class GhostClient implements ClientModInitializer {
 
             if (emoteKey.consumeClick() && client.player != null && client.gui.screen() == null) {
                 client.gui.setScreen(new com.ghostvisuals.client.emote.EmoteWheelScreen());
+                while (emoteKey.consumeClick()) { }
             }
             com.ghostvisuals.client.emote.Emotes.tick(client);
 

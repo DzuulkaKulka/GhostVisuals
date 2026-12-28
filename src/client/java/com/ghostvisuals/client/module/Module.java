@@ -26,6 +26,16 @@ public abstract class Module {
         return name;
     }
 
+    /** The name on screen; {@link #getName()} is the one in saved configs. */
+    public String getTitle() {
+        return name;
+    }
+
+    /** Whether the module has its own tile in the menu; the others have their own place, such as the Cosmetics page. */
+    public boolean isListed() {
+        return true;
+    }
+
     public String getDescription() {
         return description;
     }

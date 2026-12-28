@@ -19,6 +19,7 @@ public class KnifeModule extends Module {
     /** In the order of the KnifeStyle values of all knives; the chosen one is saved like any other setting. */
     private static final String[] STYLES = {"Default", "Fade", "Ruby", "Sapphire", "Emerald", "Black Pearl",
             "White", "Purple", "Pink", "Black", "Gold"};
+    private static final String[] KNIVES = {"Karambit", "Butterfly", "M9 Bayonet"};
     private static final int KARAMBIT = 0;
     private static final int BUTTERFLY = 1;
     private static final int M9 = 2;
@@ -37,13 +38,57 @@ public class KnifeModule extends Module {
 
     public KnifeModule() {
         super("KnifeChanger", "Your sword looks and moves like a karambit, a butterfly knife or an M9 Bayonet", Category.VISUALS);
-        knife = add(new ModeSetting("Knife", new String[] {"Karambit", "Butterfly", "M9 Bayonet"}, KARAMBIT));
-        style = add(new ModeSetting("Style", STYLES, 0));
+        knife = add(new ModeSetting("Knife", KNIVES, KARAMBIT).showWhen(() -> false));
+        style = add(new ModeSetting("Style", STYLES, 0).showWhen(() -> false));
         volume = add(new NumberSetting("Volume", 1f, 0f, 1f, 0.05f).asPercent());
         inspect = add(new KeySetting("Inspect knife", GLFW.GLFW_KEY_V));
         cancel = add(new KeySetting("Cancel animation", GLFW.GLFW_KEY_R));
         closeOpen = add(new KeySetting("Close / open", GLFW.GLFW_KEY_G).showWhen(() -> knife.getIndex() == BUTTERFLY));
         nextStyle = add(new KeySetting("Next style", GLFW.GLFW_KEY_UNKNOWN));
+    }
+
+    /** The knives are picked on the Cosmetics page; this module only does the work. */
+    @Override
+    public String getTitle() {
+        return "Melee";
+    }
+
+    @Override
+    public boolean isListed() {
+        return false;
+    }
+
+    @Override
+    public boolean isQuiet() {
+        return true;
+    }
+
+    public static String[] knives() {
+        return KNIVES.clone();
+    }
+
+    public static String[] styles() {
+        return STYLES.clone();
+    }
+
+    public boolean isWearing(int knife, int style) {
+        return isEnabled() && this.knife.getIndex() == knife && this.style.getIndex() == style;
+    }
+
+    /** The chosen knife in words, "Karambit Sapphire". */
+    public String worn() {
+        return name(knife.getIndex(), style.getIndex());
+    }
+
+    public static String name(int knife, int style) {
+        return style == 0 ? KNIVES[knife] : KNIVES[knife] + " " + com.ghostvisuals.client.Lang.t(STYLES[style]);
+    }
+
+    public void equip(int knife, int style) {
+        this.knife.setIndex(knife);
+        this.style.setIndex(style);
+        setEnabled(true);
+        apply();
     }
 
     /** The licences of the karambit and M9 models ask for these lines. The M9 may not be sold or put behind a rank. */

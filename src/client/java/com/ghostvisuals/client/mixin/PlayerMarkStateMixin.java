@@ -1,5 +1,6 @@
 package com.ghostvisuals.client.mixin;
 
+import com.ghostvisuals.client.emote.Emotes;
 import com.ghostvisuals.client.gui.PlayerMarks;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
@@ -24,7 +25,7 @@ public class PlayerMarkStateMixin {
     private void ghostvisuals$playerStart(LivingEntityRenderState state, PoseStack pose, SubmitNodeCollector collector,
                                           CameraRenderState camera, CallbackInfo ci) {
         var self = Minecraft.getInstance().player;
-        PlayerMarks.player(state instanceof AvatarRenderState avatar && self != null && avatar.id != self.getId());
+        PlayerMarks.player(state instanceof AvatarRenderState avatar && self != null && avatar.id != self.getId() && !Emotes.preview(avatar.id));
     }
 
     @Inject(method = SUBMIT, at = @At("RETURN"))

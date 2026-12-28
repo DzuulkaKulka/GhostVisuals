@@ -56,6 +56,7 @@ source\.outputTarget\(\) == OUTPUT => ((RenderSetupAccessor) (Object) ((RenderTy
 net\.fabricmc\.fabric\.api\.client\.rendering\.v1\.level\. => com.ghostvisuals.compat.
 net\.fabricmc\.fabric\.api\.client\.keymapping\.v1\.KeyMappingHelper => net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper
 \bKeyMappingHelper\.registerKeyMapping\( => KeyBindingHelper.registerKeyBinding(
+\bKeyMappingHelper\.getBoundKeyOf\( => KeyBindingHelper.getBoundKeyOf(
 \bScreenEvents\.afterExtract\( => ScreenEvents.afterRender(
 \bScreens\.getWidgets\( => Screens.getButtons(
 
@@ -71,6 +72,8 @@ world\.getPrecipitationAt\(pos\) => Sky.precipitation(world.precipitationAt(pos)
 [*]
 
 # hooks into the game
+[EmotePreview]
+renderer\.render\(player, made => renderer.extractRenderState(player, made
 [BossBarMixin|TabBelowIslandMixin]
 "extractRenderState" => "render"
 [HotbarMixin|CrosshairMixin]

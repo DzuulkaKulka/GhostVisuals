@@ -38,7 +38,7 @@
     "TabSkinMixin", "BadgeNameTagMixin", "BadgeTabMixin",
     "FakePlayerHitMixin","KillEffectHideMixin","HitSoundMuteMixin","NameTextMixin","NameSplitMixin","CapeCutoutMixin",
     "ScreenSkinMixin", "CommandHintsMixin",
-    "ConnectAddressMixin", "HitboxColorMixin", "TotemScaleMixin", "TotemVolumeMixin", "AspectRatioMixin", "EmoteModelMixin", "EmoteBodyMixin", "KnifeHandMixin", "KnifeItemModelMixin", "SpecialModelRenderersAccessor", "WindowTitleMixin", "WindowIconMixin",
+    "ConnectAddressMixin", "HitboxColorMixin", "TotemScaleMixin", "TotemVolumeMixin", "AspectRatioMixin", "EmoteModelMixin", "EmoteBodyMixin", "EmoteHandsMixin", "EmoteWingsMixin", "BendMixin", "KnifeHandMixin", "KnifeItemModelMixin", "SpecialModelRenderersAccessor", "WindowTitleMixin", "WindowIconMixin",
     "RenderTypeAccessor",
     "RenderSetupAccessor",
     "PlayerMarkStateMixin",

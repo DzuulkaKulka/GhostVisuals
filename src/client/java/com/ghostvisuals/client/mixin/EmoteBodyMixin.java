@@ -14,6 +14,6 @@ public class EmoteBodyMixin {
     @Inject(method = "setupRotations(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;FF)V",
             at = @At("TAIL"))
     private void ghostvisuals$dance(AvatarRenderState state, PoseStack pose, float bodyRot, float scale, CallbackInfo ci) {
-        Emotes.body(state.id, pose);
+        Emotes.body(state.id, pose, bodyRot, state.walkAnimationPos, state.walkAnimationSpeed);
     }
 }

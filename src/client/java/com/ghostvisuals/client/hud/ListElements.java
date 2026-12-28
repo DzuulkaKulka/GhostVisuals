@@ -42,7 +42,7 @@ public final class ListElements {
 
         private String text(Module m) {
             return showKeys.get() && m.getKey() != GLFW.GLFW_KEY_UNKNOWN && m.getKey() != 0
-                    ? m.getName() + "  " + Lang.t(m.getKeyName()) : m.getName();
+                    ? m.getTitle() + "  " + Lang.t(m.getKeyName()) : m.getTitle();
         }
 
         private List<Module> compute(boolean editor) {
@@ -128,7 +128,7 @@ public final class ListElements {
             nameW = title.get() ? HudStyle.width(Msdf.Face.MEDIUM, Lang.t("Keybinds"), HudStyle.TITLE_EM) : 0f;
             keyW = 0f;
             for (Module m : bound) {
-                nameW = Math.max(nameW, HudStyle.width(Msdf.Face.MEDIUM, m.getName(), HudStyle.ROW_EM));
+                nameW = Math.max(nameW, HudStyle.width(Msdf.Face.MEDIUM, m.getTitle(), HudStyle.ROW_EM));
                 keyW = Math.max(keyW, HudStyle.width(Msdf.Face.MEDIUM, Lang.t(m.getKeyName()), HudStyle.ROW_EM));
             }
             if (bound.isEmpty() && editor) {
@@ -163,7 +163,7 @@ public final class ListElements {
                 float mid = cy + HudStyle.ROW_H / 2f;
                 // an enabled module lights up both its name and its key in the client accent colour
                 int c = m.isEnabled() ? HudStyle.INK : HudStyle.MUTED;
-                HudStyle.text(ctx, Msdf.Face.MEDIUM, m.getName(), x + HudStyle.PAD_X, mid, HudStyle.a(c, alpha), HudStyle.ROW_EM);
+                HudStyle.text(ctx, Msdf.Face.MEDIUM, m.getTitle(), x + HudStyle.PAD_X, mid, HudStyle.a(c, alpha), HudStyle.ROW_EM);
                 float kw = HudStyle.width(Msdf.Face.MEDIUM, Lang.t(m.getKeyName()), HudStyle.ROW_EM);
                 HudStyle.text(ctx, Msdf.Face.MEDIUM, Lang.t(m.getKeyName()), x + w - HudStyle.PAD_X - kw, mid,
                         HudStyle.a(c, alpha), HudStyle.ROW_EM);

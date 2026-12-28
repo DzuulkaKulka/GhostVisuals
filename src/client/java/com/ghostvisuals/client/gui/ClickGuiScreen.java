@@ -47,18 +47,18 @@ public class ClickGuiScreen extends Screen {
     // ── Palette ───────────────────────────────────────────────────────
     private static final int LINE       = 0x14FFFFFF;
     private static final int LINE_HI    = 0x26FFFFFF;
-    private static final int INK        = 0xFFFAFAFA;
-    private static final int TEXT_2     = 0xFFD4D4D4;
-    private static final int MUTED      = 0xFFB4B4B4;
+    static final int INK        = 0xFFFAFAFA;
+    static final int TEXT_2     = 0xFFD4D4D4;
+    static final int MUTED      = 0xFFB4B4B4;
     private static final int TRACK_OFF  = 0x3DFFFFFF;
 
     // ── Layout (design units) ─────────────────────────────────────────
-    private static final float WIN_W = 1040f;
+    static final float WIN_W = 1040f;
     private static final float WIN_H = 552f;
-    private static final float PAD = 32f;
+    static final float PAD = 32f;
     private static final float TOP_H = 146f;
-    private static final float LIST_TOP = 164f;
-    private static final float LIST_BOTTOM = WIN_H - 28f;
+    static final float LIST_TOP = 164f;
+    static final float LIST_BOTTOM = WIN_H - 28f;
     private static final float GAP = 14f;
     private static final float CARD_H = 78f;
     private static final float ROW_STEP = 90f;
@@ -67,8 +67,8 @@ public class ClickGuiScreen extends Screen {
     private static final float TOGGLE_H = 18f;
     private static final float SEARCH_W = 218f;
     private static final float SEARCH_H = 36f;
-    private static final float gridX = PAD;
-    private static final float gridW = WIN_W - PAD * 2f;
+    static final float gridX = PAD;
+    static final float gridW = WIN_W - PAD * 2f;
 
     /** The category bar: how thick it is and how far from the window. */
     private static final float DOCK_H = 64f, DOCK_GAP = 16f, DOCK_ROOM = DOCK_GAP + DOCK_H;
@@ -82,7 +82,7 @@ public class ClickGuiScreen extends Screen {
     // ── State ─────────────────────────────────────────────────────────
     private final SettingsPopup popup = new SettingsPopup();
 
-    /** 0 = Home, 1 = All, 2.. = categories, then Configs. */
+    /** 0 = Home, 1 = All, 2.. = categories, then Cosmetics and Configs. */
     private int nav = 0;
     /** The page that was open last, for menus that open where they were left. */
     private static int lastNav;
@@ -98,11 +98,11 @@ public class ClickGuiScreen extends Screen {
     private float cursorBlink;
 
     private final Animation openA = new Animation(0f);
-    private final Animation scrollAnim = new Animation(0f);
+    final Animation scrollAnim = new Animation(0f);
     private final Animation searchAnim = new Animation(0f);
     private final Animation ctxA = new Animation(0f);
     private final Animation autoAnim = new Animation(ConfigManager.isAutoSave() ? 1f : 0f);
-    private float scrollTarget;
+    float scrollTarget;
     private float maxScroll;
 
     private final Map<Module, Animation> hoverAnims = new IdentityHashMap<>();
@@ -152,7 +152,7 @@ public class ClickGuiScreen extends Screen {
 
     private long lastFrameNanos;
     private float frameDt = 1f / 60f;
-    private long contentNanos;
+    long contentNanos;
 
     // open (shards gather) / close (shards scatter): the real menu, textured from a frame snapshot
     private static final int P_LIVE = 0, P_CAP_OPEN = 1, P_GATHER = 2, P_CAP_CLOSE = 3, P_SHATTER = 4;
@@ -183,7 +183,7 @@ public class ClickGuiScreen extends Screen {
     private float[] shDrop = new float[0];
 
     /** Opacity multiplier applied by {@link #m(int)}. */
-    private float al = 1f;
+    float al = 1f;
 
     // configs view
     private record ConfigInfo(String name, long modified) {}
@@ -206,12 +206,18 @@ public class ClickGuiScreen extends Screen {
     private String cfgHint = "";
     private long cfgDrawnNanos;
     /** What can be clicked in the last drawn frame. */
-    private record CfgHit(float[] r, Runnable action) {}
-    private final List<CfgHit> cfgHits = new ArrayList<>();
+    record CfgHit(float[] r, Runnable action) {}
+    final List<CfgHit> cfgHits = new ArrayList<>();
     private boolean configInputFocused;
     private String configMsg = "";
     private boolean configMsgError;
     private long configMsgNanos;
+
+    private final CosmeticsPage cosmetics = new CosmeticsPage(this);
+
+    net.minecraft.client.gui.Font textFont() {
+        return font;
+    }
 
     public ClickGuiScreen() {
         super(Component.literal(Lang.t("Ghost")));
@@ -396,7 +402,7 @@ public class ClickGuiScreen extends Screen {
     // Helpers
     // ═════════════════════════════════════════════════════════════════
 
-    private static float s(float em) {
+    static float s(float em) {
         return em / 11f;
     }
 
@@ -404,25 +410,25 @@ public class ClickGuiScreen extends Screen {
         return Theme.isGlass() && Glass.available();
     }
 
-    private int m(int color) {
+    int m(int color) {
         return Theme.mulAlpha(color, al);
     }
 
-    private static float since(long start) {
+    static float since(long start) {
         return (System.nanoTime() - start) / 1_000_000f;
     }
 
-    private void resetContent() {
+    void resetContent() {
         inspect(null);
         scrollAnim.set(0f);
         contentNanos = System.nanoTime();
     }
 
-    private float anim(String id, boolean on, float dt) {
+    float anim(String id, boolean on, float dt) {
         return anims.computeIfAbsent(id, k -> new Animation(0f)).update(on ? 1f : 0f, dt, 22f);
     }
 
-    private static boolean hit(float mx, float my, float x, float y, float w, float h) {
+    static boolean hit(float mx, float my, float x, float y, float w, float h) {
         return mx >= x && mx <= x + w && my >= y && my <= y + h;
     }
 
@@ -434,7 +440,7 @@ public class ClickGuiScreen extends Screen {
         return Math.max(lo, Math.min(hi, v));
     }
 
-    private static float clamp01(float v) {
+    static float clamp01(float v) {
         return clamp(v, 0f, 1f);
     }
 
@@ -1101,8 +1107,13 @@ public class ClickGuiScreen extends Screen {
 
     /** Reveal a module inline from a command result. */
     private void openModuleSettings(Module mod) {
+        if (!mod.isListed()) {
+            openCosmetics(CosmeticsPage.MELEE);
+            inspect(mod);
+            return;
+        }
         int page = 2;
-        for (int i = 3; i < configsNav(); i++) {
+        for (int i = 3; i < cosmeticsNav(); i++) {
             if (navCategory(i) == mod.getCategory()) {
                 page = i;
                 break;
@@ -1111,6 +1122,11 @@ public class ClickGuiScreen extends Screen {
         goTo(page);
         filter = 0;
         inspect(mod);
+    }
+
+    private void openCosmetics(int tab) {
+        goTo(cosmeticsNav());
+        cosmetics.open(tab);
     }
 
     private void rebuildPalette() {
@@ -1133,16 +1149,31 @@ public class ClickGuiScreen extends Screen {
                 () -> com.ghostvisuals.client.online.GhostOnline.set(!com.ghostvisuals.client.online.GhostOnline.isOn()), null, new int[0], 0f));
         // modules
         for (Module mod : ModuleManager.getInstance().getModules()) {
+            if (!mod.isListed()) continue;
             String hint = Lang.t(mod.getCategory().getDisplayName())
                     + (mod.getKey() == GLFW.GLFW_KEY_UNKNOWN || mod.getKey() == 0 ? "" : "   " + Lang.t(mod.getKeyName()));
             all.add(new PaletteItem(mod.getName(), hint, glyph(mod.getCategory()), mod::toggle, mod, new int[0], 0f));
+        }
+
+        // things to wear: Enter puts them on
+        if (!q.isEmpty()) {
+            String[] knives = com.ghostvisuals.client.module.modules.visuals.KnifeModule.knives();
+            int styles = com.ghostvisuals.client.module.modules.visuals.KnifeModule.styles().length;
+            for (int i = 0; i < knives.length * styles; i++) {
+                int knife = i / styles, style = i % styles;
+                all.add(new PaletteItem(com.ghostvisuals.client.module.modules.visuals.KnifeModule.name(knife, style), Lang.t("Melee"), Msdf.SPARKLES, () -> {
+                    openCosmetics(CosmeticsPage.MELEE);
+                    CosmeticsPage.knives().equip(knife, style);
+                }, null, new int[0], 0f));
+            }
         }
 
         // options of every module ("Min delay — FakeLag"): opens the module with its settings expanded
         if (!q.isEmpty()) {
             for (Module mod : ModuleManager.getInstance().getModules()) {
                 for (Setting setting : mod.getSettings()) {
-                    all.add(new PaletteItem(setting.getName(), Lang.t("Option in ") + mod.getName(), glyph(mod.getCategory()),
+                    if (!mod.isListed() && !setting.isShown()) continue;
+                    all.add(new PaletteItem(setting.getName(), Lang.t("Option in ") + (mod.isListed() ? mod.getName() : Lang.t(mod.getTitle())), glyph(mod.getCategory()),
                             () -> openModuleSettings(mod), null, new int[0], 0f));
                 }
             }
@@ -1319,7 +1350,7 @@ public class ClickGuiScreen extends Screen {
         return 1f - q * q * q;
     }
 
-    private static float easeOutN(float t, float n) {
+    static float easeOutN(float t, float n) {
         return 1f - (float) Math.pow(1f - clamp01(t), n);
     }
 
@@ -1392,7 +1423,8 @@ public class ClickGuiScreen extends Screen {
         }
     }
 
-    private int navCount() { return 2 + Category.values().length; }
+    private int navCount() { return 3 + Category.values().length; }
+    private int cosmeticsNav() { return 2 + Category.values().length; }
     private int configsNav() { return navCount(); }
 
     private static Category navCategory(int i) {
@@ -1401,6 +1433,7 @@ public class ClickGuiScreen extends Screen {
 
     private String navLabel(int i) {
         if (i == configsNav()) return Lang.t("Configs");
+        if (i == cosmeticsNav()) return Lang.t("Cosmetics");
         if (i == 0) return Lang.t("Home");
         if (i == 1) return Lang.t("All");
         return Lang.t(navCategory(i).getDisplayName());
@@ -1408,6 +1441,7 @@ public class ClickGuiScreen extends Screen {
 
     private int navGlyph(int i) {
         if (i == configsNav()) return Msdf.FOLDER;
+        if (i == cosmeticsNav()) return Msdf.SPARKLES;
         if (i == 0) return Msdf.GAUGE;
         if (i == 1) return Msdf.GLOBE;
         return glyph(navCategory(i));
@@ -1548,6 +1582,9 @@ public class ClickGuiScreen extends Screen {
             RenderUtils.textRight(ctx, Msdf.Face.REGULAR, RenderUtils.clip(font, where, 310f, s(12f)),
                     WIN_W - PAD - 12f, 123f, m(TEXT_2), s(12f));
             RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, java.time.LocalDate.now().format(Lang.polish() ? PL_DATE : DATE_FORMAT), after, 121f, m(TEXT_2), s(14f));
+        } else if (isCosmeticsView()) {
+            RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, Lang.t("Only you see them"), after, 121f, m(TEXT_2), s(14f));
+            cosmetics.drawTabs(ctx, mx, my, dt);
         } else if (!isConfigsView()) {
             int enabled = 0;
             for (CardLayout card : cards) if (card.module.isEnabled()) enabled++;
@@ -1612,6 +1649,8 @@ public class ClickGuiScreen extends Screen {
             drawHome(ctx, mx, my, dt);
         } else if (isConfigsView()) {
             drawConfigs(ctx, mx, my, dt);
+        } else if (isCosmeticsView()) {
+            cosmetics.draw(ctx, mx, my, dt);
         } else if (cards.isEmpty()) {
             RenderUtils.textCenteredX(ctx, Msdf.Face.REGULAR,
                     filter != 0 ? Lang.t("No matches. Set the filter to All to see more modules.") : Lang.t("No modules found"),
@@ -1659,15 +1698,15 @@ public class ClickGuiScreen extends Screen {
         }
     }
 
-    private boolean solidMode() {
+    boolean solidMode() {
         return !glassOn() && !Theme.isBlur();
     }
 
-    private void moduleShadow(GuiGraphicsExtractor ctx, float x, float y, float w, float h) {
+    void moduleShadow(GuiGraphicsExtractor ctx, float x, float y, float w, float h) {
         moduleShadow(ctx, x, y, w, h, 0f, 0f);
     }
 
-    private void moduleShadow(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float hover, float on) {
+    void moduleShadow(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float hover, float on) {
         if (solidMode()) {
             // Solid has nothing to see through, so its tiles are plain and one step lighter than the window.
             Glass.solidCard(ctx, x + 3f, y + 3f, w - 6f, h - 6f, Math.min(14f, h * 0.30f), hover, on, al);
@@ -1683,7 +1722,7 @@ public class ClickGuiScreen extends Screen {
     private final Map<Module, String> labels = new IdentityHashMap<>();
 
     private String displayName(Module module) {
-        return labels.computeIfAbsent(module, mod -> mod.getName().replaceAll("(?<=[a-z])(?=[A-Z])", " "));
+        return labels.computeIfAbsent(module, mod -> mod.isListed() ? mod.getName().replaceAll("(?<=[a-z])(?=[A-Z])", " ") : Lang.t(mod.getTitle()));
     }
 
     private static String shortDescription(Module module) {
@@ -1732,7 +1771,7 @@ public class ClickGuiScreen extends Screen {
         switchControl(ctx, toggleX, midY - 10f - TOGGLE_H / 2f, tg);
     }
 
-    private void inspect(Module module) {
+    void inspect(Module module) {
         expandedModule = module;
         bindingModule = null;
         bindingKey = null;
@@ -2124,6 +2163,10 @@ public class ClickGuiScreen extends Screen {
         return nav == configsNav() && searchQuery.isEmpty();
     }
 
+    private boolean isCosmeticsView() {
+        return nav == cosmeticsNav() && searchQuery.isEmpty();
+    }
+
     private void refreshConfigs() {
         List<ConfigInfo> list = new ArrayList<>();
         for (String name : ConfigManager.list()) list.add(new ConfigInfo(name, ConfigManager.modified(name)));
@@ -2181,7 +2224,7 @@ public class ClickGuiScreen extends Screen {
     }
 
     /** A real button: filled when it is the main thing to press, red text when it removes something. */
-    private void cfgButton(GuiGraphicsExtractor ctx, String key, String label, float x, float y, float w,
+    void cfgButton(GuiGraphicsExtractor ctx, String key, String label, float x, float y, float w,
                            boolean primary, boolean danger, String hint, float mx, float my, float dt, Runnable action) {
         float[] r = {x, y, w, CFG_BTN};
         boolean over = in(mx, my, r);
@@ -2655,6 +2698,11 @@ public class ClickGuiScreen extends Screen {
             return;
         }
 
+        if (isCosmeticsView()) {
+            maxScroll = Math.max(0f, cosmetics.height() - (LIST_BOTTOM - LIST_TOP) + 2f);
+            return;
+        }
+
         List<Module> modules = getFilteredModules();
         int columns = Theme.columns();
         float cardW = (gridW - GAP * (columns - 1)) / columns;
@@ -2683,7 +2731,7 @@ public class ClickGuiScreen extends Screen {
                         && matchingSetting(mod, q) == null) {
                     continue;
                 }
-            } else if (nav == configsNav()) {
+            } else if (!mod.isListed() || nav >= cosmeticsNav()) {
                 continue;
             } else if (nav == 0) {
                 continue;
@@ -2793,7 +2841,9 @@ public class ClickGuiScreen extends Screen {
         }
         searchFocused = false;
 
-        if (button == 0 && !isConfigsView() && !isHomeView() && hit(mx, my, chipsX(), 97f, CHIPS_W, SEARCH_H)) {
+        if (button == 0 && isCosmeticsView() && cosmetics.tabClick(mx, my)) return true;
+
+        if (button == 0 && !isConfigsView() && !isCosmeticsView() && !isHomeView() && hit(mx, my, chipsX(), 97f, CHIPS_W, SEARCH_H)) {
             int idx = (int) ((mx - chipsX() - 2f) / ((CHIPS_W - 4f) / FILTERS.length));
             filter = Math.max(0, Math.min(FILTERS.length - 1, idx));
             scrollTarget = 0f;
@@ -2812,7 +2862,7 @@ public class ClickGuiScreen extends Screen {
             return homeClick(mx, my, button);
         }
 
-        if (isConfigsView() && mx >= gridX - 4f && mx <= gridX + gridW + 4f && my >= LIST_TOP - 4f && my <= LIST_BOTTOM) {
+        if ((isConfigsView() || isCosmeticsView()) && mx >= gridX - 4f && mx <= gridX + gridW + 4f && my >= LIST_TOP - 4f && my <= LIST_BOTTOM) {
             return configClick(mx, my, button);
         }
 
@@ -2826,7 +2876,8 @@ public class ClickGuiScreen extends Screen {
                     return true;
                 }
 
-                inspect(module);
+                if (module.isListed()) inspect(module);
+                else openCosmetics(CosmeticsPage.MELEE);
                 return true;
             }
             return true;
