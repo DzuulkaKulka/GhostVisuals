@@ -91,6 +91,8 @@ public final class ConfigManager {
                 notice = Lang.t("Config was damaged, using defaults");
                 data = defaults;
             }
+            JsonObject oldSkins = object(object(data, "modules"), "SkinChanger");
+            com.ghostvisuals.client.cosmetics.Cosmetics.moveFromModule(oldSkins != null && oldSkins.has("enabled") && oldSkins.get("enabled").getAsBoolean());
             apply(data);
             mark();
             ready = true;

@@ -192,9 +192,9 @@ public class ClickGuiScreen extends Screen {
     private long configsRefreshed;
     private long dirtyChecked;
     private boolean configDirty;
-    private static final int F_NAME = 0, F_CODE = 1, F_RENAME = 2;
-    /** Text of the new-name, share-code and rename fields; {@link #cfgField} is the one being typed in. */
-    private final String[] cfgText = {"", "", ""};
+    static final int F_NAME = 0, F_CODE = 1, F_RENAME = 2, F_SKIN = 3, F_CAPE = 4;
+    /** Text of the new-name, share-code and rename fields and of the two player names in Cosmetics; {@link #cfgField} is the one being typed in. */
+    final String[] cfgText = {"", "", "", "", ""};
     private int cfgField;
     private static final int ASK_NONE = 0, ASK_DELETE = 1, ASK_SWITCH = 2, ASK_RENAME = 3;
     /** The row that waits for an answer, and what it asks. */
@@ -208,7 +208,7 @@ public class ClickGuiScreen extends Screen {
     /** What can be clicked in the last drawn frame. */
     record CfgHit(float[] r, Runnable action) {}
     final List<CfgHit> cfgHits = new ArrayList<>();
-    private boolean configInputFocused;
+    boolean configInputFocused;
     private String configMsg = "";
     private boolean configMsgError;
     private long configMsgNanos;
@@ -1164,6 +1164,26 @@ public class ClickGuiScreen extends Screen {
                 all.add(new PaletteItem(com.ghostvisuals.client.module.modules.visuals.KnifeModule.name(knife, style), Lang.t("Melee"), Msdf.SPARKLES, () -> {
                     openCosmetics(CosmeticsPage.MELEE);
                     CosmeticsPage.knives().equip(knife, style);
+                }, null, new int[0], 0f));
+            }
+        }
+
+        // the pages of Cosmetics, the skins of the game and the capes
+        if (!q.isEmpty()) {
+            for (int i = 0; i < CosmeticsPage.TABS.length; i++) {
+                int tab = i;
+                all.add(new PaletteItem(CosmeticsPage.TABS[i], Lang.t("Cosmetics"), Msdf.SPARKLES, () -> openCosmetics(tab), null, new int[0], 0f));
+            }
+            for (String name : com.ghostvisuals.client.cosmetics.Cosmetics.DEFAULTS) {
+                all.add(new PaletteItem(name, Lang.t("Skins"), Msdf.SPARKLES, () -> {
+                    openCosmetics(CosmeticsPage.SKINS);
+                    com.ghostvisuals.client.cosmetics.Cosmetics.setSkin(com.ghostvisuals.client.cosmetics.Cosmetics.defaultSource(name));
+                }, null, new int[0], 0f));
+            }
+            for (var preset : com.ghostvisuals.client.cosmetics.Cosmetics.PRESETS) {
+                all.add(new PaletteItem(preset.name(), Lang.t("Capes"), Msdf.SPARKLES, () -> {
+                    openCosmetics(CosmeticsPage.CAPES);
+                    com.ghostvisuals.client.cosmetics.Cosmetics.setCape(preset);
                 }, null, new int[0], 0f));
             }
         }
@@ -2243,7 +2263,7 @@ public class ClickGuiScreen extends Screen {
         cfgHits.add(new CfgHit(r, action));
     }
 
-    private void cfgInput(GuiGraphicsExtractor ctx, int field, String placeholder, float x, float y, float w) {
+    void cfgInput(GuiGraphicsExtractor ctx, int field, String placeholder, float x, float y, float w) {
         boolean focus = configInputFocused && cfgField == field;
         RenderUtils.rounded(ctx, x, y, w, CFG_BTN, CTRL_R, m(0x40000000));
         RenderUtils.border(ctx, x, y, w, CFG_BTN, CTRL_R, m(focus ? Theme.mulAlpha(INK, 0.55f) : 0x24FFFFFF));
@@ -2257,7 +2277,7 @@ public class ClickGuiScreen extends Screen {
         cfgHits.add(new CfgHit(new float[]{x, y, w, CFG_BTN}, () -> cfgFocus(field)));
     }
 
-    private void cfgFocus(int field) {
+    void cfgFocus(int field) {
         cfgField = field;
         configInputFocused = true;
         searchFocused = false;
@@ -2507,6 +2527,10 @@ public class ClickGuiScreen extends Screen {
     private void cfgType(String text) {
         String all = cfgText[cfgField] + text;
         if (cfgField == F_CODE) cfgText[F_CODE] = com.ghostvisuals.client.config.CloudConfigs.cleanCode(all);
+        else if (cfgField == F_SKIN || cfgField == F_CAPE) {
+            all = all.replaceAll("[^A-Za-z0-9_]", "");
+            cfgText[cfgField] = all.length() > 16 ? all.substring(0, 16) : all;
+        }
         else {
             all = all.replaceAll("[^A-Za-z0-9 _\\-]", "");
             cfgText[cfgField] = all.length() > 24 ? all.substring(0, 24) : all;
@@ -2998,6 +3022,22 @@ public class ClickGuiScreen extends Screen {
     }
 
     @Override
+    public void onFilesDrop(List<java.nio.file.Path> files) {
+        if (!files.isEmpty() && isCosmeticsView()) cosmetics.drop(files.get(0));
+    }
+
+    /** Where a spot of the menu is on the screen: x, y and the size of one unit. */
+    float[] onScreen(float x, float y) {
+        float scale = uiScale();
+        return new float[]{originX(scale) + x * scale, originY(scale) + y * scale, scale};
+    }
+
+    /** The window is fully there; things that cannot fade wait for this. */
+    boolean settled() {
+        return !closing && al > .97f && !(Theme.guiAnimations() && openSec < .4f);
+    }
+
+    @Override
     public boolean charTyped(CharacterEvent event) {
         if (busy()) return true;
         if (paletteOpen) {
@@ -3012,7 +3052,7 @@ public class ClickGuiScreen extends Screen {
             typeHex(event.codepointAsString());
             return true;
         }
-        if (configInputFocused && isConfigsView() && event.isAllowedChatCharacter()) {
+        if (configInputFocused && (isConfigsView() || isCosmeticsView()) && event.isAllowedChatCharacter()) {
             cfgType(event.codepointAsString());
             return true;
         }
@@ -3065,11 +3105,11 @@ public class ClickGuiScreen extends Screen {
             return true;
         }
 
-        if (configInputFocused && isConfigsView()) {
+        if (configInputFocused && (isConfigsView() || isCosmeticsView())) {
             if (key == GLFW.GLFW_KEY_V && (event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0) {
                 String clip = Minecraft.getInstance().keyboardHandler.getClipboard();
                 if (clip != null) {
-                    if (cfgField == F_CODE) cfgText[F_CODE] = ""; // a pasted code replaces the old one
+                    if (cfgField == F_CODE || cfgField >= F_SKIN) cfgText[cfgField] = ""; // a pasted code or name replaces the old one
                     cfgType(clip.trim());
                 }
                 return true;
@@ -3082,7 +3122,8 @@ public class ClickGuiScreen extends Screen {
                 return true;
             }
             if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-                if (cfgField == F_RENAME) renameConfig();
+                if (cfgField >= F_SKIN) cosmetics.applyName();
+                else if (cfgField == F_RENAME) renameConfig();
                 else if (cfgField == F_CODE) importConfig();
                 else createConfig();
                 return true;

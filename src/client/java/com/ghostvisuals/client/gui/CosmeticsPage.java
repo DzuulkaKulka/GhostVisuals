@@ -11,23 +11,26 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 
 import static com.ghostvisuals.client.gui.ClickGuiScreen.*;
 
 /** The Cosmetics page of the menu: tabs on top, then a picture for everything you can wear. */
 final class CosmeticsPage {
-    static final int MELEE = 0, BACKPACKS = 1, WINGS = 2, CAPES = 3;
-    private static final String[] TABS = {"Melee", "Backpacks", "Wings", "Capes"};
+    static final int MELEE = 0, BACKPACKS = 1, WINGS = 2, CAPES = 3, SKINS = 4;
+    static final String[] TABS = {"Melee", "Backpacks", "Wings", "Capes", "Skins"};
     private static final float TAB_Y = 95f, TAB_H = 36f;
     private static final float BAR_H = 58f, HEAD = 40f, CARD_GAP = 12f, CARD_H = 136f;
-    private static final int KNIFE_COLUMNS = 6, CAPE_COLUMNS = 8;
+    private static final int KNIFE_COLUMNS = 6;
 
     /** The tab that was open last. */
     private static int tab;
 
     private final ClickGuiScreen ui;
-    private final Animation tabAnim = new Animation(tab);
+    private final Animation tabAnim = new Animation(tab), turn = new Animation(tab == CAPES ? 205f : -22f);
 
     CosmeticsPage(ClickGuiScreen ui) {
         this.ui = ui;
@@ -40,16 +43,11 @@ final class CosmeticsPage {
         throw new IllegalStateException("no knives");
     }
 
-    private static Module skins() {
-        for (Module module : ModuleManager.getInstance().getModules()) {
-            if (module.getName().equals("SkinChanger")) return module;
-        }
-        throw new IllegalStateException("no SkinChanger");
-    }
-
     void open(int tab) {
         CosmeticsPage.tab = tab;
         ui.scrollTarget = 0f;
+        ui.configInputFocused = false;
+        Cosmetics.quiet();
         ui.resetContent();
     }
 
@@ -93,7 +91,7 @@ final class CosmeticsPage {
         float row = CARD_H + CARD_GAP;
         return switch (tab) {
             case MELEE -> BAR_H + KnifeModule.knives().length * (HEAD + rows(KnifeModule.styles().length, KNIFE_COLUMNS) * row);
-            case CAPES -> BAR_H + CARD_GAP + rows(Cosmetics.PRESETS.size(), CAPE_COLUMNS) * row;
+            case CAPES, SKINS -> studioHeight(tab == CAPES);
             default -> 0f;
         };
     }
@@ -103,7 +101,7 @@ final class CosmeticsPage {
         if (my < LIST_TOP - 4f || my > LIST_BOTTOM) my = -10000f;
         switch (tab) {
             case MELEE -> melee(ctx, mx, my, dt);
-            case CAPES -> capes(ctx, mx, my, dt);
+            case CAPES, SKINS -> studio(ctx, tab == CAPES, mx, my, dt);
             default -> empty(ctx);
         }
     }
@@ -145,7 +143,7 @@ final class CosmeticsPage {
                 boolean worn = knives.isWearing(k, i);
                 int knife = k, style = i;
                 Identifier picture = Photos.get("melee/" + picture(names[k], styles[i]));
-                card(ctx, "melee" + k + "_" + i, Lang.t(styles[i]), worn, cx, cy, w, mx, my, dt,
+                card(ctx, "melee" + k + "_" + i, KnifeModule.styleName(i), worn, cx, cy, w, mx, my, dt,
                         () -> wear(knives, worn ? -1 : knife, style), (px, py, tint) -> {
                             if (picture != null) ImgSdf.draw(ctx, picture, px - 68f, py - 47.6f, 136f, 95.2f, 0f, tint);
                         });
@@ -165,48 +163,232 @@ final class CosmeticsPage {
         ToggleSound.play(knife >= 0);
     }
 
-    private void capes(GuiGraphicsExtractor ctx, float mx, float my, float dt) {
-        Module skins = skins();
-        String source = Cosmetics.capeSource();
-        String worn = null;
-        if (skins.isEnabled() && !source.isEmpty()) {
-            worn = source.equals(Cosmetics.NO_CAPE) ? Lang.t("no cape at all") : source.matches("\\w{1,16}") ? source : Lang.t("your own picture");
-            for (Cosmetics.Preset preset : Cosmetics.PRESETS) if (Cosmetics.isSelected(preset)) worn = preset.name();
+    // ── Skins and capes ───────────────────────────────────────────────
+
+    private static final float SIDE_W = 200f, SIDE_GAP = 16f, STUDIO_X = gridX + SIDE_W + SIDE_GAP, STUDIO_W = gridW - SIDE_W - SIDE_GAP;
+    private static final int STUDIO_COLUMNS = 6;
+    private static final float STUDIO_CARD = (STUDIO_W - CARD_GAP * (STUDIO_COLUMNS - 1)) / STUDIO_COLUMNS;
+
+    private float studioHeight(boolean cape) {
+        float row = CARD_H + CARD_GAP;
+        int used = (cape ? 2 : 1) + Cosmetics.recent(cape).size(), game = cape ? Cosmetics.PRESETS.size() : Cosmetics.DEFAULTS.size();
+        return BAR_H + 2f * HEAD + (rows(used, STUDIO_COLUMNS) + rows(game, STUDIO_COLUMNS)) * row;
+    }
+
+    /** You on the left, on the right everything you can put on. */
+    private void studio(GuiGraphicsExtractor ctx, boolean cape, float mx, float my, float dt) {
+        String now = cape ? Cosmetics.capeSource() : Cosmetics.skinSource();
+        side(ctx, cape, mx, my, dt);
+        float x = STUDIO_X, y = LIST_TOP - ui.scrollAnim.get();
+        own(ctx, cape, x, y, mx, my, dt);
+        y += BAR_H;
+
+        head(ctx, Lang.t("Yours"), x, y);
+        y += HEAD;
+        int i = 0;
+        Cosmetics.Look mine = cape ? Cosmetics.ownCape() : Cosmetics.ownSkin();
+        spot(ctx, cape, "own", i++, Lang.t(cape ? "My cape" : "My skin"), now.isEmpty(), y, mx, my, dt, () -> put(cape, "", null), mine, cape && mine == null);
+        if (cape) {
+            boolean none = now.equals(Cosmetics.NO_CAPE);
+            spot(ctx, true, "none", i++, Lang.t("No cape"), none, y, mx, my, dt, () -> put(true, none ? "" : Cosmetics.NO_CAPE, null), null, true);
         }
-        bar(ctx, worn, Lang.t("You are wearing your own cape, if you have one"),
-                Lang.t("The capes Mojang gave away over the years"), mx, my, dt, () -> cape(null),
-                Lang.t("Skin and own cape"), Lang.polish() ? 146f : 138f,
-                () -> Minecraft.getInstance().gui.setScreen(new WardrobeScreen(ui)));
-        float y = LIST_TOP - ui.scrollAnim.get() + BAR_H + CARD_GAP;
-        float w = (gridW - CARD_GAP * (CAPE_COLUMNS - 1)) / CAPE_COLUMNS, row = CARD_H + CARD_GAP;
-        for (int i = 0; i < Cosmetics.PRESETS.size(); i++) {
-            Cosmetics.Preset preset = Cosmetics.PRESETS.get(i);
-            float cx = gridX + i % CAPE_COLUMNS * (w + CARD_GAP), cy = y + i / CAPE_COLUMNS * row;
-            if (cy + CARD_H < LIST_TOP - 8f || cy > LIST_BOTTOM + 8f) continue;
-            boolean on = skins.isEnabled() && Cosmetics.isSelected(preset);
-            Identifier texture = Cosmetics.presetTexture(preset);
-            card(ctx, "cape" + i, preset.name(), on, cx, cy, w, mx, my, dt, () -> cape(on ? null : preset), (px, py, tint) -> {
-                if (texture == null) {
-                    RenderUtils.rounded(ctx, px - 25f, py - 40f, 50f, 80f, 3f, ui.m(0x18FFFFFF));
-                    return;
-                }
-                var pose = ctx.pose();
-                pose.pushMatrix();
-                pose.translate(px - 25f, py - 40f);
-                ctx.blit(RenderPipelines.GUI_TEXTURED, texture, 0, 0, 1f, 1f, 50, 80, 10, 16, 64, 32, tint);
-                pose.popMatrix();
-            });
+        for (Cosmetics.Recent recent : List.copyOf(Cosmetics.recent(cape))) {
+            boolean on = now.equals(recent.source());
+            spot(ctx, cape, recent.source(), i++, recent.name(), on, y, mx, my, dt,
+                    () -> put(cape, on ? "" : recent.source(), recent.name()), Cosmetics.look(cape, recent.source()), false);
+        }
+        y += rows(i, STUDIO_COLUMNS) * (CARD_H + CARD_GAP);
+
+        head(ctx, Lang.t(cape ? "Given away by Mojang" : "From Minecraft"), x, y);
+        y += HEAD;
+        i = 0;
+        if (cape) {
+            for (Cosmetics.Preset preset : Cosmetics.PRESETS) {
+                boolean on = Cosmetics.isSelected(preset), seen = shown(i, y);
+                Identifier texture = seen ? Cosmetics.presetTexture(preset) : null;
+                spot(ctx, true, preset.id(), i++, preset.name(), on, y, mx, my, dt, () -> {
+                    if (on) Cosmetics.setCape("");
+                    else Cosmetics.setCape(preset);
+                    ToggleSound.play(!on);
+                }, texture == null ? null : new Cosmetics.Look(texture, false), false);
+            }
+        } else {
+            for (String name : Cosmetics.DEFAULTS) {
+                String source = Cosmetics.defaultSource(name);
+                boolean on = now.equals(source);
+                spot(ctx, false, name, i++, name, on, y, mx, my, dt, () -> put(false, on ? "" : source, null), Cosmetics.defaultLook(name), false);
+            }
         }
     }
 
-    private static void cape(Cosmetics.Preset preset) {
-        if (preset == null) {
-            Cosmetics.setCape("");
-        } else {
-            skins().setEnabled(true);
-            Cosmetics.setCape(preset);
+    private void head(GuiGraphicsExtractor ctx, String title, float x, float y) {
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, title, x + 6f, y + HEAD / 2f + 2f, ui.m(INK), s(16f));
+    }
+
+    private static float spotY(int i, float y) {
+        return y + i / STUDIO_COLUMNS * (CARD_H + CARD_GAP);
+    }
+
+    private static boolean shown(int i, float y) {
+        return spotY(i, y) + CARD_H > LIST_TOP - 8f && spotY(i, y) < LIST_BOTTOM + 8f;
+    }
+
+    private void spot(GuiGraphicsExtractor ctx, boolean cape, String id, int i, String name, boolean on, float y,
+                      float mx, float my, float dt, Runnable click, Cosmetics.Look look, boolean nothing) {
+        if (!shown(i, y)) return;
+        card(ctx, (cape ? "cape" : "skin") + id, name, on, STUDIO_X + i % STUDIO_COLUMNS * (STUDIO_CARD + CARD_GAP), spotY(i, y), STUDIO_CARD,
+                mx, my, dt, click, (px, py, tint) -> {
+                    if (look == null) {
+                        if (cape) RenderUtils.border(ctx, px - 25f, py - 40f, 50f, 80f, 4f, ui.m(0x3CFFFFFF));
+                        if (cape && nothing) RenderUtils.drawClearIcon(ctx, px, py, ui.m(MUTED));
+                    } else if (cape) {
+                        cloth(ctx, look.id(), px, py, tint);
+                    } else {
+                        figure(ctx, look, px, py, 3f, tint);
+                    }
+                });
+    }
+
+    /** The outside of a cape. */
+    private static void cloth(GuiGraphicsExtractor ctx, Identifier texture, float cx, float cy, int tint) {
+        var pose = ctx.pose();
+        pose.pushMatrix();
+        pose.translate(cx - 25f, cy - 40f);
+        ctx.blit(RenderPipelines.GUI_TEXTURED, texture, 0, 0, 1f, 1f, 50, 80, 10, 16, 64, 32, tint);
+        pose.popMatrix();
+    }
+
+    /** The front of a skin, {@code k} units for a pixel: every part, then its outer layer a little bigger. */
+    private static void figure(GuiGraphicsExtractor ctx, Cosmetics.Look look, float cx, float cy, float k, int tint) {
+        int arm = look.slim() ? 3 : 4;
+        int[][] parts = {
+                {4, 20, 4, 12, -4, 20, 4, 36}, {20, 52, 4, 12, 0, 20, 4, 52},
+                {20, 20, 8, 12, -4, 8, 20, 36},
+                {44, 20, arm, 12, -4 - arm, 8, 44, 36}, {36, 52, arm, 12, 4, 8, 52, 52},
+                {8, 8, 8, 8, -4, 0, 40, 8}};
+        for (int layer = 0; layer < 2; layer++) {
+            for (int[] p : parts) {
+                float grow = layer == 0 ? 1f : 1f + (p[3] == 8 ? 1f : .5f) / 8f;
+                var pose = ctx.pose();
+                pose.pushMatrix();
+                pose.translate(cx + (p[4] + p[2] / 2f) * k, cy + (p[5] + p[3] / 2f - 16f) * k);
+                pose.scale(k * (layer == 0 ? 1f : 1f + (grow - 1f) * 8f / p[2]), k * (layer == 0 ? 1f : 1f + (grow - 1f) * 8f / p[3]));
+                pose.translate(-p[2] / 2f, -p[3] / 2f);
+                ctx.blit(RenderPipelines.GUI_TEXTURED, look.id(), 0, 0, layer == 0 ? p[0] : p[6], layer == 0 ? p[1] : p[7],
+                        p[2], p[3], p[2], p[3], 64, 64, tint);
+                pose.popMatrix();
+            }
         }
-        ToggleSound.play(preset != null);
+    }
+
+    /** The panel that stays while the list scrolls: how you look now. */
+    private void side(GuiGraphicsExtractor ctx, boolean cape, float mx, float my, float dt) {
+        float x = gridX, y = LIST_TOP, h = LIST_BOTTOM - LIST_TOP - 6f, cx = x + SIDE_W / 2f;
+        ui.moduleShadow(ctx, x, y, SIDE_W, h);
+        String worn = Cosmetics.worn(cape);
+        String title = worn != null ? worn : Lang.t(cape ? "My cape" : "My skin");
+        RenderUtils.textCenteredX(ctx, Msdf.Face.REGULAR, Lang.t("Wearing"), cx, y + 20f, ui.m(TEXT_2), s(12f));
+        RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, RenderUtils.clip(ui.textFont(), title, SIDE_W - 28f, s(16f)), cx, y + 39f, ui.m(INK), s(16f));
+
+        // the mouse turns you around
+        float rest = cape ? 205f : -22f;
+        float want = hit(mx, my, x, y + 50f, SIDE_W, h - 100f) ? (cape ? 180f : 0f) - (mx - cx) / (SIDE_W / 2f) * 170f : rest;
+        float turned = Theme.guiAnimations() ? turn.update(want, dt, 9f) : want;
+        float feet = y + h - (cape ? 34f : 62f);
+        if (Minecraft.getInstance().player == null) {
+            Cosmetics.Look look = Cosmetics.ownSkin();
+            if (look != null) figure(ctx, look, cx, feet - 100f, 6f, ui.m(0xFFFFFFFF));
+        } else if (ui.settled()) {
+            float[] at = ui.onScreen(cx, feet);
+            var pose = ctx.pose();
+            pose.pushMatrix();
+            pose.identity();
+            com.ghostvisuals.client.emote.EmotePreview.stand(ctx, at[0], at[1], 116f * at[2], turned);
+            pose.popMatrix();
+        }
+        if (!cape) {
+            String[] arms = {"Arms: auto", "Arms: wide", "Arms: slim"};
+            ui.cfgButton(ctx, "cosArms", Lang.t(arms[Cosmetics.model()]), x + 14f, y + h - 42f, SIDE_W - 28f, false, false, null, mx, my, dt, Cosmetics::cycleModel);
+        }
+    }
+
+    /** Something that is not on the list: the name of a player or a picture from the disk. */
+    private void own(GuiGraphicsExtractor ctx, boolean cape, float x, float y, float mx, float my, float dt) {
+        ui.moduleShadow(ctx, x, y, STUDIO_W, BAR_H);
+        float by = y + BAR_H / 2f - 14f, bx = x + 15f, fileW = Lang.polish() ? 82f : 86f;
+        ui.cfgInput(ctx, cape ? F_CAPE : F_SKIN, Lang.t("Player name"), bx, by, 176f);
+        bx += 184f;
+        ui.cfgButton(ctx, "cosApply", Lang.t("Apply"), bx, by, 72f, true, false, null, mx, my, dt, this::applyName);
+        bx += 80f;
+        ui.cfgButton(ctx, "cosFile", Lang.t("From file"), bx, by, fileW, false, false, null, mx, my, dt, () -> pickFile(cape));
+        bx += fileW + 8f;
+        if (cape) {
+            ui.cfgButton(ctx, "cosMc", "SkinMC", bx, by, 74f, false, false, null, mx, my, dt, () -> {
+                net.minecraft.util.Util.getPlatform().openUri("https://skinmc.net/capes");
+                Cosmetics.say(Lang.t("Download the PNG and drop it here"), false);
+            });
+            bx += 82f;
+        }
+        String status = Cosmetics.status();
+        boolean error = !status.isEmpty() && Cosmetics.statusError();
+        String text = status.isEmpty() ? Lang.t("or drop a .png picture here") : status;
+        RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, RenderUtils.clip(ui.textFont(), text, x + STUDIO_W - 14f - bx - 6f, s(12.5f)), bx + 6f, y + BAR_H / 2f,
+                ui.m(error ? Theme.mix(Theme.DANGER, INK, .35f) : status.isEmpty() ? MUTED : INK), s(12.5f));
+    }
+
+    private static void put(boolean cape, String source, String name) {
+        if (cape) Cosmetics.setCape(source, name);
+        else Cosmetics.setSkin(source, name);
+        ToggleSound.play(!source.isEmpty());
+    }
+
+    /** Puts on the skin or the cape of the player typed in. */
+    void applyName() {
+        boolean cape = tab == CAPES;
+        String name = ui.cfgText[cape ? F_CAPE : F_SKIN];
+        if (name.isEmpty()) {
+            Cosmetics.say(Lang.t("Type a player name first"), true);
+            ui.cfgFocus(cape ? F_CAPE : F_SKIN);
+            return;
+        }
+        ui.configInputFocused = false;
+        put(cape, name, null);
+    }
+
+    /** A picture dropped onto the window. */
+    void drop(Path file) {
+        if (tab == SKINS || tab == CAPES) useFile(file, tab == CAPES);
+    }
+
+    private static void useFile(Path file, boolean cape) {
+        try {
+            String name = file.getFileName().toString().replaceFirst("\\.[A-Za-z]+$", "");
+            put(cape, Cosmetics.importFile(file), name.length() > 24 ? name.substring(0, 24) : name);
+        } catch (IOException e) {
+            Cosmetics.say(Lang.t("That is not a PNG picture that works here"), true);
+        }
+    }
+
+    private static volatile boolean picking;
+
+    /** The system's "open file" window; it blocks, so it gets its own thread. */
+    private static void pickFile(boolean cape) {
+        if (picking) return;
+        picking = true;
+        String title = Lang.t("Choose a PNG file");
+        String start = System.getProperty("user.home") + java.io.File.separator + "Downloads" + java.io.File.separator;
+        Thread thread = new Thread(() -> {
+            try (org.lwjgl.system.MemoryStack stack = org.lwjgl.system.MemoryStack.stackPush()) {
+                org.lwjgl.PointerBuffer filter = stack.mallocPointer(1);
+                filter.put(stack.UTF8("*.png")).flip();
+                String picked = org.lwjgl.util.tinyfd.TinyFileDialogs.tinyfd_openFileDialog(title, start, filter, "PNG", false);
+                if (picked != null) Minecraft.getInstance().execute(() -> useFile(Path.of(picked), cape));
+            } finally {
+                picking = false;
+            }
+        }, "ghostvisuals-file-dialog");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     private interface Picture {

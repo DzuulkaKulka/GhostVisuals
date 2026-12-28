@@ -71,6 +71,11 @@ public class KnifeModule extends Module {
         return STYLES.clone();
     }
 
+    /** Skins keep the names players know from other games in every language; only plain colours are translated. */
+    public static String styleName(int style) {
+        return style >= 1 && style <= 5 ? STYLES[style] : com.ghostvisuals.client.Lang.t(STYLES[style]);
+    }
+
     public boolean isWearing(int knife, int style) {
         return isEnabled() && this.knife.getIndex() == knife && this.style.getIndex() == style;
     }
@@ -81,7 +86,7 @@ public class KnifeModule extends Module {
     }
 
     public static String name(int knife, int style) {
-        return style == 0 ? KNIVES[knife] : KNIVES[knife] + " " + com.ghostvisuals.client.Lang.t(STYLES[style]);
+        return style == 0 ? KNIVES[knife] : KNIVES[knife] + " " + styleName(style);
     }
 
     public void equip(int knife, int style) {
@@ -174,7 +179,7 @@ public class KnifeModule extends Module {
         if (ready && styleNow && !styleDown) {
             style.setIndex((style.getIndex() + 1) % STYLES.length);
             apply();
-            client.player.sendOverlayMessage(Component.literal(com.ghostvisuals.client.Lang.t(STYLES[style.getIndex()])));
+            client.player.sendOverlayMessage(Component.literal(styleName(style.getIndex())));
         }
         cancelDown = cancelNow;
         inspectDown = inspectNow;

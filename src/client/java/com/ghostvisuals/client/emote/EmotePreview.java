@@ -16,8 +16,17 @@ public final class EmotePreview {
     private EmotePreview() {}
 
     /** Feet at {@code x}, {@code y}; {@code size} is one block. */
-    @SuppressWarnings({"unchecked", "rawtypes"})
     public static void draw(GuiGraphicsExtractor ctx, int emote, float x, float y, float size, float turn) {
+        draw(ctx, emote, x, y, size, turn, false);
+    }
+
+    /** You, standing still, with nothing that hides the skin or the cape. */
+    public static void stand(GuiGraphicsExtractor ctx, float x, float y, float size, float turn) {
+        draw(ctx, -1, x, y, size, turn, true);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void draw(GuiGraphicsExtractor ctx, int emote, float x, float y, float size, float turn, boolean bare) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || size < 2) return;
@@ -25,7 +34,22 @@ public final class EmotePreview {
         EntityRenderState made = renderer.createRenderState();
         renderer.extractRenderState(player, made, 1f);
         if (!(made instanceof AvatarRenderState state)) return;
-        state.id = Emotes.PREVIEW - emote;
+        if (bare) {
+            state.headEquipment = state.chestEquipment = state.legsEquipment = state.feetEquipment = net.minecraft.world.item.ItemStack.EMPTY;
+            //#if 26.2 1.21.11
+            state.rightHandItemState.clear();
+            state.leftHandItemState.clear();
+            state.rightArmPose = state.leftArmPose = net.minecraft.client.model.HumanoidModel.ArmPose.EMPTY;
+            //#else
+            //$ state.rightHandItem.clear();
+            //$ state.leftHandItem.clear();
+            //#endif
+            state.showCape = true;
+            state.capeFlap = state.capeLean = state.capeLean2 = 0;
+            state.attackTime = 0;
+        } else {
+            state.id = Emotes.PREVIEW - emote;
+        }
         state.bodyRot = 180 + turn;
         state.yRot = 0;
         state.xRot = 0;
@@ -69,6 +93,7 @@ public final class EmotePreview {
         //$ renderer.render(state, stack, ctx.bufferSource, 15728880);
         //$ ctx.flush();
         //$ com.mojang.blaze3d.platform.Lighting.setupFor3DItems();
+        //$ if (bare) com.mojang.blaze3d.systems.RenderSystem.clear(256); // menus opened later belong on top of it
         //#endif
     }
 }

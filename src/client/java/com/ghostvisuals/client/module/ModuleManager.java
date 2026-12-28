@@ -35,7 +35,6 @@ public class ModuleManager {
         register(new com.ghostvisuals.client.module.modules.visuals.Swing());
         register(new com.ghostvisuals.client.module.modules.visuals.KnifeModule());
         register(new com.ghostvisuals.client.module.modules.visuals.Particles());
-        register(new com.ghostvisuals.client.module.modules.visuals.SkinChanger());
         register(new com.ghostvisuals.client.module.modules.player.FakePlayer());
         register(new com.ghostvisuals.client.module.modules.visuals.KillEffects());
         register(new com.ghostvisuals.client.module.modules.visuals.TargetEffects());

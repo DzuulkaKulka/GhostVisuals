@@ -4,8 +4,8 @@ import com.ghostvisuals.client.Lang;
 
 import com.ghostvisuals.GhostMod;
 import com.ghostvisuals.client.mixin.SkinProcessInvoker;
-import com.ghostvisuals.client.module.Module;
-import com.ghostvisuals.client.module.ModuleManager;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -85,6 +85,16 @@ public final class Cosmetics {
 
     public static final String NO_CAPE = "none";
     private static final String PRESET = "preset:";
+    private static final String DEFAULT = "default:";
+
+    /** The skins every copy of the game has; the four at {@link #SLIM_FROM} and later have slim arms. */
+    public static final List<String> DEFAULTS = List.of("Steve", "Ari", "Kai", "Sunny", "Zuri", "Alex", "Efe", "Makena", "Noor");
+    private static final int SLIM_FROM = 5;
+
+    /** Something chosen before: where it came from and what to call it. */
+    public record Recent(String source, String name) {}
+    /** A picture for the menu. */
+    public record Look(Identifier id, boolean slim) {}
     private static final int MAX_BYTES = 4 * 1024 * 1024;
     private static final int MAX_SIDE = 2048;
 
@@ -100,7 +110,7 @@ public final class Cosmetics {
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(8)).build();
 
-    private static boolean loaded;
+    private static boolean loaded, read, standalone;
     private static String skinSource = "";
     private static String capeSource = "";
     private static int model; // 0 auto, 1 wide (Steve), 2 slim (Alex)
@@ -108,6 +118,12 @@ public final class Cosmetics {
     private static volatile Cape cape;
     private static volatile int skinRequest, capeRequest;
     private static volatile String status = "";
+    private static volatile boolean statusError;
+    private static volatile long statusNanos;
+    private static final List<Recent> recentSkins = new ArrayList<>(), recentCapes = new ArrayList<>();
+    private static final Map<String, Look> looks = new HashMap<>();
+    private static final java.util.Set<String> lookPending = new java.util.HashSet<>();
+    private static PlayerSkin own, applied;
     private static int textureCounter;
     private static final Map<String, Cape> presetCapes = new HashMap<>();
     private static final java.util.Set<String> presetPending = new java.util.HashSet<>();
@@ -115,7 +131,23 @@ public final class Cosmetics {
 
     private Cosmetics() {}
 
-    public static String status() { return status; }
+    /** What happened last, for a few seconds after a choice; errors stay longer. Empty when there is nothing new. */
+    public static String status() {
+        return statusNanos != 0L && System.nanoTime() - statusNanos < (statusError ? 12_000_000_000L : 4_000_000_000L) ? status : "";
+    }
+
+    public static boolean statusError() { return statusError; }
+
+    /** Forgets the last message. */
+    public static void quiet() { statusNanos = 0L; }
+
+    public static void say(String text, boolean error) {
+        status = text;
+        statusError = error;
+        statusNanos = System.nanoTime();
+    }
+
+    public static List<Recent> recent(boolean cape) { ensureLoaded(); return cape ? recentCapes : recentSkins; }
     public static String skinSource() { ensureLoaded(); return skinSource; }
     public static String capeSource() { ensureLoaded(); return capeSource; }
     public static int model() { ensureLoaded(); return model; }
@@ -123,16 +155,76 @@ public final class Cosmetics {
 
     // ── applying ──────────────────────────────────────────────────────
 
-    private static boolean active() {
-        for (Module module : ModuleManager.getInstance().getModules()) {
-            if (module.getName().equals("SkinChanger")) return module.isEnabled();
+    /**
+     * The skin and the cape used to need a module that could be off. When it was off, nothing may appear
+     * by itself after the update: the choice moves to the list of things used before.
+     */
+    public static void moveFromModule(boolean moduleWasOn) {
+        read();
+        if (standalone) return;
+        standalone = true;
+        if (!moduleWasOn) {
+            remember(false, skinSource, null);
+            remember(true, capeSource, null);
+            skinSource = capeSource = "";
+            model = 0;
         }
-        return false;
+        persist();
     }
 
-    /** The skin the local player should be drawn with. */
+    private static Identifier defaultTexture(String name, boolean slim) {
+        return Identifier.withDefaultNamespace("textures/entity/player/" + (slim ? "slim/" : "wide/") + name.toLowerCase(java.util.Locale.ROOT) + ".png");
+    }
+
+    public static Look defaultLook(String name) {
+        boolean slim = DEFAULTS.indexOf(name) >= SLIM_FROM;
+        return new Look(defaultTexture(name, slim), slim);
+    }
+
+    public static String defaultSource(String name) {
+        return DEFAULT + name;
+    }
+
+    /** The player's real skin, or null as long as the game does not know it. */
+    public static Look ownSkin() {
+        PlayerSkin o = own;
+        if (o == null) return null;
+//#if 26.2 1.21.11
+        return new Look(o.body().texturePath(), o.model() == PlayerModelType.SLIM);
+//#else
+//$         return new Look(o.texture(), o.model() == PlayerModelType.SLIM);
+//#endif
+    }
+
+    /** The player's real cape, or null without one. */
+    public static Look ownCape() {
+        PlayerSkin o = own;
+//#if 26.2 1.21.11
+        return o == null || o.cape() == null ? null : new Look(o.cape().texturePath(), false);
+//#else
+//$         return o == null || o.capeTexture() == null ? null : new Look(o.capeTexture(), false);
+//#endif
+    }
+
+    /** What the skin or the cape of now is called, or null when it is the player's own. */
+    public static String worn(boolean cape) {
+        String source = cape ? capeSource() : skinSource();
+        if (source.isEmpty()) return null;
+        if (cape && source.equals(NO_CAPE)) return Lang.t("No cape");
+        if (!cape && source.startsWith(DEFAULT)) return source.substring(DEFAULT.length());
+        for (Preset preset : PRESETS) if (cape && isSelected(preset)) return preset.name();
+        for (Recent r : recent(cape)) if (r.source().equals(source)) return r.name();
+        return source.startsWith(FILE) ? Lang.t("Own picture") : source;
+    }
+
+    /** The skin the local player should be drawn with. The player asks the player list, so the same skin comes by twice. */
     public static PlayerSkin apply(PlayerSkin original) {
-        if (original == null || !active()) return original;
+        if (original == null || original == applied && applied != own) return original;
+        own = original;
+        return applied = dress(original);
+    }
+
+    private static PlayerSkin dress(PlayerSkin original) {
         ensureLoaded();
         Skin s = skin;
         Cape c = cape;
@@ -140,9 +232,9 @@ public final class Cosmetics {
         if (s == null && c == null && !noCape && model == 0) return original;
 
 //#if 26.2 1.21.11
-        ClientAsset.Texture body = s == null ? original.body() : asset(s.id());
         PlayerModelType type = model == 1 ? PlayerModelType.WIDE : model == 2 ? PlayerModelType.SLIM
                 : s == null ? original.model() : s.slim() ? PlayerModelType.SLIM : PlayerModelType.WIDE;
+        ClientAsset.Texture body = s == null ? original.body() : asset(body(s, type));
         ClientAsset.Texture capeAsset = original.cape();
         ClientAsset.Texture elytra = original.elytra();
         if (noCape) {
@@ -161,9 +253,9 @@ public final class Cosmetics {
         return new ClientAsset.ResourceTexture(id, id);
     }
 //#else
-//$         Identifier body = s == null ? original.texture() : s.id();
 //$         PlayerModelType type = model == 1 ? PlayerModelType.WIDE : model == 2 ? PlayerModelType.SLIM
 //$                 : s == null ? original.model() : s.slim() ? PlayerModelType.SLIM : PlayerModelType.WIDE;
+//$         Identifier body = s == null ? original.texture() : body(s, type);
 //$         Identifier capeAsset = original.capeTexture();
 //$         Identifier elytra = original.elytraTexture();
 //$         if (noCape) {
@@ -177,9 +269,44 @@ public final class Cosmetics {
 //$     }
 //#endif
 
-    public static Identifier capeTexture() {
-        Cape c = cape;
-        return c == null || capeSource.equals(NO_CAPE) ? null : c.id();
+    /** The skins of the game exist for both kinds of arms. */
+    private static Identifier body(Skin s, PlayerModelType type) {
+        return skinSource.startsWith(DEFAULT) && !s.id().getNamespace().equals("ghostvisuals")
+                ? defaultTexture(skinSource.substring(DEFAULT.length()), type == PlayerModelType.SLIM) : s.id();
+    }
+
+    /** The picture of something used before; null until it is read from the disk (or downloaded again). */
+    public static Look look(boolean cape, String source) {
+        String key = (cape ? "cape|" : "skin|") + source;
+        Look known = looks.get(key);
+        if (known != null) return known;
+        if (lookPending.add(key)) {
+            IO.execute(() -> {
+                try {
+                    BufferedImage image;
+                    boolean slim = false;
+                    if (cape) {
+                        image = capePixels(decode(capeBytes(source, false))).image();
+                    } else {
+                        Pixels pixels = skinPixels(source, false);
+                        image = pixels.image();
+                        slim = pixels.flag();
+                    }
+                    boolean arms = slim;
+                    Minecraft.getInstance().execute(() -> looks.put(key, new Look(register("look_" + (++textureCounter), image), arms)));
+                } catch (Exception e) {
+                    GhostMod.LOGGER.warn("No picture for {}: {}", key, e.getMessage());
+                }
+            });
+        }
+        return null;
+    }
+
+    /** The picture changed, for example because the player has a new skin. */
+    private static void forgetLook(String key) {
+        lookPending.remove(key);
+        Look old = looks.remove(key);
+        if (old != null) drop(old.id());
     }
 
     /** Thumbnail for a preset tile; starts the download the first time. */
@@ -228,17 +355,37 @@ public final class Cosmetics {
     // ── choosing ──────────────────────────────────────────────────────
 
     public static void setSkin(String source) {
+        setSkin(source, null);
+    }
+
+    /** {@code name} is what the list of used skins shows; null for the name of the player. */
+    public static void setSkin(String source, String name) {
         ensureLoaded();
+        String before = skinSource;
         skinSource = source == null ? "" : source.trim();
-        persist();
-        loadSkin();
+        loadSkin(before, name);
     }
 
     public static void setCape(String source) {
+        setCape(source, null);
+    }
+
+    public static void setCape(String source, String name) {
         ensureLoaded();
+        String before = capeSource;
         capeSource = source == null ? "" : source.trim();
-        persist();
-        loadCape();
+        loadCape(before, name);
+    }
+
+    private static final int RECENTS = 10;
+
+    /** Puts something in front of the list; what is there already keeps its place, so nothing jumps under the mouse. */
+    private static void remember(boolean cape, String source, String name) {
+        if (source.isEmpty() || source.equals(NO_CAPE) || source.startsWith(PRESET) || source.startsWith(DEFAULT)) return;
+        List<Recent> list = cape ? recentCapes : recentSkins;
+        for (Recent r : list) if (r.source().equals(source)) return;
+        list.add(0, new Recent(source, name != null ? name : source.startsWith(FILE) ? Lang.t("Own picture") : source));
+        while (list.size() > RECENTS) forgetLook((cape ? "cape|" : "skin|") + list.remove(list.size() - 1).source());
     }
 
     public static void setCape(Preset preset) {
@@ -275,71 +422,134 @@ public final class Cosmetics {
     public static void ensureLoaded() {
         if (loaded) return;
         loaded = true;
+        read();
+        loadSkin(null, null);
+        loadCape(null, null);
+        quiet();
+    }
+
+    private static void readRecents(JsonObject o, String key, List<Recent> into) {
+        if (!o.has(key)) return;
+        for (JsonElement e : o.getAsJsonArray(key)) {
+            JsonObject r = e.getAsJsonObject();
+            if (into.size() < RECENTS) into.add(new Recent(r.get("source").getAsString(), r.get("name").getAsString()));
+        }
+    }
+
+    private static JsonArray writeRecents(List<Recent> list) {
+        JsonArray out = new JsonArray();
+        for (Recent r : list) {
+            JsonObject o = new JsonObject();
+            o.addProperty("source", r.source());
+            o.addProperty("name", r.name());
+            out.add(o);
+        }
+        return out;
+    }
+
+    private static void read() {
+        if (read) return;
+        read = true;
         try {
             if (Files.exists(stateFile())) {
                 JsonObject o = JsonParser.parseString(Files.readString(stateFile(), StandardCharsets.UTF_8)).getAsJsonObject();
                 if (o.has("skin")) skinSource = o.get("skin").getAsString();
                 if (o.has("cape")) capeSource = o.get("cape").getAsString();
                 if (o.has("model")) model = Math.floorMod(o.get("model").getAsInt(), 3);
+                standalone = o.has("standalone");
+                readRecents(o, "recentSkins", recentSkins);
+                readRecents(o, "recentCapes", recentCapes);
             }
         } catch (Exception e) {
             GhostMod.LOGGER.warn("Could not read skin.json", e);
         }
-        loadSkin();
-        loadCape();
     }
 
-    private static void loadSkin() {
+    /** The picture of a skin and whether its arms are slim; {@code fresh} asks Mojang again instead of using the kept copy. */
+    private static Pixels skinPixels(String source, boolean fresh) throws Exception {
+        Path file = cacheFile("skin|" + source);
+        Path slimMark = file.resolveSibling(file.getFileName() + ".slim");
+        boolean kept = Files.exists(file) && Files.exists(slimMark);
+        if (fresh || !kept) {
+            try {
+                Fetched fetched = fetch(source, "SKIN");
+                BufferedImage image = skinImage(decode(fetched.bytes()), source);
+                boolean slim = fetched.slim() != null ? fetched.slim() : (image.getRGB(54, 20) >>> 24) == 0;
+                save(file, png(image));
+                save(slimMark, new byte[]{(byte) (slim ? 1 : 0)});
+                return new Pixels(image, slim);
+            } catch (Exception offline) {
+                if (!kept) throw offline;
+            }
+        }
+        return new Pixels(decode(Files.readAllBytes(file)), Files.readAllBytes(slimMark)[0] == 1);
+    }
+
+    private static byte[] capeBytes(String source, boolean fresh) throws Exception {
+        Path file = cacheFile("cape|" + source);
+        if (fresh || !Files.exists(file)) {
+            try {
+                return fetch(source, "CAPE").bytes();
+            } catch (Exception offline) {
+                if (!Files.exists(file)) throw offline;
+            }
+        }
+        return Files.readAllBytes(file);
+    }
+
+    /** A choice that did not work leaves everything as it was; {@code before} is null when the game starts. */
+    private static void loadSkin(String before, String name) {
         int request = ++skinRequest;
         String source = skinSource;
         if (source.isEmpty()) {
             drop(skin == null ? null : skin.id());
             skin = null;
-            status = Lang.t("Using your own skin");
+            if (before != null) persist();
+            say(Lang.t("Using your own skin"), false);
             return;
         }
-        status = Lang.t("Loading skin...");
+        if (source.startsWith(DEFAULT)) {
+            String who = source.substring(DEFAULT.length());
+            Look look = defaultLook(DEFAULTS.contains(who) ? who : "Steve");
+            drop(skin == null ? null : skin.id());
+            skin = new Skin(look.id(), look.slim());
+            if (before != null) persist();
+            say(Lang.t("Skin set"), false);
+            return;
+        }
+        say(Lang.t("Loading skin..."), false);
         IO.execute(() -> {
             try {
-                Path file = cacheFile("skin|" + source);
-                Path slimMark = file.resolveSibling(file.getFileName() + ".slim");
-                BufferedImage image;
-                boolean slim;
-                try {
-                    Fetched fetched = fetch(source, "SKIN");
-                    image = skinImage(decode(fetched.bytes()), source);
-                    slim = fetched.slim() != null ? fetched.slim() : (image.getRGB(54, 20) >>> 24) == 0;
-                    save(file, png(image));
-                    save(slimMark, new byte[]{(byte) (slim ? 1 : 0)});
-                } catch (Exception offline) {
-                    if (!Files.exists(file) || !Files.exists(slimMark)) throw offline;
-                    image = decode(Files.readAllBytes(file));
-                    slim = Files.readAllBytes(slimMark)[0] == 1;
-                }
-                BufferedImage result = image;
-                boolean resultSlim = slim;
+                Pixels pixels = skinPixels(source, true);
                 Minecraft.getInstance().execute(() -> {
                     if (request != skinRequest) return;
                     Identifier old = skin == null ? null : skin.id();
-                    skin = new Skin(register("skin_" + (++textureCounter), result), resultSlim);
+                    skin = new Skin(register("skin_" + (++textureCounter), pixels.image()), pixels.flag());
                     drop(old);
-                    status = Lang.t("Skin set");
+                    forgetLook("skin|" + source);
+                    remember(false, source, name);
+                    persist();
+                    if (before != null) say(Lang.t("Skin set"), false);
                 });
             } catch (Exception e) {
-                fail("Skin", source, e, request == skinRequest);
+                fail("Skin", source, e);
+                Minecraft.getInstance().execute(() -> {
+                    if (request == skinRequest && before != null) skinSource = before;
+                });
             }
         });
     }
 
-    private static void loadCape() {
+    private static void loadCape(String before, String name) {
         int request = ++capeRequest;
         String source = capeSource;
         if (source.isEmpty() || source.equals(NO_CAPE)) {
             replaceCape(null);
-            status = source.isEmpty() ? Lang.t("Using your own cape") : Lang.t("Cape hidden");
+            if (before != null) persist();
+            say(source.isEmpty() ? Lang.t("Using your own cape") : Lang.t("Cape hidden"), false);
             return;
         }
-        status = Lang.t("Loading cape...");
+        say(Lang.t("Loading cape..."), false);
         IO.execute(() -> {
             try {
                 if (source.startsWith(PRESET)) {
@@ -349,34 +559,36 @@ public final class Cosmetics {
                     Minecraft.getInstance().execute(() -> {
                         if (request != capeRequest) return;
                         replaceCape(presetCape(preset, pixels));
-                        status = preset.name() + Lang.t(" cape set");
+                        if (before != null) {
+                            persist();
+                            say(preset.name() + Lang.t(" cape set"), false);
+                        }
                     });
                     return;
                 }
-                Path file = cacheFile("cape|" + source);
-                byte[] bytes;
-                try {
-                    bytes = fetch(source, "CAPE").bytes();
-                } catch (Exception offline) {
-                    if (!Files.exists(file)) throw offline;
-                    bytes = Files.readAllBytes(file);
-                }
+                byte[] bytes = capeBytes(source, true);
                 Pixels pixels = capePixels(decode(bytes));
-                save(file, bytes);
+                save(cacheFile("cape|" + source), bytes);
                 Minecraft.getInstance().execute(() -> {
                     if (request != capeRequest) return;
                     replaceCape(new Cape(register("cape_" + (++textureCounter), pixels.image()), pixels.flag()));
-                    status = Lang.t("Cape set");
+                    forgetLook("cape|" + source);
+                    remember(true, source, name);
+                    persist();
+                    if (before != null) say(Lang.t("Cape set"), false);
                 });
             } catch (Exception e) {
-                fail("Cape", source, e, request == capeRequest);
+                fail("Cape", source, e);
+                Minecraft.getInstance().execute(() -> {
+                    if (request == capeRequest && before != null) capeSource = before;
+                });
             }
         });
     }
 
-    private static void fail(String what, String source, Exception e, boolean current) {
+    private static void fail(String what, String source, Exception e) {
         GhostMod.LOGGER.warn("{} '{}' not loaded: {}", what, source, e.toString());
-        if (current) status = Lang.t(what) + Lang.t(" failed: ") + (e instanceof IOException ? e.getMessage() : Lang.t("bad name or image"));
+        say(Lang.t(what) + Lang.t(" failed: ") + (e instanceof IOException ? e.getMessage() : Lang.t("bad name or image")), true);
     }
 
     private static void replaceCape(Cape next) {
@@ -394,7 +606,7 @@ public final class Cosmetics {
     }
 
     private static void drop(Identifier id) {
-        if (id != null) Minecraft.getInstance().getTextureManager().release(id);
+        if (id != null && id.getNamespace().equals("ghostvisuals")) Minecraft.getInstance().getTextureManager().release(id);
     }
 
     // ── sources ───────────────────────────────────────────────────────
@@ -409,14 +621,14 @@ public final class Cosmetics {
             return new Fetched(Files.readAllBytes(root().resolve("skins").resolve(name)), null);
         }
         if (source.matches("[A-Za-z0-9_]{1,16}")) {
-            JsonObject profile = json("https://api.mojang.com/users/profiles/minecraft/" + source, "no player " + source);
+            JsonObject profile = json("https://api.mojang.com/users/profiles/minecraft/" + source, Lang.t("no player ") + source);
             JsonObject session = json("https://sessionserver.mojang.com/session/minecraft/profile/"
-                    + profile.get("id").getAsString(), "no profile");
+                    + profile.get("id").getAsString(), Lang.t("no player ") + source);
             String value = session.getAsJsonArray("properties").get(0).getAsJsonObject().get("value").getAsString();
             JsonObject textures = JsonParser.parseString(new String(Base64.getDecoder().decode(value), StandardCharsets.UTF_8))
                     .getAsJsonObject().getAsJsonObject("textures");
             if (!textures.has(kind)) {
-                throw new IOException(source + (kind.equals("CAPE") ? " has no cape" : " has no custom skin"));
+                throw new IOException(source + Lang.t(kind.equals("CAPE") ? " has no cape" : " has no custom skin"));
             }
             JsonObject texture = textures.getAsJsonObject(kind);
             boolean slim = texture.has("metadata") && texture.getAsJsonObject("metadata").has("model")
@@ -584,6 +796,9 @@ public final class Cosmetics {
         o.addProperty("skin", skinSource);
         o.addProperty("cape", capeSource);
         o.addProperty("model", model);
+        o.addProperty("standalone", true);
+        o.add("recentSkins", writeRecents(recentSkins));
+        o.add("recentCapes", writeRecents(recentCapes));
         save(stateFile(), o.toString().getBytes(StandardCharsets.UTF_8));
     }
 }
