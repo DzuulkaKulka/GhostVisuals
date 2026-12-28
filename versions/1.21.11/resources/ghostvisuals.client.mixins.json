@@ -25,7 +25,7 @@
     "RainColumnsMixin",
     "RainSplashMixin",
     "ItemInHandRendererMixin",
-    "BossBarMixin",
+    "BossBarMixin", "TabBelowIslandMixin",
     "ActionBarMixin",
     "FogMixin",
     "FreelookMixin",

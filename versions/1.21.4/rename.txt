@@ -129,7 +129,7 @@ world\.getPrecipitationAt\(pos\) => Sky.precipitation(world.getBiome(pos).value(
 [*]
 
 # hooks into the game
-[BossBarMixin]
+[BossBarMixin|TabBelowIslandMixin]
 "extractRenderState" => "render"
 [HotbarMixin]
 "extract(\w+)" => "render$1"

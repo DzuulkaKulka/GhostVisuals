@@ -141,6 +141,7 @@ public final class Island extends HudElement {
 
     private final ModeSetting bossbar = option(new ModeSetting("Bossbar",
             new String[]{"Below bossbar", "Hide bossbar", "Hide island", "Ignore"}, 0));
+    private final BooleanSetting tabBelow = option(new BooleanSetting("Tab below island", true));
     private float bossShift;
 
     public static final int LYRICS_OFF = 0, LYRICS_BELOW = 1, LYRICS_TITLE = 2;
@@ -171,6 +172,11 @@ public final class Island extends HudElement {
     /** True while a server boss bar is on screen and the island is set to get out of its way by hiding. */
     public boolean hiddenByBoss() {
         return bossbar.getIndex() == BossBars.HIDE_ISLAND && BossBars.active();
+    }
+
+    /** True while the island is on screen and the player list should open under it. */
+    boolean pushesTab(long now) {
+        return tabBelow.get() && placed && isShown() && !hiddenByBoss() && now - lastNanos < 500_000_000L;
     }
 
     /** Whether combat messages from the server are moved to the island. */
