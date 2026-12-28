@@ -88,6 +88,7 @@ public class GhostClient implements ClientModInitializer {
                 com.ghostvisuals.client.module.SafeMode.joined(client.getCurrentServer() == null ? null : client.getCurrentServer().ip));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            com.ghostvisuals.client.gui.WindowBrand.tick(client.getWindow().handle());
             if (openGui.consumeClick()) {
                 Screen current = client.gui.screen();
                 if (current instanceof ClickGuiScreen) {
