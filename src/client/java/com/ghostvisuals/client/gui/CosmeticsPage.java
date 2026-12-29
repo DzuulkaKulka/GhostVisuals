@@ -20,8 +20,8 @@ import static com.ghostvisuals.client.gui.ClickGuiScreen.*;
 
 /** The Cosmetics page of the menu: tabs on top, then a picture for everything you can wear. */
 final class CosmeticsPage {
-    static final int MELEE = 0, BACKPACKS = 1, WINGS = 2, CAPES = 3, SKINS = 4;
-    static final String[] TABS = {"Melee", "Backpacks", "Wings", "Capes", "Skins"};
+    static final int MELEE = 0, BACKPACKS = 1, WINGS = 2, SKINS = 3, CAPES = 4;
+    static final String[] TABS = {"Melee", "Backpacks", "Wings", "Skins", "Capes"};
     private static final float TAB_Y = 95f, TAB_H = 36f;
     private static final float BAR_H = 58f, HEAD = 40f, CARD_GAP = 12f, CARD_H = 136f;
     private static final int KNIFE_COLUMNS = 6;
