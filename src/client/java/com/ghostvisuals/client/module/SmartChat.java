@@ -12,7 +12,7 @@ public final class SmartChat extends Module {
     private final BooleanSetting merge = add(new BooleanSetting("Group repeats", true));
     private final BooleanSetting mentions = add(new BooleanSetting("Highlight mentions", true));
     private final BooleanSetting copy = add(new BooleanSetting("Copy button", true));
-    private int previous;
+    private int previous, previousNick;
 
     public SmartChat() {
         super("Smart Chat", "Groups repeats, highlights your nick and adds a [+] copy button", Category.PLAYER);
@@ -29,8 +29,10 @@ public final class SmartChat extends Module {
         SmartChat s = instance;
         if (s == null) return;
         int state = !s.isEnabled() ? 0 : 8 + (s.merge.get()?1:0) + (s.copy.get()?2:0) + (s.mentions.get()?4:0);
-        if (state == s.previous) return;
+        int nick = NameChanger.version(); // lines already on the chat are cut with the old name in them
+        if (state == s.previous && nick == s.previousNick) return;
         s.previous = state;
+        s.previousNick = nick;
         var mc = Minecraft.getInstance();
         //#if 26.2
         mc.gui.hud.getChat().rescaleChat();

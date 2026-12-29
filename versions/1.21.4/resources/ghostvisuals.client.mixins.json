@@ -33,7 +33,7 @@
     "SkinProcessInvoker",
     "PlayerSkinMixin",
     "TabSkinMixin", "BadgeNameTagMixin", "BadgeTabMixin",
-    "FakePlayerHitMixin","KillEffectHideMixin","HitSoundMuteMixin","NameTextMixin","NameSplitMixin","CapeCutoutMixin","BackLayerMixin",
+    "FakePlayerHitMixin","KillEffectHideMixin","HitSoundMuteMixin","NameTextMixin","NameSplitMixin","NameOrderMixin","NameCacheMixin","NameDisplayMixin","CapeCutoutMixin","BackLayerMixin",
     "ScreenSkinMixin", "CommandHintsMixin",
     "ConnectAddressMixin", "HitboxColorMixin", "TotemScaleMixin", "TotemVolumeMixin", "AspectRatioMixin", "EmoteModelMixin", "EmoteBodyMixin", "EmoteHandsMixin", "EmoteWingsMixin", "BendMixin", "KnifeHandMixin", "KnifeItemModelMixin", "SpecialModelRenderersAccessor", "WindowTitleMixin", "WindowIconMixin",
     "PlayerMarkStateMixin",

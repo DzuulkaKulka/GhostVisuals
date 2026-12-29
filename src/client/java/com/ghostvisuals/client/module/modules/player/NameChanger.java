@@ -13,6 +13,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /** Shows another name in place of yours wherever this game draws text. Only you see it. */
@@ -68,46 +70,59 @@ public class NameChanger extends Module {
         raw--;
     }
 
+    /** Changes with the shown nick, so text the game keeps ready-made knows when it is out of date. */
+    public static int version() {
+        NameChanger module = instance;
+        return module == null || !module.isEnabled() ? 0 : module.nick.hashCode() | 1;
+    }
+
+    private static String real() {
+        NameChanger module = instance;
+        if (module == null || !module.isEnabled() || raw > 0) return null;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.getUser() == null) return null;
+        String real = mc.getUser().getName();
+        return real.isEmpty() || real.equals(module.nick) ? null : real;
+    }
+
     /** {@code text} with your name swapped for the chosen one. Longer names that contain yours stay as they are. */
     public static String apply(String text) {
-        NameChanger module = instance;
-        if (module == null || !module.isEnabled() || raw > 0 || text == null) return text;
-        Minecraft mc = Minecraft.getInstance();
-        if (mc == null || mc.getUser() == null) return text;
-        String real = mc.getUser().getName();
-        int at = text.indexOf(real);
-        if (at < 0 || real.isEmpty()) return text;
-        StringBuilder out = new StringBuilder(text.length());
-        int from = 0;
-        while (at >= 0) {
-            int end = at + real.length();
-            // "\u00a7a" is a colour code, so its letter does not count as part of the name.
-            boolean startsWord = at == 0 || !isNameChar(text.charAt(at - 1))
-                    || (at >= 2 && text.charAt(at - 2) == '\u00a7');
-            boolean endsWord = end == text.length() || !isNameChar(text.charAt(end));
-            out.append(text, from, at).append(startsWord && endsWord ? module.nick : real);
-            from = end;
-            at = text.indexOf(real, end);
-        }
-        return out.append(text, from, text.length()).toString();
+        if (text == null) return null;
+        String real = real();
+        if (real == null || text.length() < real.length()) return text;
+        if (!text.contains(real) && text.indexOf('\u00a7') < 0) return text;
+        String[] renamed = NameSwap.swap(new String[]{text}, real, instance.nick);
+        return renamed == null ? text : renamed[0];
     }
 
-    private static boolean isNameChar(char c) {
-        return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z';
-    }
-
-    /** The same text with the name swapped, for code that has to lay lines out before drawing them. */
+    /** The same for text made of separately styled parts, where a gradient can cut the name into single letters. */
     public static FormattedText apply(FormattedText text) {
-        if (instance == null || !instance.isEnabled()) return text;
+        String real = real();
+        if (real == null) return text;
+        String nick = instance.nick;
         return new FormattedText() {
             @Override
             public <T> Optional<T> visit(FormattedText.ContentConsumer<T> out) {
-                return text.visit(part -> out.accept(NameChanger.apply(part)));
+                return visit((style, part) -> out.accept(part), Style.EMPTY);
             }
 
             @Override
             public <T> Optional<T> visit(FormattedText.StyledContentConsumer<T> out, Style style) {
-                return text.visit((partStyle, part) -> out.accept(partStyle, NameChanger.apply(part)), style);
+                List<String> parts = new ArrayList<>();
+                List<Style> styles = new ArrayList<>();
+                text.visit((partStyle, part) -> {
+                    parts.add(part);
+                    styles.add(partStyle);
+                    return Optional.empty();
+                }, style);
+                String[] shown = parts.toArray(new String[0]);
+                String[] renamed = NameSwap.swap(shown, real, nick);
+                if (renamed != null) shown = renamed;
+                for (int i = 0; i < shown.length; i++) {
+                    Optional<T> stop = out.accept(styles.get(i), shown[i]);
+                    if (stop.isPresent()) return stop;
+                }
+                return Optional.empty();
             }
         };
     }
