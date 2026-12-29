@@ -184,7 +184,7 @@ public final class Back {
 
     static BackShape shape(String name) {
         return SHAPES.computeIfAbsent(name, n -> {
-            try (InputStream in = Back.class.getResourceAsStream("/assets/ghostvisuals/back/" + n + ".bin")) {
+            try (InputStream in = Back.class.getResourceAsStream("/assets/ghostvisuals/back/" + n + ".json")) {
                 return new BackShape(in);
             } catch (java.io.IOException e) {
                 throw new java.io.UncheckedIOException(e);

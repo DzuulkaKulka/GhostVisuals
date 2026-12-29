@@ -1,10 +1,14 @@
 package com.ghostvisuals.client.cosmetics;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonParser;
 import org.joml.Matrix4f;
 
-import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -23,12 +27,13 @@ final class BackShape {
     private final Map<String, float[]> parts = new HashMap<>();
 
     BackShape(InputStream in) throws IOException {
-        try (DataInputStream data = new DataInputStream(new java.io.BufferedInputStream(in))) {
-            for (int n = data.readInt(); n > 0; n--) {
-                String name = data.readUTF();
-                float[] corners = new float[data.readInt()];
-                for (int i = 0; i < corners.length; i++) corners[i] = data.readFloat();
-                parts.put(name, corners);
+        // plain text: for every part a list of corners, one on a line
+        try (Reader text = new InputStreamReader(in, StandardCharsets.UTF_8)) {
+            for (var part : JsonParser.parseReader(text).getAsJsonObject().entrySet()) {
+                JsonArray numbers = part.getValue().getAsJsonArray();
+                float[] corners = new float[numbers.size()];
+                for (int i = 0; i < corners.length; i++) corners[i] = numbers.get(i).getAsFloat();
+                parts.put(part.getKey(), corners);
             }
         }
     }
