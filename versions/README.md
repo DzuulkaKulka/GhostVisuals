@@ -1,6 +1,6 @@
 # Game versions
 
-GhostVisuals runs on Minecraft **26.2**, **1.21.11** and **1.21.4**. All of them come out of one build, in one jar.
+GhostVisuals runs on Minecraft **26.2**, **1.21.11** and **1.21.4**. All of them come out of one build, one jar for each.
 
 The code in `src/` is written for the newest game (26.2). Everything here only says what is different in the older ones. A new module therefore goes into `src/` once and shows up in all three.
 
@@ -19,12 +19,12 @@ Never edit `build/port`, it is written again on every build.
 ## Building
 
 ```bash
-./gradlew build                        # build/libs/ghostvisuals-<version>.jar, for all three games
+./gradlew build                        # build/libs/ghostvisuals-<version>-mc<game>.jar, one per game
 ./gradlew :mc1.21.4:runClient          # start one older version
 ./gradlew runClient                    # start 26.2
 ```
 
-The jar in `build/libs` is a wrapper (`gradle/universal/fabric.mod.json`) with one mod per game in `META-INF/jars`. Fabric Loader picks the one that fits the running game.
+The jars with `-mc<game>` in their name are plain mods with the code right inside (task `singles`). The one without it is a wrapper (`gradle/universal/fabric.mod.json`) with one mod per game in `META-INF/jars`. Fabric Loader picks the one that fits the running game. It is only for the updater of 1.14.11 and older, which knows no other file.
 
 ## With every update
 
@@ -32,4 +32,4 @@ The jar in `build/libs` is a wrapper (`gradle/universal/fabric.mod.json`) with o
 - Do not look up Minecraft classes, methods or fields by their name in a string. The names differ in the released 1.21.x game. Use the access widener.
 - New entries in `ghostvisuals.client.mixins.json` and `ghostvisuals.accesswidener` have to be added to the copies in `versions/<game>/resources` too.
 - When a 1.21.4 or 1.21.11 method does more than its 26.2 counterpart, cancelling it skips that extra work too. Look at both before you reuse a hook (`swingArm` in 1.21.4 also places the hand).
-- Files in `assets` that are the same for all three games are stored once in the outer jar (task `splitParts`).
+- Files in `assets` that are the same for all three games are stored once in the wrapper (task `splitParts`).

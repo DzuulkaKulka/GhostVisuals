@@ -3,3 +3,5 @@ build/
 run/
 *.jar
 .env
+
+!gradle/wrapper/gradle-wrapper.jar

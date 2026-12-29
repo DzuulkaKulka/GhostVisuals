@@ -1,6 +1,6 @@
 # GhostVisuals
 
-A client-side **Fabric** mod for **Minecraft 26.2, 1.21.11 and 1.21.4** (one jar for all three) that adds a liquid-glass interface, a flexible HUD and a set of visual modules. Everything is rendered on your client only; other players see nothing.
+A client-side **Fabric** mod for **Minecraft 26.2, 1.21.11 and 1.21.4** (one jar for each) that adds a liquid-glass interface, a flexible HUD and a set of visual modules. Everything is rendered on your client only; other players see nothing.
 
 > This project was written with the help of AI assistants.
 
@@ -36,7 +36,7 @@ A client-side **Fabric** mod for **Minecraft 26.2, 1.21.11 and 1.21.4** (one jar
 
 ## Download
 
-Get the newest jar from [ghostvisuals.xyz](https://ghostvisuals.xyz/#dl) and put it in your `mods` folder together with Fabric API.
+Get the newest jar for your Minecraft version from [ghostvisuals.xyz](https://ghostvisuals.xyz/#dl) and put it in your `mods` folder together with Fabric API.
 
 ## Requirements
 
@@ -54,7 +54,7 @@ Get the newest jar from [ghostvisuals.xyz](https://ghostvisuals.xyz/#dl) and put
 ./gradlew build
 ```
 
-Building needs Java 25. The jar in `build/libs/` works on every supported Minecraft version, put it in your `mods` folder. How the versions are made from one code base is described in [versions/README.md](versions/README.md).
+Building needs Java 25. `build/libs/` then holds one jar per Minecraft version (`ghostvisuals-<version>-mc<game>.jar`), put the one for your game in your `mods` folder. The jar without `-mc` holds all three and is only there for the updater of older releases. How the versions are made from one code base is described in [versions/README.md](versions/README.md).
 
 ## Versioning
 

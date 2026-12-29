@@ -34,8 +34,8 @@ import java.util.zip.ZipFile;
 public final class Updater {
     public enum State { IDLE, DOWNLOADING, READY, FAILED }
 
-    /** A newer version: its number, file size and SHA-256, and what changed. */
-    public record Release(String version, long size, String sha256, String[] title, List<String[]> changes) {
+    /** A newer version: its number, the file for this game with its size and SHA-256, and what changed. */
+    public record Release(String version, String file, long size, String sha256, String[] title, List<String[]> changes) {
         public String heading() {
             return title[Lang.polish() ? 0 : 1];
         }
@@ -81,7 +81,7 @@ public final class Updater {
         if (ownJar() == null) return;
         thread(() -> {
             try {
-                Release r = parse(get(SITE + "latest.json"));
+                Release r = parse(get(SITE + "latest.json"), game());
                 if (newer(r.version, Version.get())) found = r;
             } catch (Exception e) {
                 GhostMod.LOGGER.info("Could not check for a new version: {}", e.toString());
@@ -112,9 +112,9 @@ public final class Updater {
         thread(() -> {
             try {
                 Path old = ownJar();
-                Path file = old.resolveSibling("ghostvisuals-" + r.version + ".jar.pending");
+                Path file = old.resolveSibling(r.file + ".pending");
                 if (!good(file, r)) fetch(r, file);
-                swapOnExit(old, file, old.resolveSibling("ghostvisuals-" + r.version + ".jar"));
+                swapOnExit(old, file, old.resolveSibling(r.file));
                 state = State.READY;
             } catch (Exception e) {
                 GhostMod.LOGGER.warn("Could not download the new version", e);
@@ -140,6 +140,10 @@ public final class Updater {
         }
     }
 
+    private static String game() {
+        return FabricLoader.getInstance().getModContainer("minecraft").orElseThrow().getMetadata().getVersion().getFriendlyString();
+    }
+
     // ── The website ───────────────────────────────────────────────────
 
     private static HttpRequest request(String url, int seconds) {
@@ -155,15 +159,22 @@ public final class Updater {
         }
     }
 
-    static Release parse(String json) {
+    /** Takes the file made for this game; the one for every game when the website has none of its own for it. */
+    static Release parse(String json, String game) {
         JsonObject o = JsonParser.parseString(json).getAsJsonObject();
-        String version = o.get("version").getAsString(), sha = o.get("sha256").getAsString();
-        long size = o.get("size").getAsLong();
+        String version = o.get("version").getAsString(), file = "ghostvisuals-" + version + ".jar";
+        JsonObject from = o;
+        if (o.has("files") && o.getAsJsonObject("files").has(game) && game.matches("[0-9.]+")) {
+            from = o.getAsJsonObject("files").getAsJsonObject(game);
+            file = "ghostvisuals-" + version + "-mc" + game + ".jar";
+        }
+        String sha = from.get("sha256").getAsString();
+        long size = from.get("size").getAsLong();
         if (!version.matches("\\d{1,3}(\\.\\d{1,3}){1,3}") || !sha.matches("[0-9a-f]{64}") || size <= 0 || size > MOST)
             throw new IllegalArgumentException("not a version file");
         List<String[]> changes = new ArrayList<>();
         for (var c : o.getAsJsonArray("changes")) changes.add(both(c.getAsJsonArray()));
-        return new Release(version, size, sha, both(o.getAsJsonArray("title")), changes);
+        return new Release(version, file, size, sha, both(o.getAsJsonArray("title")), changes);
     }
 
     private static String[] both(JsonArray texts) {
@@ -185,7 +196,7 @@ public final class Updater {
         Path part = file.resolveSibling(file.getFileName() + ".part");
         try {
             // the address is always ours: nothing in the version file can point somewhere else
-            HttpResponse<InputStream> answer = HTTP.send(request(SITE + "ghostvisuals-" + r.version + ".jar", 30),
+            HttpResponse<InputStream> answer = HTTP.send(request(SITE + r.file, 30),
                     HttpResponse.BodyHandlers.ofInputStream());
             try (InputStream in = answer.body(); OutputStream out = Files.newOutputStream(part)) {
                 if (answer.statusCode() != 200) throw new IOException("status " + answer.statusCode());

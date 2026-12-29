@@ -112,12 +112,44 @@ def universal = tasks.register('universal', Jar) {
 		if (parts != 3) throw new GradleException("Expected 3 game versions in the jar, found $parts")
 	}
 }
-tasks.named('assemble') { dependsOn universal }
+
+// What players download: one plain jar per game version, with the code right inside. The wrapper above stays for the
+// updater of 1.14.11 and older, which only knows that one file.
+def singles = tasks.register('singles') {
+	group = 'build'
+	def v = currentVersion
+	def parts = [(project.minecraft_version): file("build/parts/ghostvisuals-mc${minecraft_version}-${v}.jar")] + olderGames.collectEntries { game -> [game, file("versions/$game/build/libs/ghostvisuals-mc${game}-${v}.jar")] }
+	def out = layout.buildDirectory.dir('libs')
+	dependsOn 'jar'
+	olderGames.each { game -> dependsOn ":mc$game:remapJar" }
+	inputs.files(parts.values())
+	outputs.files(parts.keySet().collect { game -> file("build/libs/ghostvisuals-${v}-mc${game}.jar") })
+	doLast {
+		parts.each { game, part ->
+			new java.util.zip.ZipFile(part).withCloseable { z ->
+				new java.util.zip.ZipOutputStream(new File(out.get().asFile, "ghostvisuals-${v}-mc${game}.jar").newOutputStream()).withCloseable { o ->
+					z.entries().findAll { !it.directory }.each { e ->
+						def data = z.getInputStream(e).bytes
+						if (e.name == 'fabric.mod.json') {
+							def own = '"id": "ghostvisuals-client",', text = new String(data, 'UTF-8')
+							if (!text.contains(own)) throw new GradleException("No mod id in $part")
+							data = text.replace(own, '"id": "ghostvisuals",\n  "provides": ["ghostvisuals-client"],').getBytes('UTF-8')
+						}
+						def n = new java.util.zip.ZipEntry(e.name); n.time = e.time
+						o.putNextEntry(n); o << data; o.closeEntry()
+					}
+				}
+			}
+		}
+	}
+}
+tasks.named('assemble') { dependsOn universal, singles }
 
 
 // Keep the website in sync and keep deployment files out of the client.
 tasks.register('verifyGhostRelease') {
-    dependsOn universal
+    dependsOn universal, singles
+    def plain = singles.map { it.outputs.files }
     def registry = file('src/client/java/com/ghostvisuals/client/module/ModuleManager.java')
     def page = file('site/index.html')
     def artifact = universal.flatMap { it.archiveFile }
@@ -131,7 +163,12 @@ tasks.register('verifyGhostRelease') {
             logger.lifecycle("Registered modules: $modules")
             if (missing) logger.warn("Update site/index.html before release. Missing modules: $missing")
         }
+        def names = plain.get().files.collectEntries { f -> [f.name, new java.util.zip.ZipFile(f).withCloseable { z -> z.entries().collect { it.name } }] }
+        names.each { file, all ->
+            if (!all.contains('com/ghostvisuals/client/GhostClient.class') || all.any { it.endsWith('.jar') }) throw new GradleException("$file has to hold its code directly")
+        }
         def secret = { it ==~ /(?i)(.*\/)?(\.env(\..*)?|.*\.(php|sql|pem|key|bak))/ }
+        if (names.values().flatten().any(secret)) throw new GradleException('Server or private file in a game jar')
         new java.util.zip.ZipFile(artifact.get().asFile).withCloseable { zip ->
             zip.entries().each { e ->
                 if (secret(e.name)) throw new GradleException('Server or private file in client JAR')
