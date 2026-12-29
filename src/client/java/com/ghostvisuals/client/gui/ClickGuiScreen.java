@@ -2810,7 +2810,6 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean consumed) {
-        if (consumed) return false;
         if (busy()) return true;
 
         float scale = uiScale();

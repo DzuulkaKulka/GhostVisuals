@@ -127,7 +127,6 @@ public class HudEditorScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean consumed) {
-        if (consumed) return false;
         double mx = event.x(), my = event.y();
         int button = event.button();
 
