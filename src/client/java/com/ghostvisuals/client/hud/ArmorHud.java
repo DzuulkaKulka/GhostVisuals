@@ -2,18 +2,24 @@ package com.ghostvisuals.client.hud;
 
 import com.ghostvisuals.client.gui.RenderUtils;
 import com.ghostvisuals.client.module.setting.BooleanSetting;
+import com.ghostvisuals.client.module.setting.ModeSetting;
+import com.ghostvisuals.client.module.setting.NumberSetting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 
 final class ArmorHud extends HudElement {
     private static final EquipmentSlot[] SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
     private final ItemStack[] worn = new ItemStack[4];
     // Created lazily: item components are not bound yet when the HUD is constructed at startup.
     private ItemStack[] preview;
-    private float stripW, stripH;
+    private final BooleanSetting enchants = option(new BooleanSetting("Enchants", false));
+    private final ModeSetting labels = option(new ModeSetting("Enchant labels", EnchantTags.LABELS, 0)).showWhen(enchants::get);
+    private final NumberSetting perItem = option(new NumberSetting("Enchants per item", 4f, 1f, 7f, 1f, "")).showWhen(enchants::get);
+    private EnchantTags.Look look;
 
     ArmorHud(BooleanSetting visible) {
         super("armorhud", "Armor HUD", visible, H.CENTER, V.BOTTOM, 0, 62, null);
@@ -30,16 +36,21 @@ final class ArmorHud extends HudElement {
         for (int i = 0; i < 4; i++) worn[i] = mc.player.getItemBySlot(SLOTS[i]);
         if (!equipped(worn)) {
             if (!editor) return;
-            if (preview == null) preview = new ItemStack[]{new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.DIAMOND_CHESTPLATE),
-                    new ItemStack(Items.DIAMOND_LEGGINGS), new ItemStack(Items.DIAMOND_BOOTS)};
+            if (preview == null) preview = new ItemStack[]{example(Items.DIAMOND_HELMET), example(Items.DIAMOND_CHESTPLATE),
+                    example(Items.DIAMOND_LEGGINGS), example(Items.DIAMOND_BOOTS)};
             System.arraycopy(preview, 0, worn, 0, 4);
         }
-        w = stripW = width(worn, false);
-        h = stripH = height(worn);
+        look = enchants.get() ? new EnchantTags.Look(labels.getIndex() == 2, Math.round(perItem.get())) : null;
+        w = width(worn, false);
+        h = height(worn, look);
+    }
+
+    private static ItemStack example(net.minecraft.world.item.Item item) {
+        return EnchantTags.example(new ItemStack(item), 4, Enchantments.PROTECTION, Enchantments.UNBREAKING, Enchantments.MENDING);
     }
 
     @Override public void draw(GuiGraphicsExtractor ctx, float x, float y, float alpha, float dt, boolean editor) {
-        strip(ctx, worn, x, y, alpha, 1f, 16f, false);
+        strip(ctx, worn, x, y, alpha, 1f, 16f, false, item -> look);
     }
 
     static boolean damaged(ItemStack item) {
@@ -61,13 +72,30 @@ final class ArmorHud extends HudElement {
         return 20f;
     }
 
-    static void strip(GuiGraphicsExtractor ctx, ItemStack[] items, float x, float y, float alpha, float scale, float size, boolean tiled) {
+    /** With room for the enchantments of the item that has the most of them. */
+    static float height(ItemStack[] items, EnchantTags.Look look) {
+        return height(items, item -> look);
+    }
+
+    static float height(ItemStack[] items, java.util.function.IntFunction<EnchantTags.Look> look) {
+        float tags = 0;
+        for (int i = 0; i < items.length; i++) tags = Math.max(tags, EnchantTags.height(items[i], look.apply(i)));
+        return height(items) + tags;
+    }
+
+    static void strip(GuiGraphicsExtractor ctx, ItemStack[] items, float x, float y, float alpha, float scale, float size, boolean tiled,
+            java.util.function.IntFunction<EnchantTags.Look> look) {
         var pose = ctx.pose();
         pose.pushMatrix();
         pose.translate(x, y);
         pose.scale(scale, scale);
-        float rowHeight = height(items);
-        if (!tiled) HudStyle.panel(ctx, 0, 0, width(items, false), rowHeight, alpha);
+        float icons = height(items), rowHeight = height(items, look);
+        // the letters stay readable on clear glass over a bright world
+        boolean shade = rowHeight > icons && HudStyle.glass();
+        if (!tiled) {
+            HudStyle.panel(ctx, 0, 0, width(items, false), rowHeight, alpha);
+            if (shade) RenderUtils.rounded(ctx, 0, 0, width(items, false), rowHeight, HudStyle.radius(rowHeight), HudStyle.a(0x48000000, alpha));
+        }
         float step = 19f;
         int visible = 0;
         for (int i = 0; i < items.length; i++) {
@@ -77,6 +105,7 @@ final class ArmorHud extends HudElement {
             if (tiled) {
                 float tileX = visible * (TILE + GAP);
                 HudStyle.surface(ctx, tileX, 0, TILE, rowHeight, 5f, HudStyle.PANEL, alpha);
+                if (shade) RenderUtils.rounded(ctx, tileX, 0, TILE, rowHeight, 5f, HudStyle.a(0x48000000, alpha));
                 cx = tileX + TILE / 2f;
             } else {
                 cx = 2f + (visible + .5f) * step;
@@ -95,6 +124,7 @@ final class ArmorHud extends HudElement {
                 ctx.text(font, count, 0, 0, HudStyle.a(0xffffffff, alpha), true);
                 pose.popMatrix();
             }
+            if (look.apply(i) != null) EnchantTags.draw(ctx, item, look.apply(i), cx, icons, 17f, alpha);
             if (!damaged(item)) continue;
             int max = item.getMaxDamage();
             float fraction = Math.clamp((max - item.getDamageValue()) / (float)max, 0f, 1f);

@@ -14,12 +14,10 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Shows the nearest player: health, armor, hand items and enchants. Every part can be switched off in the
@@ -28,7 +26,6 @@ import java.util.Set;
 final class EnemyHud extends HudElement {
     private static final Msdf.Face FACE = Msdf.Face.MEDIUM;
     private static final EquipmentSlot[] ARMOR = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
-    private static final int MAX_ENCHANTS = 4;
     private static EnemyHud instance;
 
     private final ModeSetting position = option(new ModeSetting("Position", new String[] { "On screen", "On enemy body" }, 0));
@@ -44,6 +41,12 @@ final class EnemyHud extends HudElement {
     private final BooleanSetting showOffhand = option(new BooleanSetting("Offhand", true));
     private final BooleanSetting showHeldEnch = option(new BooleanSetting("Held enchants", true));
     private final BooleanSetting showArmorEnch = option(new BooleanSetting("Armor enchants", true));
+    private final ModeSetting enchLabels = option(new ModeSetting("Enchant labels", EnchantTags.LABELS, 0)).showWhen(this::enchanted);
+    private final NumberSetting enchPerItem = option(new NumberSetting("Enchants per item", 4f, 1f, 7f, 1f, "")).showWhen(this::enchanted);
+
+    private boolean enchanted() {
+        return showHeldEnch.get() || showArmorEnch.get();
+    }
 
     private static final class Motion {
         float life = Float.NaN;
@@ -235,17 +238,15 @@ final class EnemyHud extends HudElement {
         return Float.isNaN(best) ? Float.MAX_VALUE : best;
     }
 
-    private String enchants = "";
+    private EnchantTags.Look look;
     private Player target;
     private String name = "";
     private float dist, hp, max, absorb;
     private float mainHeight;
-    private static final float ARMOR_SCALE = .8f;
+    private static final float ARMOR_SCALE = .9f;
     private final ItemStack[] gear = new ItemStack[6];
     private final ItemStack[] armor = new ItemStack[4];
     private ItemStack main = ItemStack.EMPTY, off = ItemStack.EMPTY;
-    private final List<String> heldEnch = new ArrayList<>();
-    private final List<String> armorEnch = new ArrayList<>();
 
 
     EnemyHud(BooleanSetting visible) {
@@ -267,39 +268,12 @@ final class EnemyHud extends HudElement {
         return new float[] { body.x() + motion.ox - sw() / 2, body.y() + motion.oy - sh() / 2 };
     }
 
-    private void collect(ItemStack s, List<String> out, int limit) {
-        if (s.isEmpty()) return;
-        Set<String> seen = new LinkedHashSet<>(out);
-        for (var e : s.getEnchantments().entrySet()) {
-            if (seen.size() >= limit) break;
-            String t = Enchantment.getFullname(e.getKey(), e.getIntValue()).getString();
-            if (seen.add(t)) out.add(t);
-        }
-    }
-
-    /** Another enchantment in the list would get the same label, like Unbreaking and Infinity in Polish. */
-    private boolean shared(String enchant, String label, int letters) {
-        for (var group : List.of(heldEnch, armorEnch)) for (String other : group)
-            if (!other.equals(enchant) && abbreviate(other, letters).equals(label)) return true;
-        return false;
-    }
-
-    /** "Protection IV" is ProIV, "Projectile Protection IV" is PProIV: longer names keep a letter of every other word. */
-    private static String abbreviate(String enchant, int letters) {
-        String[] parts = enchant.trim().split("\\s+");
-        int words = parts.length;
-        String level = "";
-        if (words > 1 && parts[words - 1].matches("[IVXLC]+|\\d+")) level = parts[--words];
-        StringBuilder out = new StringBuilder();
-        for (int i = 0; i < words - 1; i++) out.appendCodePoint(Character.toUpperCase(parts[i].codePointAt(0)));
-        String last = parts[words - 1];
-        out.append(Character.toUpperCase(last.charAt(0))).append(last, 1, Math.min(letters, last.length()));
-        return out.append(level).toString();
+    /** Which lines the item in the given place of the strip gets: 0 and 5 are the hands. */
+    private EnchantTags.Look look(int slot) {
+        return (slot == 0 || slot == 5 ? showHeldEnch : showArmorEnch).get() ? look : null;
     }
 
     private void load(Minecraft mc, boolean editor) {
-        heldEnch.clear();
-        armorEnch.clear();
         target = editor ? null : bodyTarget != null ? bodyTarget : EnemyAnchor.nearest(mc, range.get());
         if (target != null) {
             name = target.getName().getString();
@@ -310,25 +284,23 @@ final class EnemyHud extends HudElement {
             for (int i = 0; i < 4; i++) armor[i] = target.getItemBySlot(ARMOR[i]);
             main = target.getMainHandItem();
             off = target.getOffhandItem();
-            if (showHeldEnch.get()) { collect(main, heldEnch, MAX_ENCHANTS); collect(off, heldEnch, MAX_ENCHANTS); }
-            if (showArmorEnch.get()) {
-                for (ItemStack a : armor) collect(a, armorEnch, MAX_ENCHANTS);
-            }
         } else if (editor) {
             name = Lang.t("Enemy");
             dist = 4.2f;
             hp = 14f;
             max = 20f;
             absorb = 4f;
-            armor[0] = new ItemStack(Items.DIAMOND_HELMET);
-            armor[1] = new ItemStack(Items.DIAMOND_CHESTPLATE);
-            armor[2] = new ItemStack(Items.IRON_LEGGINGS);
-            armor[3] = new ItemStack(Items.DIAMOND_BOOTS);
-            main = new ItemStack(Items.DIAMOND_SWORD);
-            off = new ItemStack(Items.SHIELD);
-            if (showHeldEnch.get()) { heldEnch.add(Lang.t("Sharpness V")); heldEnch.add(Lang.t("Fire Aspect II")); }
-            if (showArmorEnch.get()) armorEnch.add(Lang.t("Protection IV"));
+            armor[0] = worn(Items.DIAMOND_HELMET);
+            armor[1] = worn(Items.DIAMOND_CHESTPLATE);
+            armor[2] = worn(Items.IRON_LEGGINGS);
+            armor[3] = worn(Items.DIAMOND_BOOTS);
+            main = EnchantTags.example(new ItemStack(Items.DIAMOND_SWORD), 5, Enchantments.SHARPNESS, Enchantments.FIRE_ASPECT, Enchantments.UNBREAKING);
+            off = EnchantTags.example(new ItemStack(Items.SHIELD), 3, Enchantments.UNBREAKING, Enchantments.MENDING);
         }
+    }
+
+    private static ItemStack worn(net.minecraft.world.item.Item item) {
+        return EnchantTags.example(new ItemStack(item), 4, Enchantments.PROTECTION, Enchantments.UNBREAKING, Enchantments.MENDING);
     }
 
     @Override public void measure(Minecraft mc, boolean editor) {
@@ -339,17 +311,10 @@ final class EnemyHud extends HudElement {
         runtimeScale = 1;
         motion = target == null ? previewMotion : motions.computeIfAbsent(target, key -> new Motion());
         motion.update(hp, max, absorb, target == null ? 0 : target.hurtTime, System.nanoTime());
-        StringBuilder labels = new StringBuilder();
-        for (var group : List.of(heldEnch,armorEnch)) for (String e : group) {
-            String shortName = abbreviate(e, 3);
-            for (int n = 4; n < 7 && shared(e, shortName, n - 1); n++) shortName = abbreviate(e, n);
-            if (HudStyle.width(FACE,labels+"  "+shortName,5f)>99) { labels.append(" +"); break; }
-            if (!labels.isEmpty()) labels.append("  ");
-            labels.append(shortName);
-        }
-        enchants = labels.toString();
+        // a panel on a body is small, so it gets the short codes in a bigger size
+        look = new EnchantTags.Look(enchLabels.getIndex() == 0 ? followsWorld() : enchLabels.getIndex() == 2, Math.round(enchPerItem.get()));
         w = 115;
-        mainHeight = enchants.isEmpty() ? 40 : 48;
+        mainHeight = 40;
         h = mainHeight;
         boolean leftMain = target != null && target.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT;
         ItemStack held = showHeld.get() ? main : ItemStack.EMPTY;
@@ -357,7 +322,7 @@ final class EnemyHud extends HudElement {
         gear[0] = leftMain ? held : secondary;
         gear[5] = leftMain ? secondary : held;
         for (int i = 0; i < 4; i++) gear[i+1] = showArmor.get() ? armor[i] : ItemStack.EMPTY;
-        if (ArmorHud.equipped(gear)) h += 3 + ArmorHud.height(gear) * ARMOR_SCALE;
+        if (ArmorHud.equipped(gear)) h += 3 + ArmorHud.height(gear, this::look) * ARMOR_SCALE;
     }
 
     private String dist() {
@@ -398,7 +363,7 @@ final class EnemyHud extends HudElement {
         boolean body = bodyTarget != null;
         if (body && HudStyle.glass()) RenderUtils.rounded(ctx, x, y, w, mainHeight, HudStyle.radius(mainHeight), HudStyle.a(0x48000000, alpha));
         if (h > mainHeight) ArmorHud.strip(ctx, gear, x + (w - ArmorHud.width(gear, true) * ARMOR_SCALE) / 2,
-                y + mainHeight + 3, alpha, ARMOR_SCALE, 16f, true);
+                y + mainHeight + 3, alpha, ARMOR_SCALE, 16f, true, this::look);
         float since = motion.hit == 0 || !Theme.guiAnimations() ? -1 : (System.nanoTime() - motion.hit) * 1e-9f;
         var face = target instanceof net.minecraft.client.player.AbstractClientPlayer p ? p : Minecraft.getInstance().player;
         EnemyHitFx.draw(ctx, face, x + 20, y + 20, since, motion.hits, alpha);
@@ -408,6 +373,5 @@ final class EnemyHud extends HudElement {
                 Math.min(7.5f,(showDistance.get()?48:69)/Math.max(.01f,HudStyle.width(FACE,name,1))));
         if (showDistance.get()) HudStyle.text(ctx,FACE,dist(),x+w-5-HudStyle.width(FACE,dist(),5.5f),cy+6,HudStyle.a(HudStyle.MUTED,alpha),5.5f);
         if (showHealth.get()) health(ctx, px, cy+18.5f, alpha, dt, body);
-        if (!enchants.isEmpty()) HudStyle.text(ctx,FACE,enchants,x+6,y+41,HudStyle.a(Theme.accent(),alpha),5);
     }
 }
