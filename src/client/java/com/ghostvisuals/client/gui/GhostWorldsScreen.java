@@ -191,9 +191,9 @@ public class GhostWorldsScreen extends GhostGridScreen {
         String played = world.getLastPlayed() > 0 ? MenuText.ago(world.getLastPlayed()) : "";
         boolean cheats = !world.isLocked() && world.hasCommands();
         String line = world.isLocked() ? tr("Otwarty gdzie indziej", "Open somewhere else")
-                : mode + (cheats ? tr("  ·  kody", "  ·  cheats") : "") + (version.isBlank() ? "" : "  ·  " + version);
+                : mode + (cheats ? tr("  ·  cheaty", "  ·  cheats") : "") + (version.isBlank() ? "" : "  ·  " + version);
         List<String[]> facts = new ArrayList<>();
-        facts.add(new String[]{tr("Tryb", "Mode"), mode + (cheats ? tr(", kody", ", cheats") : "")});
+        facts.add(new String[]{tr("Tryb", "Mode"), mode + (cheats ? tr(", cheaty", ", cheats") : "")});
         if (!played.isEmpty()) facts.add(new String[]{tr("Ostatnio", "Last played"), played});
         if (!version.isBlank()) facts.add(new String[]{tr("Wersja", "Version"), version});
         facts.add(new String[]{"Folder", id});

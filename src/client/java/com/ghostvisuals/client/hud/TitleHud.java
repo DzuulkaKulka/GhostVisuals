@@ -52,8 +52,8 @@ public final class TitleHud extends HudElement {
         subtitle = shown > 0f ? from.ghostvisuals$subtitle() : null;
         if (editor && title == null) {
             shown = 1f;
-            title = Component.literal(com.ghostvisuals.client.Lang.polish() ? "Tytuł" : "Title");
-            subtitle = Component.literal(com.ghostvisuals.client.Lang.polish() ? "Przykładowy podtytuł" : "Sample subtitle");
+            title = Component.literal("Title");
+            subtitle = Component.literal(com.ghostvisuals.client.Lang.polish() ? "Przykładowy subtitle" : "Sample subtitle");
         }
         if (!showTitle.get()) title = null;
         if (!showSubtitle.get()) subtitle = null;

@@ -71,7 +71,7 @@ final class ServerPings {
 
     /** "45 os. · 23 ms", or what is wrong. */
     static String brief(ServerData data) {
-        if (unreachable(data)) return MenuText.tr("Niedostępny", "Offline");
+        if (unreachable(data)) return MenuText.tr("Offline", "Offline");
         if (!answered(data)) return MenuText.tr("Sprawdzam...", "Pinging...");
         int online = data.players == null ? -1 : data.players.online();
         String players = online < 0 ? "" : online < 1000 ? online + MenuText.tr(" os.", " on")

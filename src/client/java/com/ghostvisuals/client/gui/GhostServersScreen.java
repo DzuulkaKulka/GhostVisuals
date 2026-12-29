@@ -177,7 +177,7 @@ public class GhostServersScreen extends GhostGridScreen {
         long ping = answered ? data.ping : -1;
         List<String[]> facts = new ArrayList<>();
         facts.add(new String[]{tr("Adres", "Address"), data.ip});
-        if (off) facts.add(new String[]{"Status", tr("Niedostępny", "Offline")});
+        if (off) facts.add(new String[]{"Status", tr("Offline", "Offline")});
         if (players >= 0) facts.add(new String[]{tr("Gracze", "Players"),
                 MenuText.number(players) + (most > 0 ? " / " + MenuText.number(most) : "")});
         if (ping >= 0) facts.add(new String[]{"Ping", ping + " ms"});
@@ -185,7 +185,7 @@ public class GhostServersScreen extends GhostGridScreen {
         if (!version.isEmpty()) facts.add(new String[]{tr("Wersja", "Version"), version});
         long joined = MenuStore.joinedAt(data.ip);
         if (joined > 0) facts.add(new String[]{tr("Ostatnio", "Last joined"), MenuText.ago(joined)});
-        String side = off ? tr("Niedostępny", "Offline") : answered ? "" : tr("Sprawdzam...", "Pinging...");
+        String side = off ? tr("Offline", "Offline") : answered ? "" : tr("Sprawdzam...", "Pinging...");
         return new Info("s:" + data.ip, data.ip + " " + MenuText.plain(answered ? data.motd : null),
                 answered ? data.motd : null, data.ip, players, most, ping, !off && !answered, side, facts,
                 answered && data.playerList != null ? data.playerList : List.of());

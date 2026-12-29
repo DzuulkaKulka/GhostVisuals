@@ -422,7 +422,7 @@ public class GhostMenuScreen extends Screen {
         String note = OwnPhotos.note();
         String name = !note.isEmpty() ? note
                 : plus ? tr("Własne zdjęcie: wrzuć PNG lub JPG do folderu albo na to okno", "Your picture: put a PNG or JPG in the folder or drop it here")
-                : named == 0 ? tr("Auto: okładka piosenki, bez muzyki kolor motywu", "Auto: album art, accent color without music")
+                : named == 0 ? tr("Auto: okładka piosenki, bez muzyki kolor klienta", "Auto: album art, accent color without music")
                 : backgroundName(named);
         RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, fit(name, pickerW() - 22, .7f), x + 11, y + pickerH() - 11, white(.72f * a), .7f);
         if (hover >= 0) ctx.requestCursor(CursorTypes.POINTING_HAND);
@@ -583,7 +583,7 @@ public class GhostMenuScreen extends Screen {
 
     private String backgroundName(int i) {
         if (i == 0) return "Auto";
-        if (i == 1) return tr("Kolor motywu", "Accent color");
+        if (i == 1) return tr("Kolor klienta", "Accent color");
         return MenuOptions.own(i) ? OwnPhotos.title(i - MenuOptions.BACKGROUNDS.length) : MenuOptions.BACKGROUNDS[i];
     }
 

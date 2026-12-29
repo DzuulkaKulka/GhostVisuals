@@ -1865,7 +1865,7 @@ public class ClickGuiScreen extends Screen {
             float cy = y + row.h / 2f;
             RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, Lang.t("Keybind"), x, cy, m(Theme.mulAlpha(TEXT_2, a)), lab);
 
-            float segW = 100f, keyW = 60f;
+            float segW = 116f, keyW = 60f;
             float segX = x + w - segW;
             float keyX = segX - 8f - keyW;
             boolean listening = bindingModule == module;
@@ -2922,7 +2922,7 @@ public class ClickGuiScreen extends Screen {
 
     private void applyRow(Module module, Setting setting, float rowX, float rowW, float rowCenterY, float mx, int button) {
         if (setting instanceof BindSetting) {
-            float segW = 100f, keyW = 60f;
+            float segW = 116f, keyW = 60f;
             float segX = rowX + rowW - segW;
             float keyX = segX - 8f - keyW;
             if (mx >= keyX && mx <= keyX + keyW) {
