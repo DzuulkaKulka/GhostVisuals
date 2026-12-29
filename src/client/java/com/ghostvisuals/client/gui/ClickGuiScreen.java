@@ -1935,7 +1935,11 @@ public class ClickGuiScreen extends Screen {
     }
 
     private static final float HEX_W = 74f, HEX_H = 18f;
-    private static final float SWATCH_STEP = 18f, HUE_AT = SWATCH_STEP * 4f + 6f;
+    private static final float SWATCH_STEP = 18f;
+
+    private static float hueAt(ColorSetting color) {
+        return color.choices().length * SWATCH_STEP + 6f;
+    }
 
     /** Name and picked colour on top; below: automatic, rainbow, white, black and a hue bar. */
     private void drawColorRow(GuiGraphicsExtractor ctx, ColorSetting color, float x, float y, float w, float a, float lab) {
@@ -1960,7 +1964,7 @@ public class ClickGuiScreen extends Screen {
             RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, text, fx + HEX_W / 2f, top, m(Theme.mulAlpha(INK, a)), s(12f));
         }
 
-        int[] choices = {ColorSetting.AUTO, ColorSetting.RAINBOW, 0xFFFFFF, 0};
+        int[] choices = color.choices();
         for (int i = 0; i < choices.length; i++) {
             float cx = x + 8f + i * SWATCH_STEP;
             // the picked one gets a thin ring with a gap around it
@@ -1977,7 +1981,7 @@ public class ClickGuiScreen extends Screen {
             if (choices[i] == 0) RenderUtils.border(ctx, cx - 5.5f, cy - 5.5f, 11f, 11f, 5.5f, m(0x73FFFFFF), 1f);
         }
 
-        float bx = x + HUE_AT, bw = w - HUE_AT;
+        float bx = x + hueAt(color), bw = w - hueAt(color);
         Sdf.drawStops(ctx, bx, cy - 4f, bw, 8f, 4f, hueStops());
         if (value > 0 && value != 0xFFFFFF) {
             float[] hsb = java.awt.Color.RGBtoHSB(value >> 16 & 255, value >> 8 & 255, value & 255, null);
@@ -2940,14 +2944,15 @@ public class ClickGuiScreen extends Screen {
             float at = mx - rowX;
             if (clickY < rowCenterY) {
                 if (at >= rowW - HEX_W) startHex(color);
-            } else if (at >= HUE_AT - 2f) {
+            } else if (at >= hueAt(color) - 2f) {
                 draggedHue = color;
-                sliderX = rowX + HUE_AT;
-                sliderW = rowW - HUE_AT;
+                sliderX = rowX + hueAt(color);
+                sliderW = rowW - hueAt(color);
                 color.setHue((mx - sliderX) / sliderW);
             } else if (at >= -2f) {
-                int i = Math.min(3, (int) (Math.max(0f, at) / SWATCH_STEP));
-                color.set(new int[]{ColorSetting.AUTO, ColorSetting.RAINBOW, 0xFFFFFF, 0}[i]);
+                int[] choices = color.choices();
+                int i = Math.min(choices.length - 1, (int) (Math.max(0f, at) / SWATCH_STEP));
+                color.set(choices[i]);
             }
         } else if (setting instanceof BooleanSetting bool) {
             bool.toggle();

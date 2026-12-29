@@ -24,6 +24,19 @@ public final class ColorSetting extends Setting {
         return this;
     }
 
+    private boolean rainbow = true;
+
+    /** For colours that cannot change all the time. */
+    public ColorSetting withoutRainbow() {
+        rainbow = false;
+        return this;
+    }
+
+    /** The ready colours in the GUI, from the left: automatic, rainbow, white, black. */
+    public int[] choices() {
+        return rainbow ? new int[]{AUTO, RAINBOW, 0xFFFFFF, 0} : new int[]{AUTO, 0xFFFFFF, 0};
+    }
+
     /** The colour shown for "automatic" in the GUI. */
     public int auto(int accent) {
         return auto >= 0 ? auto : accent;
@@ -34,6 +47,7 @@ public final class ColorSetting extends Setting {
     }
 
     public void set(int value) {
+        if (value == RAINBOW && !rainbow) value = AUTO;
         this.value = value == AUTO || value == RAINBOW ? value : value & 0xFFFFFF;
     }
 
@@ -73,7 +87,7 @@ public final class ColorSetting extends Setting {
 
     public void load(String text) {
         if (text.equals("auto")) value = AUTO;
-        else if (text.equals("rainbow")) value = RAINBOW;
+        else if (text.equals("rainbow")) set(RAINBOW);
         else if (text.matches("#[0-9a-fA-F]{6}")) value = Integer.parseInt(text.substring(1), 16);
         else if (text.matches("[0-7]")) value = OLD_CHOICES[Integer.parseInt(text)];
     }

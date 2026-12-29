@@ -42,7 +42,7 @@ public final class Kite {
     // ── flying ────────────────────────────────────────────────────────
 
     /** Where the string is tied. */
-    private static Vec3 anchor(LocalPlayer player, Vec3 feet, float yaw) {
+    static Vec3 anchor(LocalPlayer player, Vec3 feet, float yaw) {
         double up = player.isSwimming() || player.isFallFlying() ? .45 : player.isCrouching() ? 1.0 : 1.2;
         double a = Math.toRadians(yaw);
         return feet.add(Math.sin(a) * .2, up, -Math.cos(a) * .2);
@@ -165,7 +165,7 @@ public final class Kite {
         return place.add(at.x, at.y, at.z);
     }
 
-    private static Vector3f relative(Vec3 v, Vec3 to) {
+    static Vector3f relative(Vec3 v, Vec3 to) {
         return new Vector3f((float) (v.x - to.x), (float) (v.y - to.y), (float) (v.z - to.z));
     }
 
@@ -244,7 +244,7 @@ public final class Kite {
         }
     }
 
-    private static void thread(BackShape.Sink sink, BackShape shape, Vector3f a, Vector3f b, float thick, boolean eye) {
+    static void thread(BackShape.Sink sink, BackShape shape, Vector3f a, Vector3f b, float thick, boolean eye) {
         Vector3f middle = new Vector3f(a).add(b).mul(.5f), along = new Vector3f(b).sub(a);
         // nothing right in front of your eyes
         if (eye && middle.lengthSquared() < .64f || along.lengthSquared() < 1e-8f) return;

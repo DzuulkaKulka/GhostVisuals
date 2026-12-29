@@ -27,7 +27,7 @@
     "ItemInHandRendererMixin",
     "BossBarMixin", "TabBelowIslandMixin",
     "ActionBarMixin",
-    "FogMixin",
+    "FogMixin", "WaterColorMixin",
     "FreelookMixin",
     "CameraDistanceMixin", "ZoomFovMixin", "ZoomScrollMixin", "CrosshairMixin",
     "FreelookTurnMixin",

@@ -94,7 +94,7 @@ final class CosmeticsPage {
         return switch (tab) {
             case MELEE -> BAR_H + KnifeModule.knives().length * (HEAD + rows(KnifeModule.styles().length, KNIFE_COLUMNS) * row);
             case CAPES, SKINS -> studioHeight(tab == CAPES);
-            default -> BAR_H + CARD_GAP + CARD_H;
+            default -> BAR_H + rows(Back.NAMES.length, BACK_COLUMNS) * row;
         };
     }
 
@@ -169,7 +169,8 @@ final class CosmeticsPage {
 
     private static final float BACK_SIDE = 380f, BACK_X = gridX + BACK_SIDE + 16f, BACK_W = gridW - BACK_SIDE - 16f;
     private static final String[] BACK_ABOUT = {"They beat when you jump and fold when you sneak", "They beat when you jump and fold when you sneak",
-            "Hops a little with every step", "Flies behind you on a string, run and it follows"};
+            "Hops a little with every step", "Flies behind you on a string, run and it follows", "Five of them float above you and bump into each other"};
+    private static final int BACK_COLUMNS = 3;
 
     /** You from behind, next to everything that can hang there. */
     private void back(GuiGraphicsExtractor ctx, float mx, float my, float dt) {
@@ -181,11 +182,11 @@ final class CosmeticsPage {
         RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, Lang.t(item < 0 ? "One thing at a time, only you see it" : BACK_ABOUT[item]), BACK_X + 18f, mid + 11f, ui.m(MUTED), s(12f));
         if (item >= 0) ui.cfgButton(ctx, "cosOff", Lang.t("Take off"), BACK_X + BACK_W - 102f, mid - 14f, 86f, false, false, null, mx, my, dt, () -> hang(-1));
         y += BAR_H + CARD_GAP;
-        float w = (BACK_W - CARD_GAP * (Back.NAMES.length - 1)) / Back.NAMES.length;
+        float w = (BACK_W - CARD_GAP * (BACK_COLUMNS - 1)) / BACK_COLUMNS;
         for (int i = 0; i < Back.NAMES.length; i++) {
             int one = i;
             Identifier picture = Photos.get(Back.picture(i));
-            card(ctx, "back" + i, Lang.t(Back.NAMES[i]), item == i, BACK_X + i * (w + CARD_GAP), y, w, mx, my, dt,
+            card(ctx, "back" + i, Lang.t(Back.NAMES[i]), item == i, BACK_X + i % BACK_COLUMNS * (w + CARD_GAP), y + i / BACK_COLUMNS * (CARD_H + CARD_GAP), w, mx, my, dt,
                     () -> hang(item == one ? -1 : one), (px, py, tint) -> {
                         if (picture != null) ImgSdf.draw(ctx, picture, px - 65f, py - 45.5f, 130f, 91f, 0f, tint);
                     });
@@ -342,7 +343,7 @@ final class CosmeticsPage {
             pose.pushMatrix();
             pose.identity();
             if (!back) EmotePreview.stand(ctx, at[0], at[1], 116f * at[2], turned);
-            else EmotePreview.back(ctx, at[0], at[1], (item == Back.KITE ? 84f : 100f) * at[2], turned);
+            else EmotePreview.back(ctx, at[0], at[1], (Back.flies(item) ? 84f : 100f) * at[2], turned);
             pose.popMatrix();
         }
         if (tab == SKINS) {

@@ -82,6 +82,7 @@ public class GhostClient implements ClientModInitializer {
         com.ghostvisuals.client.online.GhostOnline.start();
         com.ghostvisuals.client.command.GhostCommands.register();
         com.ghostvisuals.client.cosmetics.Kite.register();
+        com.ghostvisuals.client.cosmetics.Balloons.register();
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (!overlay) com.ghostvisuals.client.hud.Combat.chat(message.getString());
         });
@@ -105,6 +106,8 @@ public class GhostClient implements ClientModInitializer {
             }
             com.ghostvisuals.client.emote.Emotes.tick(client);
             com.ghostvisuals.client.cosmetics.Kite.tick(client);
+            com.ghostvisuals.client.cosmetics.Balloons.tick(client);
+            com.ghostvisuals.client.module.modules.visuals.WaterColor.tick(client);
 
             com.ghostvisuals.client.module.ModuleKeys.tick(client);
 

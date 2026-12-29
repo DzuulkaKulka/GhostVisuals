@@ -64,6 +64,8 @@ public final class Sky extends Module {
     private final BooleanSetting tint = add(new BooleanSetting("Tint", false));
     private final ColorSetting tintColor = add(new ColorSetting("Tint color"));
     private final NumberSetting tintStrength = add(new NumberSetting("Tint strength", 0.6f, 0.05f, 1f, 0.05f).asPercent());
+    private final BooleanSetting water = add(new BooleanSetting("Custom water", false));
+    private final ColorSetting waterColor = add(new ColorSetting("Water color").withoutRainbow());
     private final ModeSetting weather = add(new ModeSetting("Weather",
             new String[]{"Game", "Clear", "Rain", "Snow", "Thunder"}, 0));
     private final BooleanSetting prettyRain = add(new BooleanSetting("Pretty rain", true));
@@ -92,9 +94,10 @@ public final class Sky extends Module {
     }
 
     public Sky() {
-        super("Ambience", "Sky, fog, tint, darkness, weather and time of day", Category.VISUALS);
+        super("Ambience", "Sky, fog, water, tint, darkness, weather and time of day", Category.VISUALS);
         instance = this;
         fogColor.showWhen(() -> !matchSky.get());
+        waterColor.showWhen(water::get);
         net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(RainFx::render);
     }
 
@@ -103,6 +106,12 @@ public final class Sky extends Module {
         if (instance == null || !instance.isEnabled() || !instance.tint.get()) return null;
         int rgb = instance.tintColor.rgb(com.ghostvisuals.client.gui.Theme.accent(), 0);
         return new float[]{(rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, instance.tintStrength.get()};
+    }
+
+    /** The colour picked for water, or -1 for the game's own. Automatic is the client colour. */
+    static int waterColor() {
+        return instance != null && instance.isEnabled() && instance.water.get()
+                ? instance.waterColor.rgb(com.ghostvisuals.client.gui.Theme.accent(), 0) : -1;
     }
 
     public static boolean prettyRain() {
@@ -181,6 +190,7 @@ public final class Sky extends Module {
 
     /** The exact colour the fog must end up with, or null. The game would brighten it with Night Vision, even to white. */
     public static org.joml.Vector4f fogColor(org.joml.Vector4f original) {
+        if (diving()) return WaterColor.fog(original);
         Integer rgb = active() && clear() ? pickedFog() : null;
         return rgb == null ? original : new org.joml.Vector4f((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, original.w);
     }
@@ -278,9 +288,18 @@ public final class Sky extends Module {
     /** The player's eyes are in plain air. Water, lava, snow and blindness keep the fog of the game. */
     private static boolean clear() {
         var p = Minecraft.getInstance().player;
-        return p != null && !p.isUnderWater() && !p.isInLava() && !p.isInPowderSnow
-                && !p.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS)
-                && !p.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS);
+        return p != null && !p.isUnderWater() && !p.isInLava() && !p.isInPowderSnow && !blind(p);
+    }
+
+    /** The eyes are under water and see through it. */
+    private static boolean diving() {
+        var p = Minecraft.getInstance().player;
+        return p != null && Minecraft.getInstance().gameRenderer.mainCamera().getFluidInCamera() == net.minecraft.world.level.material.FogType.WATER && !blind(p);
+    }
+
+    private static boolean blind(net.minecraft.world.entity.LivingEntity p) {
+        return p.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS)
+                || p.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS);
     }
 
     /** 0 at the game's own fog, 1 at the densest; below the game's fog it stays 0. */

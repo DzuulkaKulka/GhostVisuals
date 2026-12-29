@@ -27,6 +27,16 @@ final class WorldDraw {
                 shape::accept);
     }
 
+    /**
+     * Soft light: later pieces lie over the earlier ones, whatever is nearer. Uses {@link #GLOW}.
+     *
+     * @param ink the same shape in plain colour, underneath: light alone would vanish against a bright sky
+     */
+    static void light(LevelRenderContext ctx, BiConsumer<PoseStack.Pose, VertexConsumer> ink, BiConsumer<PoseStack.Pose, VertexConsumer> shape) {
+        submit(ctx, GLOW, ink);
+        ctx.submitNodeCollector().submitCustomGeometry(ctx.poseStack(), RenderTypes.eyes(GLOW), shape::accept);
+    }
+
     static Vector3f relative(Vec3 world) {
         Vec3 camera = Minecraft.getInstance().gameRenderer.mainCamera().position();
         return new Vector3f((float) (world.x - camera.x), (float) (world.y - camera.y), (float) (world.z - camera.z));
@@ -62,8 +72,12 @@ final class WorldDraw {
 
     /** A textured square facing the camera. */
     static void sprite(VertexConsumer vc, PoseStack.Pose m, Vector3f c, float half, int color) {
+        sprite(vc, m, c, half, half, color);
+    }
+
+    static void sprite(VertexConsumer vc, PoseStack.Pose m, Vector3f c, float wide, float tall, int color) {
         var camera = Minecraft.getInstance().gameRenderer.mainCamera();
-        Vector3f x = new Vector3f(camera.leftVector()).mul(-half), y = new Vector3f(camera.upVector()).mul(half);
+        Vector3f x = new Vector3f(camera.leftVector()).mul(-wide), y = new Vector3f(camera.upVector()).mul(tall);
         vertex(vc, m, new Vector3f(c).sub(x).sub(y), 0, 1, color);
         vertex(vc, m, new Vector3f(c).add(x).sub(y), 1, 1, color);
         vertex(vc, m, new Vector3f(c).add(x).add(y), 1, 0, color);

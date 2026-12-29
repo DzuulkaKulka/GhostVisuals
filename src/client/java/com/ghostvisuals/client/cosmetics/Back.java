@@ -22,14 +22,14 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * Things you wear on the back: wings, a backpack, a kite on a string. Only your own player has them and only
+ * Things you wear on the back: wings, a backpack, a kite on a string, balloons. Only your own player has them and only
  * your game draws them, nothing is sent to the server.
  */
 public final class Back {
-    public static final int WHITE_WINGS = 0, PINK_WINGS = 1, BACKPACK = 2, KITE = 3;
-    public static final String[] NAMES = {"White wings", "Pink wings", "Backpack", "Kite"};
+    public static final int WHITE_WINGS = 0, PINK_WINGS = 1, BACKPACK = 2, KITE = 3, BALLOONS = 4;
+    public static final String[] NAMES = {"White wings", "Pink wings", "Backpack", "Kite", "Balloons"};
     /** What the settings and the pictures call them. */
-    private static final String[] FILES = {"white_wings", "pink_wings", "backpack", "kite"};
+    private static final String[] FILES = {"white_wings", "pink_wings", "backpack", "kite", "balloons"};
     /** The figure in the menu is drawn as a player with one of these numbers: with the thing on the back, or without it. */
     public static final int SHOWN = -2000, PLAIN = -2001;
 
@@ -52,6 +52,11 @@ public final class Back {
     /** Puts the thing on; -1 takes everything off. */
     public static void wear(int item) {
         Cosmetics.setBack(item < 0 ? "" : FILES[item]);
+    }
+
+    /** Hangs in the world on strings instead of sitting on the body. */
+    public static boolean flies(int item) {
+        return item == KITE || item == BALLOONS;
     }
 
     public static String picture(int item) {
@@ -117,7 +122,7 @@ public final class Back {
         int worn = worn();
         if (worn < 0 || state.isInvisible || !mine(state.id)) return false;
         boolean menu = state.id == SHOWN;
-        if (worn == KITE && !menu || worn == BACKPACK && glider(state.chestEquipment)) return false;
+        if (flies(worn) && !menu || worn == BACKPACK && glider(state.chestEquipment)) return false;
         boolean armour = !state.chestEquipment.isEmpty() && !glider(state.chestEquipment);
 
         pose.pushPose();
@@ -135,6 +140,8 @@ public final class Back {
             });
         } else if (worn == KITE) {
             draw(pose, collector, Kite.TEXTURE, light, .6f, Kite::inMenu);
+        } else if (worn == BALLOONS) {
+            draw(pose, collector, Balloons.TEXTURE, light, .5f, Balloons::inMenu);
         } else {
             Motion motion = menu ? MENU : REAL;
             LocalPlayer player = Minecraft.getInstance().player;
