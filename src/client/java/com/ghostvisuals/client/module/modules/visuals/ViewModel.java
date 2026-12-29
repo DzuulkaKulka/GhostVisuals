@@ -3,9 +3,12 @@ package com.ghostvisuals.client.module.modules.visuals;
 import com.ghostvisuals.client.module.Category;
 import com.ghostvisuals.client.module.Module;
 import com.ghostvisuals.client.module.setting.BooleanSetting;
+import com.ghostvisuals.client.module.setting.HiddenSetting;
+import com.ghostvisuals.client.module.setting.ModeSetting;
 import com.ghostvisuals.client.module.setting.NumberSetting;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
@@ -15,9 +18,147 @@ import net.minecraft.world.item.ItemStack;
 public final class ViewModel extends Module {
     private static ViewModel instance;
 
+    /** Position, rotation and scale of the right hand. The left hand gets the mirror image. */
+    private record Preset(String name, float... values) {
+        float at(HumanoidArm arm, int i) {
+            return arm == HumanoidArm.LEFT && (i == 0 || i == 4 || i == 5) ? -values[i] : values[i];
+        }
+    }
+
+    private static final Preset[] PRESETS = {
+            new Preset("Default", 0f, 0f, 0f, 0f, 0f, 0f, 1f),
+            new Preset("Low", 0f, -.14f, 0f, 0f, 0f, 0f, 1f),
+            new Preset("Small", 0f, .06f, 0f, 0f, 0f, 0f, .6f),
+            new Preset("Big", -.1f, 0f, 0f, 0f, 0f, 0f, 1.25f),
+            new Preset("Far", 0f, 0f, -.5f, 0f, 0f, 0f, 1f),
+            new Preset("Centered", -.35f, -.05f, 0f, 0f, 0f, 0f, 1f),
+            new Preset("Tilted", 0f, .1f, -.1f, 0f, 0f, 40f, 1f),
+            new Preset("Sideways", 0f, .1f, 0f, 0f, 0f, 60f, 1f),
+            new Preset("Forward", 0f, .1f, 0f, -40f, 0f, 0f, 1f),
+            new Preset("Side view", 0f, .1f, 0f, 0f, 90f, 0f, 1f),
+            new Preset("Upright", -.1f, .05f, 0f, 0f, -45f, 0f, 1f),
+            new Preset("Reverse grip", 0f, .3f, 0f, 180f, 0f, 0f, 1f)};
+    /** The last choice in the list: whatever was set by hand. */
+    private static final int CUSTOM = PRESETS.length;
+    /** Only for the main hand when both are set at once: an upside down shield would cover half the screen. */
+    private static final int REVERSE = CUSTOM - 1;
+
+    private static int forBoth(HumanoidArm arm, int index) {
+        return index == REVERSE && arm != Minecraft.getInstance().options.mainHand().get() ? 0 : index;
+    }
+
+    private final ModeSetting preset = add(new PresetSetting());
     private final BooleanSetting gizmo = add(new BooleanSetting("Editor in chat", true));
     private final NumberSetting[] right = hand("Right");
     private final NumberSetting[] left = hand("Left");
+
+    /** What was set by hand before a preset replaced it, right hand first; null when there was nothing. */
+    private float[] own;
+
+    {
+        add(new HiddenSetting("Own position", this::saveOwn, this::loadOwn));
+    }
+
+    /** Has no state of its own: it always tells which preset the sliders match. */
+    private static final class PresetSetting extends ModeSetting {
+        PresetSetting() {
+            super("Preset", names(), 0);
+        }
+
+        private static String[] names() {
+            String[] names = new String[CUSTOM + 1];
+            for (int i = 0; i < CUSTOM; i++) names[i] = PRESETS[i].name;
+            names[CUSTOM] = "Custom";
+            return names;
+        }
+
+        @Override
+        public int getIndex() {
+            if (instance == null) return 0;
+            int right = preset(HumanoidArm.RIGHT), left = preset(HumanoidArm.LEFT);
+            for (int i = 0; i < CUSTOM; i++)
+                if (right == forBoth(HumanoidArm.RIGHT, i) && left == forBoth(HumanoidArm.LEFT, i)) return i;
+            return CUSTOM;
+        }
+
+        @Override
+        public String get() {
+            return optionAt(getIndex());
+        }
+
+        @Override
+        public void setIndex(int index) {
+            if (instance == null) return;
+            if (getIndex() == CUSTOM) for (HumanoidArm arm : HumanoidArm.values()) instance.keep(arm);
+            for (HumanoidArm arm : HumanoidArm.values()) instance.fill(arm, forBoth(arm, index));
+        }
+    }
+
+    /** Which preset this hand matches. */
+    private static int preset(HumanoidArm arm) {
+        NumberSetting[] set = of(arm);
+        for (int p = 0; p < CUSTOM; p++) {
+            int same = 0;
+            while (same < set.length && Math.abs(set[same].get() - PRESETS[p].at(arm, same)) < .001f) same++;
+            if (same == set.length) return p;
+        }
+        return CUSTOM;
+    }
+
+    public static String presetName(HumanoidArm arm, boolean both) {
+        return both ? instance.preset.get() : instance.preset.optionAt(preset(arm));
+    }
+
+    /** One preset further or back, for one hand or for both. */
+    public static void nextPreset(HumanoidArm arm, boolean both, int direction) {
+        int count = instance.own == null ? CUSTOM : CUSTOM + 1;
+        int now = both ? instance.preset.getIndex() : preset(arm);
+        // from an own position without a place in the list yet: forward to the first one, back to the last one
+        int next = now >= count || now == CUSTOM ? (direction > 0 ? 0 : CUSTOM - 1) : Math.floorMod(now + direction, count);
+        if (both) instance.preset.setIndex(next);
+        else {
+            if (now == CUSTOM) instance.keep(arm);
+            instance.fill(arm, next);
+        }
+    }
+
+    private void keep(HumanoidArm arm) {
+        if (own == null) {
+            own = new float[14];
+            own[6] = own[13] = 1f;
+        }
+        NumberSetting[] set = of(arm);
+        for (int i = 0; i < 7; i++) own[(arm == HumanoidArm.LEFT ? 7 : 0) + i] = set[i].get();
+    }
+
+    private void fill(HumanoidArm arm, int index) {
+        if (index >= CUSTOM && own == null) return;
+        NumberSetting[] set = of(arm);
+        for (int i = 0; i < 7; i++)
+            set[i].set(index < CUSTOM ? PRESETS[index].at(arm, i) : own[(arm == HumanoidArm.LEFT ? 7 : 0) + i]);
+    }
+
+    private String saveOwn() {
+        if (own == null) return "";
+        StringBuilder text = new StringBuilder();
+        for (float v : own) text.append(text.isEmpty() ? "" : " ").append(v);
+        return text.toString();
+    }
+
+    private void loadOwn(String text) {
+        own = null;
+        String[] parts = text.trim().split(" ");
+        if (parts.length != 14) return;
+        float[] read = new float[14];
+        for (int i = 0; i < 14; i++) {
+            try {
+                read[i] = Float.parseFloat(parts[i]);
+            } catch (NumberFormatException e) {
+                return;
+            }
+        }
+        own = read;
+    }
 
     private NumberSetting[] hand(String side) {
         return new NumberSetting[]{
@@ -50,8 +191,8 @@ public final class ViewModel extends Module {
     }
 
     public static void reset(HumanoidArm arm) {
-        NumberSetting[] set = arm == HumanoidArm.LEFT ? instance.left : instance.right;
-        for (int i = 0; i < set.length; i++) set[i].set(i == 6 ? 1f : 0f);
+        if (preset(arm) == CUSTOM) instance.keep(arm);
+        instance.fill(arm, 0);
     }
 
     /** Whether this arm is drawn on its own. An arm that holds a map only moves along with the map. */

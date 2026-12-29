@@ -400,6 +400,8 @@ public final class ConfigManager {
                     settings.addProperty(setting.getName(), mode.getIndex());
                 } else if (setting instanceof com.ghostvisuals.client.module.setting.ArtSetting art) {
                     settings.addProperty(setting.getName(), art.save());
+                } else if (setting instanceof com.ghostvisuals.client.module.setting.HiddenSetting hidden) {
+                    settings.addProperty(setting.getName(), hidden.save());
                 }
             }
             m.add("settings", settings);
@@ -505,6 +507,7 @@ public final class ConfigManager {
                         else if (setting instanceof ColorSetting c) c.load(v.getAsString());
                         else if (setting instanceof ModeSetting mode) mode.setIndex(v.getAsInt());
                         else if (setting instanceof com.ghostvisuals.client.module.setting.ArtSetting art) art.load(v.getAsString());
+                        else if (setting instanceof com.ghostvisuals.client.module.setting.HiddenSetting hidden) hidden.load(v.getAsString());
                     });
                 }
                 if (oldKnife && module instanceof com.ghostvisuals.client.module.modules.visuals.KnifeModule knife) knife.migrateButterflyConfig();

@@ -1,5 +1,6 @@
 package com.ghostvisuals.client.hud;
 
+import com.ghostvisuals.client.Lang;
 import com.ghostvisuals.client.gui.Msdf;
 import com.ghostvisuals.client.gui.RenderUtils;
 import com.ghostvisuals.client.gui.Theme;
@@ -34,6 +35,9 @@ public final class ViewModelGizmo {
     private static long clicked;
     private static double clickX,clickY;
     private static long clearUntil;
+    /** While the presets are clicked through, the handle waits under the mouse instead of moving along. */
+    private static int pinned=-1;
+    private static float pinX,pinY;
     private ViewModelGizmo() {}
     public static boolean visible(){ return ViewModel.editorVisible(); }
     public static boolean dragging(){ return active>=0; }
@@ -46,13 +50,15 @@ public final class ViewModelGizmo {
         return Math.max(.05f,.72f-value(i,2).get()) * (float)(2*Math.tan(Math.toRadians(35))) / Math.max(1,h);
     }
     private static float x(int i,int w,int h){
+        if(pinned==i) return Math.min(pinX,w);
         float gx=(i==0?-.56f:.56f)+value(i,0).get();
         float margin=Math.min(60,w*.5f);
         return Math.clamp(w*.5f+gx/unitsPerPixel(i,h),margin,w-margin);
     }
     private static float y(int i,int h){
+        if(pinned==i) return Math.min(pinY,h);
         // the lower margin keeps the badge clear of the chat line and of the buttons in the HUD editor
-        return Math.clamp(h*.5f+(.52f-value(i,1).get())/unitsPerPixel(i,h),Math.min(64,h*.5f),Math.max(h-94,h*.5f));
+        return Math.clamp(h*.5f+(.52f-value(i,1).get())/unitsPerPixel(i,h),Math.min(64,h*.5f),Math.max(h-114,h*.5f));
     }
     private static double theta(double x,double y,int a){
         return Math.atan2(y/RY[a],x/RX[a]);
@@ -79,12 +85,15 @@ public final class ViewModelGizmo {
     private static boolean badge(double dx,double dy){
         return Math.abs(dx)<=53 && dy>=45 && dy<=62;
     }
+    private static boolean presets(double dx,double dy){
+        return Math.abs(dx)<=53 && dy>=65 && dy<=82;
+    }
     private static int target(double mx,double my,int w,int h,boolean wheel){
         int result=-1;
         double best=Double.POSITIVE_INFINITY;
         for(int i=0;i<2;i++){
             double dx=mx-x(i,w,h),dy=my-y(i,h),distance=Math.hypot(dx,dy);
-            if(distance<best && (badge(dx,dy) || (wheel?distance<=57:pick(dx,dy)>=0))){
+            if(distance<best && (badge(dx,dy) || presets(dx,dy) || (wheel?distance<=57:pick(dx,dy)>=0))){
                 best=distance;
                 result=i;
             }
@@ -113,6 +122,15 @@ public final class ViewModelGizmo {
             previousHand=-1;
             if(dx>20) { ViewModel.reset(HAND[i]); if(linked) ViewModel.reset(HAND[1-i]); }
             else if(dx< -12) linked=!linked;
+            return true;
+        }
+        if(presets(dx,dy)){
+            previousHand=-1;
+            pinX=(float)cx0;
+            pinY=(float)cy0;
+            pinned=i;
+            ViewModel.nextPreset(HAND[i],linked,dx<-20?-1:1);
+            clear(900);
             return true;
         }
         axis=pick(dx,dy);
@@ -177,7 +195,8 @@ public final class ViewModelGizmo {
         HudStyle.text(ctx,face,text,x-HudStyle.width(face,text,7)/2,y,color,7);
     }
     public static void render(GuiGraphicsExtractor ctx,int w,int h,int mx,int my){
-        if(!visible()){release();return;}
+        if(!visible()){release();pinned=-1;return;}
+        if(pinned>=0 && !(Math.abs(mx-pinX)<=53 && my-pinY>=45 && my-pinY<=82)) pinned=-1;
         for(int i=0;i<2;i++){
             float cx=x(i,w,h),cy=y(i,h);
             int hot=dragging()?(i==active || linked?axis:-1):pick(mx-cx,my-cy);
@@ -202,6 +221,13 @@ public final class ViewModelGizmo {
             label(ctx,linked?"Both":"Single",cx-32,cy+53.5f,linked?Theme.accent():HudStyle.INK);
             label(ctx,Math.round(value(i,6).get()*100)+"%",cx+4,cy+53.5f,HudStyle.INK);
             label(ctx,"Reset",cx+36,cy+53.5f,HudStyle.MUTED);
+            boolean over=presets(mx-cx,my-cy);
+            HudStyle.surface(ctx,cx-53,cy+65,106,17,8,HudStyle.PANEL,1);
+            for(int d:new int[]{-1,1}){
+                int ink=over && (d<0)==(mx-cx<-20)?Theme.accent():HudStyle.MUTED;
+                for(int e:new int[]{-1,1}) Sdf.line(ctx,cx+d*44+d*1.5f,cy+73.5f,cx+d*44-d*1.5f,cy+73.5f+e*3,1.2f,ink);
+            }
+            label(ctx,Lang.t(ViewModel.presetName(HAND[i],linked)),cx,cy+73.5f,HudStyle.INK);
             if(hot>=0){
                 String t=hot==XY?"Move XY":(hot<3?"Move ":"Turn ")+"XYZ".charAt(hot%3)+"  "+value(i,hot).display();
                 HudStyle.surface(ctx,cx-41,cy-22,82,14,7,HudStyle.PANEL,1);

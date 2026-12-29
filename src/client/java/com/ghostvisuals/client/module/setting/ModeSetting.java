@@ -1,6 +1,6 @@
 package com.ghostvisuals.client.module.setting;
 
-public final class ModeSetting extends Setting {
+public class ModeSetting extends Setting {
     private final String[] options;
     private int index;
 
@@ -32,6 +32,6 @@ public final class ModeSetting extends Setting {
 
     public void cycle(int direction) {
         int size = options.length;
-        index = ((index + direction) % size + size) % size;
+        setIndex(((getIndex() + direction) % size + size) % size);
     }
 }
