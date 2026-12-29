@@ -222,14 +222,16 @@ if \(Swing\.apply\(pose, attack, dir, arm\)\) ci\.cancel\(\); => if (!Swing.cust
 float attack, PoseStack pose, int dir, HumanoidArm arm, CallbackInfo ci => float attack, float equip, PoseStack pose, int dir, HumanoidArm arm, CallbackInfo ci
 [KnifeHandMixin]
 PoseStack poseStack, SubmitNodeCollector collector, int light, CallbackInfo ci\) \{ => PoseStack poseStack, net.minecraft.client.renderer.MultiBufferSource buffers, int light, CallbackInfo ci) {\n        SubmitNodeCollector collector = new SubmitNodeCollector(buffers);
+[BackLayerMixin]
+PoseStack pose, SubmitNodeCollector collector, (.*)\{ => PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers, $1{\n        SubmitNodeCollector collector = new SubmitNodeCollector(buffers);
 [ClickRateMixin]
 "onButton" => "onPress"
 long window, MouseButtonInfo info, int action, => long window, int button, int action, int mods,
 info\.button\(\) => button
-[EmoteBodyMixin|EmoteModelMixin|EmoteHandsMixin|EmoteWingsMixin|EmotePreview|CapeCutoutMixin]
+[EmoteBodyMixin|EmoteModelMixin|EmoteHandsMixin|EmoteWingsMixin|EmotePreview|CapeCutoutMixin|BackLayerMixin|Back]
 \bAvatarRenderer\b => PlayerRenderer
 \bAvatarRenderState\b => PlayerRenderState
-[CapeCutoutMixin]
+[CapeCutoutMixin|BackLayerMixin]
 "submit\(.*\)V" => "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/renderer/entity/state/PlayerRenderState;FF)V"
 net/minecraft/client/renderer/rendertype/RenderTypes?; => net/minecraft/client/renderer/RenderType;
 [HitSoundMuteMixin]

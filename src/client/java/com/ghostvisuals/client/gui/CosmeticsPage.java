@@ -1,7 +1,9 @@
 package com.ghostvisuals.client.gui;
 
 import com.ghostvisuals.client.Lang;
+import com.ghostvisuals.client.cosmetics.Back;
 import com.ghostvisuals.client.cosmetics.Cosmetics;
+import com.ghostvisuals.client.emote.EmotePreview;
 import com.ghostvisuals.client.hud.ToggleSound;
 import com.ghostvisuals.client.module.Module;
 import com.ghostvisuals.client.module.ModuleManager;
@@ -20,8 +22,8 @@ import static com.ghostvisuals.client.gui.ClickGuiScreen.*;
 
 /** The Cosmetics page of the menu: tabs on top, then a picture for everything you can wear. */
 final class CosmeticsPage {
-    static final int MELEE = 0, BACKPACKS = 1, WINGS = 2, SKINS = 3, CAPES = 4;
-    static final String[] TABS = {"Melee", "Backpacks", "Wings", "Skins", "Capes"};
+    static final int MELEE = 0, BACK = 1, SKINS = 2, CAPES = 3;
+    static final String[] TABS = {"Melee", "On your back", "Skins", "Capes"};
     private static final float TAB_Y = 95f, TAB_H = 36f;
     private static final float BAR_H = 58f, HEAD = 40f, CARD_GAP = 12f, CARD_H = 136f;
     private static final int KNIFE_COLUMNS = 6;
@@ -30,7 +32,7 @@ final class CosmeticsPage {
     private static int tab;
 
     private final ClickGuiScreen ui;
-    private final Animation tabAnim = new Animation(tab), turn = new Animation(tab == CAPES ? 205f : -22f);
+    private final Animation tabAnim = new Animation(tab), turn = new Animation(tab == CAPES || tab == BACK ? 205f : -22f);
 
     CosmeticsPage(ClickGuiScreen ui) {
         this.ui = ui;
@@ -92,7 +94,7 @@ final class CosmeticsPage {
         return switch (tab) {
             case MELEE -> BAR_H + KnifeModule.knives().length * (HEAD + rows(KnifeModule.styles().length, KNIFE_COLUMNS) * row);
             case CAPES, SKINS -> studioHeight(tab == CAPES);
-            default -> 0f;
+            default -> BAR_H + CARD_GAP + CARD_H;
         };
     }
 
@@ -102,7 +104,7 @@ final class CosmeticsPage {
         switch (tab) {
             case MELEE -> melee(ctx, mx, my, dt);
             case CAPES, SKINS -> studio(ctx, tab == CAPES, mx, my, dt);
-            default -> empty(ctx);
+            default -> back(ctx, mx, my, dt);
         }
     }
 
@@ -163,6 +165,38 @@ final class CosmeticsPage {
         ToggleSound.play(knife >= 0);
     }
 
+    // ── The back ──────────────────────────────────────────────────────
+
+    private static final float BACK_SIDE = 380f, BACK_X = gridX + BACK_SIDE + 16f, BACK_W = gridW - BACK_SIDE - 16f;
+    private static final String[] BACK_ABOUT = {"They beat when you jump and fold when you sneak", "They beat when you jump and fold when you sneak",
+            "Hops a little with every step", "Flies behind you on a string, run and it follows"};
+
+    /** You from behind, next to everything that can hang there. */
+    private void back(GuiGraphicsExtractor ctx, float mx, float my, float dt) {
+        int item = Back.worn();
+        side(ctx, BACK_SIDE, mx, my, dt);
+        float y = LIST_TOP - ui.scrollAnim.get(), mid = y + BAR_H / 2f;
+        ui.moduleShadow(ctx, BACK_X, y, BACK_W, BAR_H);
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, Lang.t(item < 0 ? "Pick something for your back" : Back.NAMES[item]), BACK_X + 18f, mid - 10f, ui.m(INK), s(16f));
+        RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, Lang.t(item < 0 ? "One thing at a time, only you see it" : BACK_ABOUT[item]), BACK_X + 18f, mid + 11f, ui.m(MUTED), s(12f));
+        if (item >= 0) ui.cfgButton(ctx, "cosOff", Lang.t("Take off"), BACK_X + BACK_W - 102f, mid - 14f, 86f, false, false, null, mx, my, dt, () -> hang(-1));
+        y += BAR_H + CARD_GAP;
+        float w = (BACK_W - CARD_GAP * (Back.NAMES.length - 1)) / Back.NAMES.length;
+        for (int i = 0; i < Back.NAMES.length; i++) {
+            int one = i;
+            Identifier picture = Photos.get(Back.picture(i));
+            card(ctx, "back" + i, Lang.t(Back.NAMES[i]), item == i, BACK_X + i * (w + CARD_GAP), y, w, mx, my, dt,
+                    () -> hang(item == one ? -1 : one), (px, py, tint) -> {
+                        if (picture != null) ImgSdf.draw(ctx, picture, px - 65f, py - 45.5f, 130f, 91f, 0f, tint);
+                    });
+        }
+    }
+
+    private static void hang(int item) {
+        Back.wear(item);
+        ToggleSound.play(item >= 0);
+    }
+
     // ── Skins and capes ───────────────────────────────────────────────
 
     private static final float SIDE_W = 200f, SIDE_GAP = 16f, STUDIO_X = gridX + SIDE_W + SIDE_GAP, STUDIO_W = gridW - SIDE_W - SIDE_GAP;
@@ -178,7 +212,7 @@ final class CosmeticsPage {
     /** You on the left, on the right everything you can put on. */
     private void studio(GuiGraphicsExtractor ctx, boolean cape, float mx, float my, float dt) {
         String now = cape ? Cosmetics.capeSource() : Cosmetics.skinSource();
-        side(ctx, cape, mx, my, dt);
+        side(ctx, SIDE_W, mx, my, dt);
         float x = STUDIO_X, y = LIST_TOP - ui.scrollAnim.get();
         own(ctx, cape, x, y, mx, my, dt);
         y += BAR_H;
@@ -282,31 +316,36 @@ final class CosmeticsPage {
     }
 
     /** The panel that stays while the list scrolls: how you look now. */
-    private void side(GuiGraphicsExtractor ctx, boolean cape, float mx, float my, float dt) {
-        float x = gridX, y = LIST_TOP, h = LIST_BOTTOM - LIST_TOP - 6f, cx = x + SIDE_W / 2f;
-        ui.moduleShadow(ctx, x, y, SIDE_W, h);
-        String worn = Cosmetics.worn(cape);
+    private void side(GuiGraphicsExtractor ctx, float w, float mx, float my, float dt) {
+        boolean cape = tab == CAPES, back = tab == BACK;
+        float x = gridX, y = LIST_TOP, h = LIST_BOTTOM - LIST_TOP - 6f, cx = x + w / 2f;
+        ui.moduleShadow(ctx, x, y, w, h);
+        int item = Back.worn();
+        String worn = back ? Lang.t(item < 0 ? "Nothing" : Back.NAMES[item]) : Cosmetics.worn(cape);
         String title = worn != null ? worn : Lang.t(cape ? "My cape" : "My skin");
         RenderUtils.textCenteredX(ctx, Msdf.Face.REGULAR, Lang.t("Wearing"), cx, y + 20f, ui.m(TEXT_2), s(12f));
-        RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, RenderUtils.clip(ui.textFont(), title, SIDE_W - 28f, s(16f)), cx, y + 39f, ui.m(INK), s(16f));
+        RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, RenderUtils.clip(ui.textFont(), title, w - 28f, s(16f)), cx, y + 39f, ui.m(INK), s(16f));
 
         // the mouse turns you around
-        float rest = cape ? 205f : -22f;
-        float want = hit(mx, my, x, y + 50f, SIDE_W, h - 100f) ? (cape ? 180f : 0f) - (mx - cx) / (SIDE_W / 2f) * 170f : rest;
+        float rest = cape || back ? 205f : -22f;
+        float want = hit(mx, my, x, y + 50f, w, h - 100f) ? (cape || back ? 180f : 0f) - (mx - cx) / (w / 2f) * 170f : rest;
         float turned = Theme.guiAnimations() ? turn.update(want, dt, 9f) : want;
-        float feet = y + h - (cape ? 34f : 62f);
+        float feet = y + h - (cape || back ? 34f : 62f);
         if (Minecraft.getInstance().player == null) {
+            Identifier picture = back && item >= 0 ? Photos.get(Back.picture(item)) : null;
             Cosmetics.Look look = Cosmetics.ownSkin();
-            if (look != null) figure(ctx, look, cx, feet - 100f, 6f, ui.m(0xFFFFFFFF));
+            if (picture != null) ImgSdf.draw(ctx, picture, cx - 150f, y + h / 2f - 85f, 300f, 210f, 0f, ui.m(0xFFFFFFFF));
+            else if (look != null) figure(ctx, look, cx, feet - 100f, 6f, ui.m(0xFFFFFFFF));
         } else if (ui.settled()) {
             float[] at = ui.onScreen(cx, feet);
             var pose = ctx.pose();
             pose.pushMatrix();
             pose.identity();
-            com.ghostvisuals.client.emote.EmotePreview.stand(ctx, at[0], at[1], 116f * at[2], turned);
+            if (!back) EmotePreview.stand(ctx, at[0], at[1], 116f * at[2], turned);
+            else EmotePreview.back(ctx, at[0], at[1], (item == Back.KITE ? 84f : 100f) * at[2], turned);
             pose.popMatrix();
         }
-        if (!cape) {
+        if (tab == SKINS) {
             String[] arms = {"Arms: auto", "Arms: wide", "Arms: slim"};
             ui.cfgButton(ctx, "cosArms", Lang.t(arms[Cosmetics.model()]), x + 14f, y + h - 42f, SIDE_W - 28f, false, false, null, mx, my, dt, Cosmetics::cycleModel);
         }
@@ -420,11 +459,5 @@ final class CosmeticsPage {
         }
         ui.cfgHits.add(new CfgHit(new float[]{x, y, w, CARD_H}, click));
         ui.al = before;
-    }
-
-    private void empty(GuiGraphicsExtractor ctx) {
-        float cx = gridX + gridW / 2f, cy = (LIST_TOP + LIST_BOTTOM) / 2f - 20f;
-        RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, Lang.t(tab == WINGS ? "No wings yet" : "No backpacks yet"), cx, cy, ui.m(INK), s(20f));
-        RenderUtils.textCenteredX(ctx, Msdf.Face.REGULAR, Lang.t("They will show up here in one of the next versions"), cx, cy + 26f, ui.m(MUTED), s(13f));
     }
 }

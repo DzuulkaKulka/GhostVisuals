@@ -1174,6 +1174,13 @@ public class ClickGuiScreen extends Screen {
                 int tab = i;
                 all.add(new PaletteItem(CosmeticsPage.TABS[i], Lang.t("Cosmetics"), Msdf.SPARKLES, () -> openCosmetics(tab), null, new int[0], 0f));
             }
+            for (int i = 0; i < com.ghostvisuals.client.cosmetics.Back.NAMES.length; i++) {
+                int item = i;
+                all.add(new PaletteItem(Lang.t(com.ghostvisuals.client.cosmetics.Back.NAMES[i]), Lang.t("On your back"), Msdf.SPARKLES, () -> {
+                    openCosmetics(CosmeticsPage.BACK);
+                    com.ghostvisuals.client.cosmetics.Back.wear(item);
+                }, null, new int[0], 0f));
+            }
             for (String name : com.ghostvisuals.client.cosmetics.Cosmetics.DEFAULTS) {
                 all.add(new PaletteItem(name, Lang.t("Skins"), Msdf.SPARKLES, () -> {
                     openCosmetics(CosmeticsPage.SKINS);

@@ -1,5 +1,6 @@
 package com.ghostvisuals.client.emote;
 
+import com.ghostvisuals.client.cosmetics.Back;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
@@ -17,16 +18,21 @@ public final class EmotePreview {
 
     /** Feet at {@code x}, {@code y}; {@code size} is one block. */
     public static void draw(GuiGraphicsExtractor ctx, int emote, float x, float y, float size, float turn) {
-        draw(ctx, emote, x, y, size, turn, false);
+        draw(ctx, Emotes.PREVIEW - emote, x, y, size, turn, false, 1.35f, 2.35f);
     }
 
     /** You, standing still, with nothing that hides the skin or the cape. */
     public static void stand(GuiGraphicsExtractor ctx, float x, float y, float size, float turn) {
-        draw(ctx, -1, x, y, size, turn, true);
+        draw(ctx, Back.PLAIN, x, y, size, turn, true, 1.35f, 2.35f);
+    }
+
+    /** The same with the thing on your back; that needs more room around. */
+    public static void back(GuiGraphicsExtractor ctx, float x, float y, float size, float turn) {
+        draw(ctx, Back.SHOWN, x, y, size, turn, true, 2.4f, 3.7f);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static void draw(GuiGraphicsExtractor ctx, int emote, float x, float y, float size, float turn, boolean bare) {
+    private static void draw(GuiGraphicsExtractor ctx, int id, float x, float y, float size, float turn, boolean bare, float wide, float tall) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || size < 2) return;
@@ -47,9 +53,8 @@ public final class EmotePreview {
             state.showCape = true;
             state.capeFlap = state.capeLean = state.capeLean2 = 0;
             state.attackTime = 0;
-        } else {
-            state.id = Emotes.PREVIEW - emote;
         }
+        state.id = id;
         state.bodyRot = 180 + turn;
         state.yRot = 0;
         state.xRot = 0;
@@ -71,7 +76,7 @@ public final class EmotePreview {
         state.lightCoords = 15728880;
         state.shadowPieces.clear();
         state.outlineColor = 0;
-        int half = Math.round(size * 1.35f), top = Math.round(size * 2.35f), bottom = Math.round(size * .55f);
+        int half = Math.round(size * wide), top = Math.round(size * tall), bottom = Math.round(size * .55f);
         int left = Math.round(x) - half, up = Math.round(y) - top, height = top + bottom;
         // the picture is centred on the box, the feet belong a little above its lower edge
         Vector3f feet = new Vector3f((x - left - half) / size, (y - up - height / 2f) / size, 0);

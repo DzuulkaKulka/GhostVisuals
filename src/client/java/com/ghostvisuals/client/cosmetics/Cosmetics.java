@@ -117,6 +117,7 @@ public final class Cosmetics {
     private static volatile Skin skin;
     private static volatile Cape cape;
     private static volatile int skinRequest, capeRequest;
+    private static String back = "";
     private static volatile String status = "";
     private static volatile boolean statusError;
     private static volatile long statusNanos;
@@ -150,6 +151,15 @@ public final class Cosmetics {
     public static List<Recent> recent(boolean cape) { ensureLoaded(); return cape ? recentCapes : recentSkins; }
     public static String skinSource() { ensureLoaded(); return skinSource; }
     public static String capeSource() { ensureLoaded(); return capeSource; }
+    /** What is worn on the back, by its name in the files; empty for nothing. */
+    public static String back() { read(); return back; }
+
+    public static void setBack(String name) {
+        ensureLoaded();
+        back = name;
+        persist();
+    }
+
     public static int model() { ensureLoaded(); return model; }
     public static boolean isSelected(Preset preset) { return capeSource().equals(PRESET + preset.id()); }
 
@@ -455,6 +465,7 @@ public final class Cosmetics {
                 JsonObject o = JsonParser.parseString(Files.readString(stateFile(), StandardCharsets.UTF_8)).getAsJsonObject();
                 if (o.has("skin")) skinSource = o.get("skin").getAsString();
                 if (o.has("cape")) capeSource = o.get("cape").getAsString();
+                if (o.has("back")) back = o.get("back").getAsString();
                 if (o.has("model")) model = Math.floorMod(o.get("model").getAsInt(), 3);
                 standalone = o.has("standalone");
                 readRecents(o, "recentSkins", recentSkins);
@@ -795,6 +806,7 @@ public final class Cosmetics {
         JsonObject o = new JsonObject();
         o.addProperty("skin", skinSource);
         o.addProperty("cape", capeSource);
+        o.addProperty("back", back);
         o.addProperty("model", model);
         o.addProperty("standalone", true);
         o.add("recentSkins", writeRecents(recentSkins));

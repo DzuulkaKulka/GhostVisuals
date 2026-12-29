@@ -31,7 +31,7 @@ public final class Photos {
 
     private Photos() {}
 
-    /** The texture of {@code photos/<name>.jpg} or, for {@code melee/...}, {@code cosmetics/<name>.png}, or null until it is there. Render thread only. */
+    /** The texture of {@code photos/<name>.jpg} or, for {@code melee/...} and {@code back/...}, {@code cosmetics/<name>.png}, or null until it is there. Render thread only. */
     public static Identifier get(String name) {
         long now = System.nanoTime();
         Photo photo = LOADED.get(name);
@@ -74,7 +74,7 @@ public final class Photos {
 
     private static NativeImage decode(String name) throws java.io.IOException {
         byte[] file;
-        String path = name.startsWith("melee/") ? "cosmetics/" + name + ".png" : "photos/" + name + ".jpg";
+        String path = name.startsWith("melee/") || name.startsWith("back/") ? "cosmetics/" + name + ".png" : "photos/" + name + ".jpg";
         try (InputStream in = Photos.class.getResourceAsStream("/assets/ghostvisuals/" + path)) {
             if (in == null) throw new java.io.FileNotFoundException(name);
             file = in.readAllBytes();
