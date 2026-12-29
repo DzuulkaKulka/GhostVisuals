@@ -6,7 +6,6 @@ import com.ghostvisuals.client.module.setting.BooleanSetting;
 import com.ghostvisuals.client.module.setting.ModeSetting;
 import com.ghostvisuals.client.module.setting.NumberSetting;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.phys.HitResult;
@@ -37,7 +36,7 @@ public final class Swing extends Module {
         instance = this;
         java.util.function.BooleanSupplier isCustom = () -> style.getIndex() == STYLES.length - 1;
         java.util.function.BooleanSupplier isKey = () -> style.getIndex() >= FIRST_KEYFRAME;
-        ticks.showWhen(isKey);
+        ticks.showWhen(() -> style.getIndex() > 1);
         holdPose.showWhen(isKey);
         strength.showWhen(() -> style.getIndex() > 1 && !isCustom.getAsBoolean());
         for (int i = 0; i < 9; i++) startPose[i] = pose("Start " + AXES[i], i, isCustom);
@@ -76,7 +75,15 @@ public final class Swing extends Module {
     private static Preset preset(int mode) {
         Key rest = new Key(0f, -0.4f, -0.65f, 0f, 0f, 0f, 0f, 0f, 0f);
         Key own = new Key(.45f, -.35f, -.7f, 0f, 0f, 0f, 0f, 0f, 0f); // pivot near where the hand holds the item
+        // the exact spot vanilla puts the item at
+        Key grip = new Key(.56f, -.52f, -.72f, 0f, 0f, 0f, 0f, 0f, 0f);
         return switch (mode) {
+            // 2 to 6 have their own timing in ease()
+            case 2 -> simple(grip, new Key(.56f, -.52f, -.72f, 0f, 0f, 0f, -360f, 0f, 0f));
+            case 3 -> simple(grip, new Key(.56f, -.52f, -.72f, 0f, -.22f, -.40f, -75f, 0f, 0f));
+            case 4 -> simple(grip, new Key(.56f, -.52f, -.72f, 0f, .02f, -.65f, -8f, 0f, 0f));
+            case 5 -> simple(grip, new Key(.56f, -.52f, -.72f, -.15f, -.12f, 0f, 29.8f, -19.2f, 60.2f));
+            case 6 -> simple(grip, new Key(.56f, -.52f, -.72f, 0f, 0f, 0f, 0f, 0f, 360f));
             case 7 -> new Preset(.5f, 1f, .5f, 0f, true,
                     new Key(0f, -.05f, -.7f, 1.05f, -.7f, -1.1f, -120f, -135f, -60f),
                     new Key(0f, -.05f, -.7f, 1.05f, -.7f, -1.1f, -120f, -180f, -60f));
@@ -96,6 +103,19 @@ public final class Swing extends Module {
             case 14 -> new Preset(.4f, .6f, .1f, -.2f, false, own, // whirl: full turn around the hand
                     new Key(.45f, -.35f, -.7f, 0f, 0f, 0f, 0f, 0f, 360f));
             default -> null;
+        };
+    }
+
+    private static Preset simple(Key from, Key to) {
+        return new Preset(0f, 0f, 1f, 1f, false, from, to);
+    }
+
+    /** How far a swing of the styles 2 to 6 is at this moment: there and back, or once around. */
+    private static float ease(int mode, float t) {
+        return switch (mode) {
+            case 2, 6 -> smooth((float) Math.pow(t, .75));
+            case 3 -> t < .3f ? smooth(t / .3f) : 1f - smooth((t - .3f) / .7f); // slams down, then recovers
+            default -> (float) Math.sin(Math.PI * smooth((float) Math.pow(t, .6))); // quick out, soft return
         };
     }
 
@@ -149,8 +169,9 @@ public final class Swing extends Module {
         if (start && allowed) queued = true;
         // a new hit may cut in once the last swing is mostly done, so fast clicking stays in step
         if (now - began >= duration * 0.65f && queued) {
+            // only an unfinished swing has to be blended out of: from rest the hit answers at once
             System.arraycopy(shown, 0, blendFrom, 0, 9);
-            blendBegan = now;
+            blendBegan = now - began < duration ? now : -100;
             began = now;
             queued = false;
         }
@@ -161,37 +182,43 @@ public final class Swing extends Module {
     public static void keyframe(PoseStack pose, float attack, net.minecraft.world.InteractionHand hand) {
         if (instance == null || !instance.isEnabled()) return;
         int mode = instance.style.getIndex();
-        if (mode < FIRST_KEYFRAME || hand != net.minecraft.world.InteractionHand.MAIN_HAND) return;
+        if (mode < 2 || hand != net.minecraft.world.InteractionHand.MAIN_HAND) return;
         Preset p = mode == STYLES.length - 1 ? instance.customPreset() : preset(mode);
         if (p == null) return;
         Minecraft mc = Minecraft.getInstance();
         boolean onBlock = mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK;
-        if (mc.player == null || mc.player.getMainHandItem().isEmpty() || mc.player.isUsingItem()) {
+        if (keepsVanilla(mc.player) || mc.player.isUsingItem()) {
             instance.lastMode = -1;
             return;
         }
         double now = (double)mc.player.tickCount + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         float done = instance.phase(now, attack, mode, !onBlock || instance.blocks.get());
-        boolean hold = instance.holdPose.get();
+        boolean simple = mode < FIRST_KEYFRAME;
+        boolean hold = instance.holdPose.get() && !simple;
         if (done >= 1f && !hold) {
             java.util.Arrays.fill(instance.shown, 0f);
             return;
         }
-        boolean loop = mode == 9 || mode == 14;
+        boolean loop = mode == 2 || mode == 6 || mode == 9 || mode == 14;
         boolean custom = mode == STYLES.length - 1;
-        float e = bezier(p.x1, p.y1, p.x2, p.y2, done);
+        float e = simple ? ease(mode, done) : bezier(p.x1, p.y1, p.x2, p.y2, done);
         if (p.back) e = (float)Math.sin(Math.PI * smooth(e));
         if (loop) {
             float speed = instance.strength.get();
             e = smooth(done / (done + (1f - done) / speed));
         }
         float k = custom || loop ? 1f : instance.strength.get();
-        float envelope = hold ? 1f : smooth(done / .18f) * smooth((1f - done) / .22f);
+        float envelope = hold || simple ? 1f : smooth(done / .18f) * smooth((1f - done) / .22f);
         if (custom && !p.back) e *= smooth((1f - done) / .18f);
         float[] a = p.from.v(), b = p.to.v(), v = new float[9];
         for (int i = 0; i < 9; i++) {
             float value = a[i] + (b[i] - a[i]) * e * k;
             v[i] = i < 3 || loop ? value : value * envelope;
+        }
+        if (mode == 6) { // the flip dips a little on its way round
+            float dip = .08f * (float) Math.sin(Math.PI * done) * instance.strength.get();
+            v[4] -= dip;
+            v[5] -= dip;
         }
         float blend = smooth((float) (now - instance.blendBegan) / 2f);
         if (blend < 1f) {
@@ -211,63 +238,25 @@ public final class Swing extends Module {
         pose.translate(-v[0] * side, -v[1], -v[2]);
     }
 
-    /**
-     * Applies the swing to the pose. Returns true when it replaced the vanilla swing, false to let vanilla run.
-     */
     public static boolean custom() {
         return instance != null && instance.isEnabled() && instance.style.getIndex() != 1;
     }
 
-    public static float verticalOnly(float attack, PoseStack pose, net.minecraft.world.InteractionHand hand) {
-        // the bare hand, and the other hand, keep the vanilla swing
-        Minecraft mc = Minecraft.getInstance();
-        if (hand != net.minecraft.world.InteractionHand.MAIN_HAND || mc.player == null
-                || mc.player.getMainHandItem().isEmpty()) return attack;
-        if (custom() && (instance.style.getIndex() >= FIRST_KEYFRAME || instance.style.getIndex() == 0)) return 0f;
-        return attack;
+    /** A bare hand and a map are drawn in their own way and keep the vanilla swing. */
+    private static boolean keepsVanilla(net.minecraft.world.entity.player.Player player) {
+        return player == null || player.getMainHandItem().isEmpty()
+                || player.getMainHandItem().has(net.minecraft.core.component.DataComponents.MAP_ID);
     }
 
-    public static boolean apply(PoseStack pose, float t, int dir, HumanoidArm arm) {
-        if (instance == null || !instance.isEnabled()) return false;
-        int mode = instance.style.getIndex();
-        if (mode == 1) return false;
-        if (mode >= FIRST_KEYFRAME) return true;
-        if (t <= 0f) return true;
-        // mining or using a block: the item stays still unless asked
-        Minecraft mc = Minecraft.getInstance();
-        boolean onBlock = mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK;
-        if (onBlock && !instance.blocks.get()) return true;
+    /** The attack progress vanilla gets to see: none while keyframe() moves the item. */
+    public static float vanillaAttack(float attack, net.minecraft.world.InteractionHand hand) {
+        if (!custom() || hand != net.minecraft.world.InteractionHand.MAIN_HAND) return attack;
+        return keepsVanilla(Minecraft.getInstance().player) ? attack : 0f;
+    }
 
-        float k = instance.strength.get();
-        float bump = (float) Math.sin(Math.sqrt(t) * Math.PI);
-        float s = (float) Math.sin(t * Math.PI);
-        switch (mode) {
-            case 0 -> { /* Keep the resting pose. */ }
-            case 2 -> { // full forward loop
-                // Negative pitch moves the upper tip toward camera-space -Z on both hands.
-                pose.mulPose(Axis.XP.rotationDegrees(-360f * smooth(t)));
-            }
-            case 3 -> { // quick bonk: slam forward and down, then recover
-                float b = t < 0.3f ? smooth(t / 0.3f) : 1f - smooth((t - 0.3f) / 0.7f);
-                pose.translate(0f, -0.22f * b * k, -0.40f * b * k);
-                pose.mulPose(Axis.XP.rotationDegrees(-75f * b * k));
-            }
-            case 4 -> { // thrust forward
-                pose.translate(0f, 0.02f * s, -0.65f * bump * k);
-                pose.mulPose(Axis.XP.rotationDegrees(-8f * bump));
-            }
-            case 5 -> { // sideways slash
-                pose.translate(-0.15f * dir * bump * k, -0.12f * bump * k, 0f);
-                pose.mulPose(Axis.ZP.rotationDegrees(55f * dir * bump * k));
-                pose.mulPose(Axis.YP.rotationDegrees(-35f * dir * bump * k));
-            }
-            case 6 -> { // sideways flip
-                pose.translate(0f, -0.08f * s * k, -0.08f * s * k);
-                pose.mulPose(Axis.ZP.rotationDegrees(360f * dir * smooth(t)));
-            }
-            default -> { return false; }
-        }
-        return true;
+    /** Whether the vanilla swing of the item in this arm is left out. The other hand keeps it, unless there is no swing at all. */
+    public static boolean replaces(HumanoidArm arm) {
+        return custom() && (instance.style.getIndex() == 0 || arm == Minecraft.getInstance().options.mainHand().get());
     }
 
     private static float smooth(float x) {

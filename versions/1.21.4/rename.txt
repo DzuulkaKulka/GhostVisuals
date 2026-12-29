@@ -218,7 +218,8 @@ SubmitNodeCollector collector, => net.minecraft.client.renderer.MultiBufferSourc
 import com\.ghostvisuals\.compat\.SubmitNodeCollector;\R => 
 getItemSwapScale => getAttackStrengthScale
 @Inject\(method = "swingArm" => @org.spongepowered.asm.mixin.Shadow private void applyItemArmTransform(PoseStack pose, HumanoidArm arm, float equip) {}\n\n    @Inject(method = "swingArm"
-if \(Swing\.apply\(pose, attack, dir, arm\)\) ci\.cancel\(\); => if (!Swing.custom()) return;\n        applyItemArmTransform(pose, arm, equip); // here swingArm also puts the hand in place\n        Swing.apply(pose, attack, dir, arm);\n        ci.cancel();
+if \(Swing\.replaces\(arm\)\) ci\.cancel\(\); => if (!Swing.replaces(arm)) return;\n        applyItemArmTransform(pose, arm, equip); // here swingArm also puts the hand in place\n        ci.cancel();
+ItemDisplayContext;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;I\)V => ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V
 float attack, PoseStack pose, int dir, HumanoidArm arm, CallbackInfo ci => float attack, float equip, PoseStack pose, int dir, HumanoidArm arm, CallbackInfo ci
 [KnifeHandMixin]
 PoseStack poseStack, SubmitNodeCollector collector, int light, CallbackInfo ci\) \{ => PoseStack poseStack, net.minecraft.client.renderer.MultiBufferSource buffers, int light, CallbackInfo ci) {\n        SubmitNodeCollector collector = new SubmitNodeCollector(buffers);
