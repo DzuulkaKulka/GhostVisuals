@@ -19,6 +19,7 @@ public class MenuGlassMixin {
     private void ghostvisuals$menuGlass(GameRenderer renderer, Operation<Void> original) {
         if (Minecraft.getInstance().gui.screen() instanceof GhostMenuScreen
                 || Minecraft.getInstance().gui.screen() instanceof com.ghostvisuals.client.gui.OnlineChoiceScreen
+                || Minecraft.getInstance().gui.screen() instanceof com.ghostvisuals.client.gui.WelcomeScreen
                 || Minecraft.getInstance().gui.screen() instanceof com.ghostvisuals.client.gui.GhostGridScreen
                 || com.ghostvisuals.client.gui.GhostSkin.skins(Minecraft.getInstance().gui.screen())) GlassBackdrop.copyNow();
         else original.call(renderer);

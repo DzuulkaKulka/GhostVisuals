@@ -28,7 +28,7 @@
     "FreelookMixin",
     "CameraDistanceMixin", "ZoomFovMixin", "ZoomScrollMixin", "CrosshairMixin",
     "FreelookTurnMixin",
-    "ScoreboardMixin",
+    "ScoreboardMixin", "TitleMixin",
     "HotbarMixin",
     "SkinProcessInvoker",
     "PlayerSkinMixin",

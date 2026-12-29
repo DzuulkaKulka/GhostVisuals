@@ -879,5 +879,18 @@
   "Choose a PNG file": "Wybierz plik PNG",
   "no player ": "nie ma gracza ",
   " has no cape": " nie ma peleryny",
-  " has no custom skin": " nie ma własnego skina"
+  " has no custom skin": " nie ma własnego skina",
+  "Show title": "Pokaż tytuł",
+  "Title size": "Wielkość tytułu",
+  "Title X": "Tytuł w poziomie",
+  "Title Y": "Tytuł w pionie",
+  "Show subtitle": "Pokaż podtytuł",
+  "Subtitle size": "Wielkość podtytułu",
+  "Subtitle X": "Podtytuł w poziomie",
+  "Subtitle Y": "Podtytuł w pionie",
+  "List": "Lista",
+  "Tiles": "Osobne kafelki",
+  "Direction": "Kierunek",
+  "Row": "W rzędzie",
+  "Column": "W kolumnie"
 }

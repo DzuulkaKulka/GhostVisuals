@@ -36,11 +36,12 @@ public class Hud extends Module {
     private final BooleanSetting inventory = add(new BooleanSetting("Inventory", false));
     private final BooleanSetting ping = add(new BooleanSetting("Ping", true));
     private final BooleanSetting notifications = add(new BooleanSetting("Notifications", false));
+    private final BooleanSetting title = add(new BooleanSetting("Title", true));
     private final HudManager manager;
 
     public Hud() {
         super("HUD", "Movable on-screen elements and island", Category.VISUALS);
-        manager = new HudManager(watermark, fps, coords, speed, keystrokes, effects, cooldowns, moduleList, island, lyrics, enemy, armor, music, scoreboard, hotbar, inventory, ping, notifications);
+        manager = new HudManager(watermark, fps, coords, speed, keystrokes, effects, cooldowns, moduleList, island, lyrics, enemy, armor, music, scoreboard, hotbar, inventory, ping, notifications, title);
 
         HudElementRegistry.attachElementBefore(
                 net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CROSSHAIR,
@@ -70,8 +71,9 @@ public class Hud extends Module {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.gui.hud.isHidden()) return;
         if (!isEnabled()) return;
-        // the editor draws the HUD itself
-        if (mc.gui.screen() instanceof HudEditorScreen) return;
+        // the editor draws the HUD itself, and the pause menu has its own logo and clock in the same corners
+        if (mc.gui.screen() instanceof HudEditorScreen
+                || mc.gui.screen() instanceof com.ghostvisuals.client.gui.GhostPauseScreen) return;
 
         float dt = delta.getRealtimeDeltaTicks() / 20f;
 

@@ -49,6 +49,8 @@ final class MenuBackground {
             .withPrimitiveTopology(PrimitiveTopology.QUADS)
             .build();
 
+    /** An own picture gets the slow drift, but none of the effects made for one of our photos. */
+    private static final int OWN_LOOK = 60;
     private static final Identifier BLUR_ID = Identifier.fromNamespaceAndPath("ghostvisuals", "media/menu_blur");
     private static final Identifier SOFT_ID = Identifier.fromNamespaceAndPath("ghostvisuals", "media/menu_blur_soft");
 
@@ -63,6 +65,7 @@ final class MenuBackground {
 
     /** Two colours of a choice without a photo, for the picker. */
     static int[] colours(int choice) {
+        if (MenuOptions.own(choice)) return new int[]{0x15171F, 0x2A2E3A};
         if (choice >= 2) return new int[]{Sky.previewColor(choice - 2, false) & 0xFFFFFF, Sky.previewColor(choice - 2, true) & 0xFFFFFF};
         int accent = Theme.isMono() ? 0x8E96A8 : Theme.accent() & 0xFFFFFF;
         return new int[]{Theme.mix(0xFF080910, 0xFF000000 | accent, .35f) & 0xFFFFFF, accent};
@@ -70,14 +73,16 @@ final class MenuBackground {
 
     /** The small picture of a choice for the picker, or null while there is none. */
     static Identifier thumb(int choice) {
-        return choice < 2 ? null : Photos.get("thumb/" + Sky.photoName(choice - 2));
+        return choice < 2 ? null : MenuOptions.own(choice) ? Photos.get("own_small/" + (choice - MenuOptions.BACKGROUNDS.length))
+                : Photos.get("thumb/" + Sky.photoName(choice - 2));
     }
 
     private static Identifier photo(int choice) {
+        if (MenuOptions.own(choice)) return Photos.get("own/" + (choice - MenuOptions.BACKGROUNDS.length));
         return Photos.get("menu/" + Sky.photoName(choice - 2));
     }
 
-    /** @param choice index into {@code MenuOptions.BACKGROUNDS} */
+    /** @param choice see {@link MenuOptions#choice()} */
     static void draw(GuiGraphicsExtractor ctx, int width, int height, int choice) {
         long now = System.nanoTime();
         boolean animate = Theme.guiAnimations();
@@ -124,7 +129,7 @@ final class MenuBackground {
         if (choice >= 2) {
             Identifier photo = photo(choice);
             if (photo == null) ctx.fill(0, 0, width, height, 0xFF05060A);
-            else picture(ctx, width, height, photo, choice - 2, alpha);
+            else picture(ctx, width, height, photo, MenuOptions.own(choice) ? OWN_LOOK : choice - 2, alpha);
             return;
         }
         Identifier cover = choice == 0 ? coverBlur() : null;

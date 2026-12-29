@@ -34,9 +34,9 @@ public final class HandFx {
     private static final HandFx PLAYERS = new HandFx(true);
 
     private final boolean players;
-    private final RenderPipeline auraPipeline, paintPipeline;
-    private GpuTexture copy;
-    private GpuTextureView copyView;
+    private final RenderPipeline tilePipeline, auraPipeline, paintPipeline;
+    private GpuTexture copy, tiles;
+    private GpuTextureView copyView, tilesView;
     private final GpuTexture[] aura = new GpuTexture[2];
     private final GpuTextureView[] auraView = new GpuTextureView[2];
     private GpuBuffer config;
@@ -50,16 +50,21 @@ public final class HandFx {
 
     private HandFx(boolean players) {
         this.players = players;
+        BindGroupLayout.Builder tileLayout = BindGroupLayout.builder()
+                .withSampler("DepthSampler")
+                .withUniform("ChamsConfig", UniformType.UNIFORM_BUFFER);
         BindGroupLayout.Builder auraLayout = BindGroupLayout.builder()
-                .withSampler("DepthSampler").withSampler("PrevSampler")
+                .withSampler("DepthSampler").withSampler("PrevSampler").withSampler("TileSampler")
                 .withUniform("ChamsConfig", UniformType.UNIFORM_BUFFER);
         BindGroupLayout.Builder paintLayout = BindGroupLayout.builder()
                 .withSampler("InSampler").withSampler("DepthSampler").withSampler("AuraSampler")
                 .withUniform("ChamsConfig", UniformType.UNIFORM_BUFFER);
         if (players) {
+            tileLayout.withSampler("SceneSampler");
             auraLayout.withSampler("SceneSampler");
             paintLayout.withSampler("SceneSampler");
         }
+        tilePipeline = pipeline("hand_tiles", tileLayout.build());
         auraPipeline = pipeline("hand_aura", auraLayout.build());
         paintPipeline = pipeline("hand_chams", paintLayout.build());
     }
@@ -146,12 +151,21 @@ public final class HandFx {
             GpuTextureView depth = players ? marks.getDepthTextureView() : main.getDepthTextureView();
             var linear = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
             int next = frame ^ 1;
+            try (RenderPass pass = encoder.createRenderPass(() -> "ghostvisuals hand tiles",
+                    tilesView, Optional.empty())) {
+                pass.setPipeline(tilePipeline);
+                pass.bindTexture("DepthSampler", depth, nearest);
+                if (players) pass.bindTexture("SceneSampler", main.getDepthTextureView(), nearest);
+                pass.setUniform("ChamsConfig", config);
+                pass.draw(3, 1, 0, 0);
+            }
             try (RenderPass pass = encoder.createRenderPass(() -> "ghostvisuals hand trail",
                     auraView[next], Optional.empty())) {
                 pass.setPipeline(auraPipeline);
                 pass.bindTexture("DepthSampler", depth, nearest);
                 if (players) pass.bindTexture("SceneSampler", main.getDepthTextureView(), nearest);
                 pass.bindTexture("PrevSampler", auraView[frame], linear);
+                pass.bindTexture("TileSampler", tilesView, nearest);
                 pass.setUniform("ChamsConfig", config);
                 pass.draw(3, 1, 0, 0);
             }
@@ -179,6 +193,8 @@ public final class HandFx {
         if (copy != null) {
             copyView.close();
             copy.close();
+            tilesView.close();
+            tiles.close();
             for (int i = 0; i < 2; i++) {
                 auraView[i].close();
                 aura[i].close();
@@ -188,6 +204,10 @@ public final class HandFx {
         copy = device.createTexture("ghostvisuals hand copy",
                 GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, source.getFormat(), w, h, 1, 1);
         copyView = device.createTextureView(copy);
+        tiles = device.createTexture("ghostvisuals hand tiles",
+                GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING, source.getFormat(),
+                Math.max(1, (w + 7) / 8), Math.max(1, (h + 7) / 8), 1, 1);
+        tilesView = device.createTextureView(tiles);
         for (int i = 0; i < 2; i++) {
             aura[i] = device.createTexture("ghostvisuals hand trail " + i,
                     GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING, source.getFormat(),

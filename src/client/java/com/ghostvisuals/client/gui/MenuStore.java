@@ -27,7 +27,8 @@ final class MenuStore {
         Map<String, Integer> sort = new LinkedHashMap<>();
         Set<String> pinned = new LinkedHashSet<>();
         Map<String, Long> joined = new LinkedHashMap<>();
-        String lastName = "", lastAddress = "";
+        String lastName = "", lastAddress = "", ownBackground = "";
+        boolean classicPause, welcomed;
     }
 
     private static Data data;
@@ -53,6 +54,7 @@ final class MenuStore {
         if (data.joined == null) data.joined = new LinkedHashMap<>();
         if (data.lastName == null) data.lastName = "";
         if (data.lastAddress == null) data.lastAddress = "";
+        if (data.ownBackground == null) data.ownBackground = "";
         return data;
     }
 
@@ -114,6 +116,37 @@ final class MenuStore {
     static long joinedAt(String address) {
         Long at = data().joined.get(address);
         return at == null ? 0L : at;
+    }
+
+    /** The file name of the own picture behind the menus, "" for a built-in background. */
+    static String ownBackground() {
+        return data().ownBackground;
+    }
+
+    static void ownBackground(String name) {
+        if (name.equals(data().ownBackground)) return;
+        data().ownBackground = name;
+        save();
+    }
+
+    /** True when the player went back to the game's own pause menu. */
+    static boolean classicPause() {
+        return data().classicPause;
+    }
+
+    static void classicPause(boolean value) {
+        data().classicPause = value;
+        save();
+    }
+
+    /** True once the first-start tips were read. */
+    static boolean welcomed() {
+        return data().welcomed;
+    }
+
+    static void welcome() {
+        data().welcomed = true;
+        save();
     }
 
     static String lastName() {

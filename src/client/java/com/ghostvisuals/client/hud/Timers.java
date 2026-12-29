@@ -2,6 +2,7 @@ package com.ghostvisuals.client.hud;
 
 import com.ghostvisuals.client.mixin.*;
 import com.ghostvisuals.client.module.setting.BooleanSetting;
+import com.ghostvisuals.client.module.setting.ModeSetting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -20,11 +21,26 @@ public final class Timers extends HudElement {
     private static ItemCooldowns owner;
     private final Map<Identifier,ItemStack> active = new HashMap<>();
     private ItemCooldowns previous;
+    /** Cooldowns only: one list, or a small tile of its own for every item. */
+    private ModeSetting style, direction;
+    private static final float TILE = 24f, TILE_H = 30f, GAP = 1.5f;
 
     public Timers(BooleanSetting vis, boolean effects) {
         super(effects ? "effects" : "cooldowns", effects ? "Potion Effects" : "Cooldowns",
                 vis, H.LEFT, V.CENTER, 7, effects ? -38 : 20, null);
         this.effects = effects;
+        if (!effects) {
+            style = option(new ModeSetting("Style", new String[] { "List", "Tiles" }, 0));
+            direction = option(new ModeSetting("Direction", new String[] { "Row", "Column" }, 0)).showWhen(this::tiles);
+        }
+    }
+
+    private boolean tiles() {
+        return style != null && style.getIndex() == 1;
+    }
+
+    private boolean column() {
+        return direction.getIndex() == 1;
     }
 
     public static void remember(ItemCooldowns cd, ItemStack stack) {
@@ -83,9 +99,24 @@ public final class Timers extends HudElement {
             else {
                 var pearl = Items.ENDER_PEARL.getDefaultInstance();
                 rows.add(new Row(pearl, null, pearl.getHoverName(), "1.0s"));
+                if (tiles()) {
+                    var apple = Items.GOLDEN_APPLE.getDefaultInstance();
+                    var shield = Items.SHIELD.getDefaultInstance();
+                    rows.add(new Row(apple, null, apple.getHoverName(), "5.0s"));
+                    rows.add(new Row(shield, null, shield.getHoverName(), "3.5s"));
+                }
             }
         }
         w = h = 0;
+        if (tiles()) {
+            int n = rows.size();
+            if (n > 0) {
+                w = column() ? TILE : n * TILE + (n - 1) * GAP;
+                h = column() ? n * TILE_H + (n - 1) * GAP : TILE_H;
+            }
+            runtimeScale = 1f;
+            return;
+        }
         for (Row row : rows) {
             w = Math.max(w, 36 + mc.font.width(row.label) + mc.font.width(row.time));
             h += 18;
@@ -96,6 +127,23 @@ public final class Timers extends HudElement {
 
     @Override public void draw(GuiGraphicsExtractor ctx, float x, float y, float alpha, float dt, boolean editor) {
         var font = Minecraft.getInstance().font;
+        if (tiles()) {
+            float tx = x, ty = y;
+            for (Row row : rows) {
+                HudStyle.surface(ctx, tx, ty, TILE, TILE_H, 5f, HudStyle.PANEL, alpha);
+                var pose = ctx.pose();
+                pose.pushMatrix();
+                pose.translate(tx + TILE / 2f - 8f, ty + 2f);
+                ctx.item(row.stack, 0, 0);
+                pose.popMatrix();
+                HudStyle.text(ctx, com.ghostvisuals.client.gui.Msdf.Face.MEDIUM, row.time,
+                        tx + (TILE - HudStyle.width(com.ghostvisuals.client.gui.Msdf.Face.MEDIUM, row.time, 7.5f)) / 2f,
+                        ty + 24f, HudStyle.a(0xffb7dafa, alpha), 7.5f);
+                if (column()) ty += TILE_H + GAP;
+                else tx += TILE + GAP;
+            }
+            return;
+        }
         HudStyle.panel(ctx,x,y,w,h,alpha);
         int top = Math.round(y)+3, left = Math.round(x)+4;
         for (Row row : rows) {

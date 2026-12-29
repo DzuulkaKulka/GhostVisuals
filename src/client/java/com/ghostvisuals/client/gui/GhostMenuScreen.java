@@ -13,6 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.FaviconTexture;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
@@ -51,26 +52,30 @@ public class GhostMenuScreen extends Screen {
     private static boolean classic;
 
     private static final float ITEM = 27f;
-    private static final float LEFT = 34f;
+    static final float LEFT = 34f;
     private static final float TEXT = 1.55f;
 
-    private record Entry(String label, boolean active, Runnable action) {}
+    record Entry(String label, boolean active, Runnable action) {}
 
-    private final List<Entry> entries = new ArrayList<>();
+    final List<Entry> entries = new ArrayList<>();
     private final float[] shift = new float[8];
     private float pillY = -1f, pillW, pillAlpha;
     private int keyboard = -1;
     private int lastMouseX = -1, lastMouseY = -1;
-    private boolean polish;
+    boolean polish;
     private long last = System.nanoTime();
     private final long opened = System.nanoTime();
-    private float scale = 1f, vw, vh;
+    float scale = 1f, vw, vh;
     private String lyricLine = "", lyricBefore = "";
     private long lyricSince;
     private float lyricShown;
 
     public GhostMenuScreen() {
-        super(Component.literal("GhostVisuals"));
+        this("GhostVisuals");
+    }
+
+    GhostMenuScreen(String title) {
+        super(Component.literal(title));
     }
 
     static boolean wanted() {
@@ -79,7 +84,9 @@ public class GhostMenuScreen extends Screen {
 
     /** Called for every screen change. */
     public static Screen swap(Screen screen) {
-        if (screen == null || !wanted()) return screen;
+        if (screen == null) return null;
+        if (screen.getClass() == PauseScreen.class) return GhostPauseScreen.swap((PauseScreen) screen);
+        if (!wanted()) return screen;
         if (screen.getClass() == TitleScreen.class) return new GhostMenuScreen();
         // the game's own server list: after leaving a server, or past the safety warning
         if (screen.getClass() == JoinMultiplayerScreen.class) return new GhostServersScreen(new GhostMenuScreen());
@@ -102,6 +109,7 @@ public class GhostMenuScreen extends Screen {
     private static final float BACK_X = 8f, BACK_Y = 5f, BACK_H = 20f;
 
     private static boolean offersReturn(Screen screen) {
+        if (screen instanceof PauseScreen pause) return MenuStore.classicPause() && GhostPauseScreen.possible(pause);
         return classic && MenuOptions.enabled() && screen.getClass() == TitleScreen.class
                 && !Minecraft.getInstance().isDemo();
     }
@@ -114,7 +122,7 @@ public class GhostMenuScreen extends Screen {
         return RenderUtils.stringWidth(Msdf.Face.MEDIUM, returnLabel()) * .8f + 35f;
     }
 
-    /** A button in the corner of the classic title screen that brings this menu back. */
+    /** A button in the corner of the classic title screen and pause menu that brings this menu back. */
     public static void registerReturnButton() {
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen) {
@@ -125,7 +133,7 @@ public class GhostMenuScreen extends Screen {
                     return used;
                 });
             }
-            if (screen.getClass() != TitleScreen.class) return;
+            if (screen.getClass() != TitleScreen.class && screen.getClass() != PauseScreen.class) return;
             ScreenEvents.afterExtract(screen).register((s, ctx, mx, my, delta) -> {
                 if (!offersReturn(s)) return;
                 float width = returnWidth();
@@ -151,14 +159,19 @@ public class GhostMenuScreen extends Screen {
                 if (event.button() != 0 || !offersReturn(s)
                         || !inside(event.x(), event.y(), BACK_X, BACK_Y, returnWidth(), BACK_H)) return true;
                 click();
-                classic = false;
-                client.gui.setScreen(new GhostMenuScreen());
+                if (s instanceof PauseScreen pause) {
+                    MenuStore.classicPause(false);
+                    client.gui.setScreen(new GhostPauseScreen(pause));
+                } else {
+                    classic = false;
+                    client.gui.setScreen(new GhostMenuScreen());
+                }
                 return false;
             });
         });
     }
 
-    private String tr(String pl, String en) {
+    String tr(String pl, String en) {
         return polish ? pl : en;
     }
 
@@ -362,12 +375,14 @@ public class GhostMenuScreen extends Screen {
     }
 
     private float pickerH() {
-        return 2 * (SWATCH_H + SWATCH_GAP) - SWATCH_GAP + 34f;
+        int rows = (MenuOptions.choices().size() + 7) / 7;
+        return rows * (SWATCH_H + SWATCH_GAP) - SWATCH_GAP + 34f;
     }
 
+    /** The place in the picker under the pointer; the one after the last background is the plus. */
     private int swatchAt(double mx, double my) {
         float x = LEFT - 13 + 10, y = pickerY() + 10;
-        for (int i = 0; i < MenuOptions.BACKGROUNDS.length; i++) {
+        for (int i = 0; i <= MenuOptions.choices().size(); i++) {
             if (inside(mx, my, x + i % 7 * (SWATCH_W + SWATCH_GAP), y + i / 7 * (SWATCH_H + SWATCH_GAP),
                     SWATCH_W + SWATCH_GAP - 1, SWATCH_H + SWATCH_GAP - 1)) return i;
         }
@@ -380,19 +395,34 @@ public class GhostMenuScreen extends Screen {
         ctx.nextStratum();
         float a = pickerIn, x = LEFT - 13, y = pickerY() + (1f - a) * 7f;
         MenuDraw.floating(ctx, x, y, pickerW(), pickerH(), 14f, a);
-        int hover = picker ? swatchAt(mx, my) : -1, chosen = MenuOptions.background().getIndex();
-        for (int i = 0; i < MenuOptions.BACKGROUNDS.length; i++) {
+        int hover = picker ? swatchAt(mx, my) : -1, chosen = MenuOptions.choice();
+        List<Integer> choices = MenuOptions.choices();
+        for (int i = 0; i <= choices.size(); i++) {
             float sx = x + 10 + i % 7 * (SWATCH_W + SWATCH_GAP), sy = y + 10 + i / 7 * (SWATCH_H + SWATCH_GAP);
-            int[] c = MenuBackground.colours(i);
+            if (i == choices.size()) {
+                boolean on = i == hover;
+                RenderUtils.rounded(ctx, sx, sy, SWATCH_W, SWATCH_H, 6f, white((on ? .20f : .10f) * a));
+                RenderUtils.border(ctx, sx, sy, SWATCH_W, SWATCH_H, 6f, white((on ? .6f : .28f) * a));
+                float px = sx + SWATCH_W / 2f, py = sy + SWATCH_H / 2f;
+                RenderUtils.rounded(ctx, px - 5f, py - .7f, 10f, 1.4f, .7f, white((on ? 1f : .85f) * a));
+                RenderUtils.rounded(ctx, px - .7f, py - 5f, 1.4f, 10f, .7f, white((on ? 1f : .85f) * a));
+                continue;
+            }
+            int choice = choices.get(i);
+            int[] c = MenuBackground.colours(choice);
             RenderUtils.roundedGradient(ctx, sx, sy, SWATCH_W, SWATCH_H, 6f, Theme.withAlpha(c[0], a), Theme.withAlpha(c[1], a));
-            Identifier thumb = MenuBackground.thumb(i);
+            Identifier thumb = MenuBackground.thumb(choice);
             if (thumb != null) ImgSdf.draw(ctx, thumb, sx, sy, SWATCH_W, SWATCH_H, 6f, white(a));
             if (i == 0) RenderUtils.lucide(ctx, Msdf.MUSIC, sx + SWATCH_W / 2f, sy + SWATCH_H / 2f, 10f, white(.95f * a));
-            if (i == chosen) RenderUtils.border(ctx, sx - 2f, sy - 2f, SWATCH_W + 4, SWATCH_H + 4, 8f, white(.95f * a), 1.3f);
+            if (choice == chosen) RenderUtils.border(ctx, sx - 2f, sy - 2f, SWATCH_W + 4, SWATCH_H + 4, 8f, white(.95f * a), 1.3f);
             else if (i == hover) RenderUtils.border(ctx, sx - 1.5f, sy - 1.5f, SWATCH_W + 3, SWATCH_H + 3, 7.5f, white(.5f * a));
         }
-        int named = hover >= 0 ? hover : chosen;
-        String name = named == 0 ? tr("Auto: okładka piosenki, bez muzyki kolor motywu", "Auto: album art, accent color without music")
+        boolean plus = hover == choices.size();
+        int named = hover >= 0 && !plus ? choices.get(hover) : chosen;
+        String note = OwnPhotos.note();
+        String name = !note.isEmpty() ? note
+                : plus ? tr("Własne zdjęcie: wrzuć PNG lub JPG do folderu albo na to okno", "Your picture: put a PNG or JPG in the folder or drop it here")
+                : named == 0 ? tr("Auto: okładka piosenki, bez muzyki kolor motywu", "Auto: album art, accent color without music")
                 : backgroundName(named);
         RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, fit(name, pickerW() - 22, .7f), x + 11, y + pickerH() - 11, white(.72f * a), .7f);
         if (hover >= 0) ctx.requestCursor(CursorTypes.POINTING_HAND);
@@ -415,7 +445,10 @@ public class GhostMenuScreen extends Screen {
     }
 
     private float listTop() {
-        return vh * .5f - entries.size() * ITEM / 2f + 8f;
+        float middle = vh * .5f - entries.size() * ITEM / 2f + 8f;
+        // an open picker pushes the list up, as far as the logo lets it
+        float above = Math.max(52f, pickerY() - 6f - entries.size() * ITEM);
+        return pickerIn > .02f && above < middle ? middle + (above - middle) * pickerIn : middle;
     }
 
     private float labelWidth(Entry e) {
@@ -433,30 +466,34 @@ public class GhostMenuScreen extends Screen {
         return -1;
     }
 
-    private static boolean inside(double mx, double my, float x, float y, float w, float h) {
+    static boolean inside(double mx, double my, float x, float y, float w, float h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
     @Override
     public void extractBackground(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
-        MenuBackground.draw(ctx, width, height, MenuOptions.background().getIndex());
-        // soft shade behind the words
+        MenuBackground.draw(ctx, width, height, MenuOptions.choice());
+        shade(ctx);
+        // everything from here on sits above the copy that the glass looks through
+        ctx.nextStratum();
+        ctx.blurBeforeThisStratum();
+    }
+
+    /** Soft shade behind the words. */
+    void shade(GuiGraphicsExtractor ctx) {
         // one strip for every step of darkness, so no stripes show
         for (int a = 105, x0 = 0; a > 0; a--) {
             int x1 = Math.round(width * .55f * (1f - (float) Math.sqrt((a - .5f) / 105f)));
             if (x1 > x0) ctx.fill(x0, 0, x1, height, a << 24);
             x0 = Math.max(x0, x1);
         }
-        // everything from here on sits above the copy that the glass looks through
-        ctx.nextStratum();
-        ctx.blurBeforeThisStratum();
     }
 
-    private static void glass(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius, float alpha) {
+    static void glass(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius, float alpha) {
         MenuDraw.glass(ctx, x, y, w, h, radius, alpha);
     }
 
-    private static int white(float alpha) {
+    static int white(float alpha) {
         return Theme.withAlpha(0xFFFFFF, alpha);
     }
 
@@ -506,24 +543,30 @@ public class GhostMenuScreen extends Screen {
             float in = Math.clamp(intro * 1.8f - i * .12f, 0f, 1f);
             shift[i] += ((i == hover && e.active() ? 4f : 0f) - shift[i]) * ease;
             float alpha = !e.active() ? .28f : i == hover ? 1f : .74f;
+            // no room left under a tall picker: the entry steps aside
+            if (pickerIn > .02f && top + (i + 1) * ITEM > pickerY() + 4f) alpha *= 1f - Math.min(1f, pickerIn);
             RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, e.label(), LEFT + shift[i] - (1f - in) * 14f,
                     top + i * ITEM + ITEM / 2f, white(alpha * in), TEXT);
         }
 
         clock(ctx, intro);
-        switcher(ctx, mx, my, intro);
         player(ctx, mx, my, intro);
+        extras(ctx, mx, my, intro, ease);
+
+        ctx.pose().popMatrix();
+        super.extractRenderState(ctx, mouseX, mouseY, delta);
+    }
+
+    /** What only this menu has: the background, the last places and the lyrics. */
+    void extras(GuiGraphicsExtractor ctx, double mx, double my, float intro, float ease) {
+        switcher(ctx, mx, my, intro);
         resumeCard(ctx, mx, my, intro, ease);
         lyrics(ctx, intro, ease);
-
         RenderUtils.textRight(ctx, Msdf.Face.REGULAR, "GhostVisuals " + Version.get() + "  ·  Minecraft "
                 + SharedConstants.getCurrentVersion().name(), vw - 20, vh - 21, white(.45f * intro), .72f);
         RenderUtils.textRight(ctx, Msdf.Face.REGULAR, "Copyright Mojang AB. Do not distribute!",
                 vw - 20, vh - 11, white(.32f * intro), .66f);
         drawPicker(ctx, mx, my, ease);
-
-        ctx.pose().popMatrix();
-        super.extractRenderState(ctx, mouseX, mouseY, delta);
     }
 
     private void clock(GuiGraphicsExtractor ctx, float intro) {
@@ -541,7 +584,7 @@ public class GhostMenuScreen extends Screen {
     private String backgroundName(int i) {
         if (i == 0) return "Auto";
         if (i == 1) return tr("Kolor motywu", "Accent color");
-        return MenuOptions.BACKGROUNDS[i];
+        return MenuOptions.own(i) ? OwnPhotos.title(i - MenuOptions.BACKGROUNDS.length) : MenuOptions.BACKGROUNDS[i];
     }
 
     private void switcher(GuiGraphicsExtractor ctx, double mx, double my, float intro) {
@@ -555,7 +598,7 @@ public class GhostMenuScreen extends Screen {
         RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, "›", x + w - 12, y + h / 2f - .5f,
                 white((part == 2 ? 1f : .5f) * intro), 1.2f);
         RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, fit(tr("Tło: ", "Background: ")
-                + backgroundName(MenuOptions.background().getIndex()), w - 50, .82f), x + w / 2f, y + h / 2f,
+                + backgroundName(MenuOptions.choice()), w - 50, .82f), x + w / 2f, y + h / 2f,
                 white((part == 1 || picker ? 1f : .9f) * intro), .82f);
         boolean overClassic = inside(mx, my, x + w + 8, y, classicWidth(), h);
         RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, classicLabel(), x + w + 12, y + h / 2f,
@@ -571,7 +614,7 @@ public class GhostMenuScreen extends Screen {
         return RenderUtils.stringWidth(Msdf.Face.REGULAR, classicLabel()) * .76f + 8f;
     }
 
-    private static final float CARD_W = 196f, CARD_H = 66f;
+    static final float CARD_W = 196f, CARD_H = 66f;
 
     private void player(GuiGraphicsExtractor ctx, double mx, double my, float intro) {
         MediaBridge media = MediaBridge.get();
@@ -718,11 +761,11 @@ public class GhostMenuScreen extends Screen {
         return x + RenderUtils.stringWidth(Msdf.Face.MEDIUM, text) * size;
     }
 
-    private static String fit(String text, float room, float size) {
+    static String fit(String text, float room, float size) {
         return MenuText.fit(Msdf.Face.MEDIUM, text, room, size);
     }
 
-    private static void click() {
+    static void click() {
         MenuDraw.click();
     }
 
@@ -740,8 +783,10 @@ public class GhostMenuScreen extends Screen {
         if (picker) {
             int swatch = swatchAt(mx, my);
             if (swatch >= 0) {
-                MenuOptions.background().setIndex(swatch);
                 click();
+                List<Integer> choices = MenuOptions.choices();
+                if (swatch < choices.size()) MenuOptions.choose(choices.get(swatch));
+                else OwnPhotos.openFolder();
                 return true;
             }
             if (inside(mx, my, LEFT - 13, pickerY(), pickerW(), pickerH())) return true;
@@ -757,10 +802,27 @@ public class GhostMenuScreen extends Screen {
             run(entry);
             return true;
         }
+        if (clickExtras(mx, my)) return true;
+        MediaBridge media = MediaBridge.get();
+        if (media.hasSession()) {
+            float px = vw - CARD_W - 20 + 69, py = vh - CARD_H - 32 + 34;
+            for (int i = 0; i < 3; i++) {
+                if (!inside(mx, my, px + i * 28 - 10, py, 20, 18)) continue;
+                if (i == 0) media.previous();
+                else if (i == 1) media.toggle();
+                else media.next();
+                click();
+                return true;
+            }
+        }
+        return super.mouseClicked(event, consumed);
+    }
+
+    boolean clickExtras(double mx, double my) {
         float x = LEFT - 13, y = vh - 34;
         if (inside(mx, my, x, y, 150, 21)) {
-            if (mx < x + 26) MenuOptions.background().cycle(-1);
-            else if (mx >= x + 124) MenuOptions.background().cycle(1);
+            if (mx < x + 26) MenuOptions.cycle(-1);
+            else if (mx >= x + 124) MenuOptions.cycle(1);
             else picker = true;
             click();
             return true;
@@ -778,19 +840,14 @@ public class GhostMenuScreen extends Screen {
             resume.get(row).open().run();
             return true;
         }
-        MediaBridge media = MediaBridge.get();
-        if (media.hasSession()) {
-            float px = vw - CARD_W - 20 + 69, py = vh - CARD_H - 32 + 34;
-            for (int i = 0; i < 3; i++) {
-                if (!inside(mx, my, px + i * 28 - 10, py, 20, 18)) continue;
-                if (i == 0) media.previous();
-                else if (i == 1) media.toggle();
-                else media.next();
-                click();
-                return true;
-            }
-        }
-        return super.mouseClicked(event, consumed);
+        return false;
+    }
+
+    /** A picture dropped on the menu becomes its background. */
+    @Override
+    public void onFilesDrop(List<java.nio.file.Path> files) {
+        picker = true;
+        OwnPhotos.add(files);
     }
 
     @Override

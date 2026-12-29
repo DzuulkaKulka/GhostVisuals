@@ -116,14 +116,11 @@ void main() {
     int style = int(Look.y + 0.5);
     float t = Look.x;
     vec2 p = vec2(texCoord.x * Misc.x, texCoord.y);
-    #ifdef PLAYERS
-    float radius = 0.019 * Look.w;
+#ifdef PLAYERS
     float rimWidth = 0.0022;
 #else
-    float radius = 0.042 * Look.w;
     float rimWidth = 0.0045;
 #endif
-    vec2 step_ = vec2(radius / Misc.x, radius);
 
     if (body(texCoord) > 0.5) {
         if (style > 0) {
@@ -154,24 +151,12 @@ void main() {
             c = mix(c, mix(Tint.rgb, vec3(1.0), 0.55), clamp(outside / 3.0, 0.0, 1.0) * 0.9);
         }
     } else {
-        float near = 0.0;
-        if (Misc.z > 0.5 && Look.w > 0.0) {
-            float turn = hash(gl_FragCoord.xy) * 0.3927;
-            for (int i = 0; i < 16; i++) {
-                float a = float(i) * 0.3926991 + turn;
-                vec2 dir = vec2(cos(a), sin(a)) * step_;
-                for (int k = 1; k <= 7; k++) {
-                    float d = (float(k) - hash(gl_FragCoord.yx + float(i)) * 0.8) / 7.0;
-                    if (body(texCoord + dir * d) > 0.5) {
-                        near += 1.0 - d * 0.85;
-                        break;
-                    }
-                }
-            }
-            near = clamp(near / 7.0, 0.0, 1.0);
-        }
-        float trail = texture(AuraSampler, texCoord).r;
-        trail *= 0.55 + 0.9 * fbm(vec2(p.x * 16.0, p.y * 7.0 - t * 2.8));
+        vec2 px = 0.75 / vec2(textureSize(AuraSampler, 0));
+        vec2 aura = (texture(AuraSampler, texCoord + px).rg + texture(AuraSampler, texCoord - px).rg
+                + texture(AuraSampler, texCoord + vec2(px.x, -px.y)).rg + texture(AuraSampler, texCoord + vec2(-px.x, px.y)).rg) * 0.25;
+        float near = aura.g, trail = texture(AuraSampler, texCoord).r;
+        if (near + trail < 0.002) discard; // most of the screen: nothing to add
+        if (trail > 0.0) trail *= 0.55 + 0.9 * fbm(vec2(p.x * 16.0, p.y * 7.0 - t * 2.8));
         float glow = pow(near, 1.35) * 1.25;
         float amount = clamp(glow + trail * Tint.w * 1.15, 0.0, 1.0);
         vec3 light = mix(Tint.rgb, vec3(1.0), smoothstep(0.55, 1.0, glow) * 0.8);

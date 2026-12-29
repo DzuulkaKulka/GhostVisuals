@@ -47,7 +47,7 @@ Minecraft\.getInstance\(\)\.gameRenderer\.mainRenderTarget\(\) => Minecraft.getI
 \bmc\.gameRenderer\.mainRenderTarget\(\) => mc.getMainRenderTarget()
 \bgameRenderer\.mainCamera\(\) => gameRenderer.getMainCamera()
 \bpass\.draw\(3, 1, 0, 0\) => pass.draw(0, 3)
-(auraView\[next\]|main\.getColorTextureView\(\)), Optional\.empty\(\) => $1, java.util.OptionalInt.empty()
+(auraView\[next\]|tilesView|main\.getColorTextureView\(\)), Optional\.empty\(\) => $1, java.util.OptionalInt.empty()
 new TextureTarget\("ghostvisuals players", w, h, true, .*\); => new TextureTarget("ghostvisuals players", w, h, true);
 source\.outputTarget\(\) == OUTPUT => ((RenderSetupAccessor) (Object) ((RenderTypeAccessor) (Object) source).ghostvisuals\$setup()).ghostvisuals\$output() == OUTPUT
 \bRenderTypes\.itemCutout\( => RenderTypes.entityCutoutNoCull(
@@ -102,3 +102,6 @@ net/minecraft/client/renderer/state/level/ => net/minecraft/client/renderer/stat
 # this game draws armour in a later round; ours go after it, or they end up behind the armour
 submitNodeCollector\(\)\.order\(1\)\.submitCustomGeometry\( => submitNodeCollector().order(101).submitCustomGeometry(
 submitNodeCollector\(\)\.submitCustomGeometry\( => submitNodeCollector().order(100).submitCustomGeometry(
+[TitleMixin]
+"extractTitle" => "renderTitle"
+[*]

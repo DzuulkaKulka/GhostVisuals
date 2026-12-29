@@ -44,7 +44,7 @@ Minecraft\.getInstance\(\)\.gameRenderer\.mainRenderTarget\(\) => Minecraft.getI
 \bmc\.gameRenderer\.mainRenderTarget\(\) => mc.getMainRenderTarget()
 \bgameRenderer\.mainCamera\(\) => gameRenderer.getMainCamera()
 \bpass\.draw\(3, 1, 0, 0\) => pass.draw(0, 3)
-(auraView\[next\]|main\.getColorTextureView\(\)), Optional\.empty\(\) => $1, java.util.OptionalInt.empty()
+(auraView\[next\]|tilesView|main\.getColorTextureView\(\)), Optional\.empty\(\) => $1, java.util.OptionalInt.empty()
 
 # Fabric
 net\.fabricmc\.fabric\.api\.client\.rendering\.v1\.level\. => com.ghostvisuals.compat.
@@ -244,3 +244,6 @@ method = "play" => method = "play(Lnet/minecraft/client/resources/sounds/SoundIn
 "submit\(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector; => "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;
 import com\.ghostvisuals\.compat\.SubmitNodeCollector; => import net.minecraft.client.renderer.MultiBufferSource;
 SubmitNodeCollector collector => MultiBufferSource collector
+[TitleMixin]
+"extractTitle" => "renderTitle"
+[*]

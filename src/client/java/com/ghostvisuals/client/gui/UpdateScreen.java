@@ -82,7 +82,7 @@ public class UpdateScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
-        MenuBackground.draw(ctx, width, height, MenuOptions.background().getIndex());
+        MenuBackground.draw(ctx, width, height, MenuOptions.choice());
         ctx.fill(0, 0, width, height, 0x42030812);
         ctx.nextStratum();
         ctx.blurBeforeThisStratum();

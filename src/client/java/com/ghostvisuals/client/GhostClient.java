@@ -109,6 +109,7 @@ public class GhostClient implements ClientModInitializer {
             com.ghostvisuals.client.module.ModuleKeys.tick(client);
 
             com.ghostvisuals.client.gui.GhostMenuScreen.tick(client);
+            com.ghostvisuals.client.gui.WelcomeScreen.tick(client);
             com.ghostvisuals.client.gui.OnlineChoiceScreen.tick(client);
             com.ghostvisuals.client.gui.UpdateScreen.tick(client);
             com.ghostvisuals.client.command.GhostCommands.tick(client);

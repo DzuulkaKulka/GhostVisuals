@@ -44,6 +44,7 @@ public final class HudManager {
 
     private final HudElement scoreboard;
     private final HudElement hotbar;
+    private final HudElement title;
     private final NotificationsHud notifications;
     private final ArmorWatch armorWatch = new ArmorWatch();
 
@@ -52,7 +53,7 @@ public final class HudManager {
                       BooleanSetting moduleList, BooleanSetting islandVis, BooleanSetting lyrics,
                       BooleanSetting enemy, BooleanSetting armor, BooleanSetting music,
                       BooleanSetting scoreboard, BooleanSetting hotbar, BooleanSetting inventory,
-                      BooleanSetting ping, BooleanSetting notifications) {
+                      BooleanSetting ping, BooleanSetting notifications, BooleanSetting title) {
         instance = this;
         host = new InfoHost(watermark);
         island = new Island(islandVis);
@@ -77,6 +78,8 @@ public final class HudManager {
         elements.add(new InventoryHud(inventory));
         this.notifications = new NotificationsHud(notifications, island);
         elements.add(this.notifications);
+        this.title = new TitleHud(title);
+        elements.add(this.title);
         elements.add(island);
     }
 
@@ -91,6 +94,11 @@ public final class HudManager {
     /** True while the Scoreboard element draws the sidebar instead of the game. */
     public static boolean replacesScoreboard() {
         return instance != null && com.ghostvisuals.client.module.modules.visuals.Hud.isActive() && instance.scoreboard.isShown();
+    }
+
+    /** True while the Title element draws the server's titles instead of the game. */
+    public static boolean replacesTitle() {
+        return instance != null && com.ghostvisuals.client.module.modules.visuals.Hud.isActive() && instance.title.isShown();
     }
 
     /** True while the Hotbar element draws the item slots instead of the game. */

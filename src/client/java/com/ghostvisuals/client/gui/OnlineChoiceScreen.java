@@ -25,7 +25,7 @@ public class OnlineChoiceScreen extends Screen {
 
     /** Opens the question over the main menu when the player has not answered it yet. */
     public static void tick(Minecraft mc) {
-        if (!GhostOnline.needsChoice() || mc.level != null || mc.gui.overlay() != null) return;
+        if (!GhostOnline.needsChoice() || WelcomeScreen.pending() || mc.level != null || mc.gui.overlay() != null) return;
         Screen now = mc.gui.screen();
         if (now instanceof GhostMenuScreen || now != null && now.getClass() == TitleScreen.class) {
             mc.gui.setScreen(new OnlineChoiceScreen(now));
@@ -40,7 +40,7 @@ public class OnlineChoiceScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
-        MenuBackground.draw(ctx, width, height, MenuOptions.background().getIndex());
+        MenuBackground.draw(ctx, width, height, MenuOptions.choice());
         ctx.fill(0, 0, width, height, 0x42030812);
         ctx.nextStratum();
         ctx.blurBeforeThisStratum();

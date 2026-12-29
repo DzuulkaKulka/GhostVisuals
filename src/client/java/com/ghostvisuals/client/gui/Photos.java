@@ -73,6 +73,8 @@ public final class Photos {
     }
 
     private static NativeImage decode(String name) throws java.io.IOException {
+        if (name.startsWith("own/")) return OwnPhotos.decode(Integer.parseInt(name.substring(4)), false);
+        if (name.startsWith("own_small/")) return OwnPhotos.decode(Integer.parseInt(name.substring(10)), true);
         byte[] file;
         String path = name.startsWith("melee/") || name.startsWith("back/") ? "cosmetics/" + name + ".png" : "photos/" + name + ".jpg";
         try (InputStream in = Photos.class.getResourceAsStream("/assets/ghostvisuals/" + path)) {
