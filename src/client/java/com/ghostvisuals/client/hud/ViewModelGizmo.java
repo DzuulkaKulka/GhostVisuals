@@ -33,9 +33,13 @@ public final class ViewModelGizmo {
     private static int previousHand=-1,previousAxis;
     private static long clicked;
     private static double clickX,clickY;
+    private static long clearUntil;
     private ViewModelGizmo() {}
     public static boolean visible(){ return ViewModel.editorVisible(); }
     public static boolean dragging(){ return active>=0; }
+    /** The chat steps aside while a handle is held or the size changes, and shortly after. */
+    public static boolean hidesChat(){ return visible() && (dragging() || System.nanoTime()-clearUntil<0); }
+    private static void clear(long millis){ clearUntil=System.nanoTime()+millis*1_000_000L; }
     private static NumberSetting value(int hand,int index){ return ViewModel.value(HAND[hand],index); }
     // Inverse of the fixed 70 degree vertical hand projection.
     private static float unitsPerPixel(int i,int h){
@@ -157,6 +161,7 @@ public final class ViewModelGizmo {
     public static boolean release(){
         boolean was=dragging();
         active=-1;
+        if(was) clear(300);
         return was;
     }
     public static boolean scroll(double mx,double my,double amount,int w,int h){
@@ -164,6 +169,7 @@ public final class ViewModelGizmo {
         int i=target(mx,my,w,h,true);
         if(i<0) return false;
         set(i,6,value(i,6).get()+amount*.04*sensitivity());
+        clear(900);
         return true;
     }
     private static void label(GuiGraphicsExtractor ctx,String text,float x,float y,int color){

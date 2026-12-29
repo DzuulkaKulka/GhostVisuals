@@ -4,7 +4,7 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "AlwaysSprintMixin", "OldWalkingLimbsMixin", "OldWalkingBodyMixin", "OldWalkingHandMixin",
-    "SmartChatMixin",
+    "SmartChatMixin", "ChatScreenMixin",
     "GameFontMixin",
     "ClickRateMixin",
     "CooldownEnd",

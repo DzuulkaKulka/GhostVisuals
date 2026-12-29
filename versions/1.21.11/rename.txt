@@ -74,7 +74,7 @@ world\.getPrecipitationAt\(pos\) => Sky.precipitation(world.precipitationAt(pos)
 # hooks into the game
 [EmotePreview]
 renderer\.render\(player, made => renderer.extractRenderState(player, made
-[BossBarMixin|TabBelowIslandMixin]
+[BossBarMixin|TabBelowIslandMixin|ChatScreenMixin]
 "extractRenderState" => "render"
 [HotbarMixin|CrosshairMixin]
 "extract(\w+)" => "render$1"

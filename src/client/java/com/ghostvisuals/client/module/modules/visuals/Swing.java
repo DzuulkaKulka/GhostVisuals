@@ -15,8 +15,8 @@ public final class Swing extends Module {
     private static Swing instance;
     // Configs store the index. Append new entries to preserve saved selections.
     private static final String[] STYLES = {"No swing", "Vanilla", "Spin 360", "Bonk", "Thrust", "Slash", "Flip",
-            "Block hit", "Heavy bonk", "Roll 360", "From me", "Chop", "Stab", "Sweep", "Whirl", "Custom"};
-    private static final int FIRST_KEYFRAME = 7;
+            "Block hit", "Heavy bonk", "Roll 360", "From me", "Chop", "Stab", "Sweep", "Whirl", "Custom", "Down only"};
+    private static final int FIRST_KEYFRAME = 7, CUSTOM = 15, DOWN = 16;
     private final ModeSetting style = add(new ModeSetting("Animation", STYLES, 0));
     private final NumberSetting strength = add(new NumberSetting("Strength", 1f, 0.2f, 2f, 0.05f).asPercent(1f));
     private final NumberSetting ticks = add(new NumberSetting("Duration", 7f, 4f, 16f, 1f, " ticks"));
@@ -34,8 +34,8 @@ public final class Swing extends Module {
     public Swing() {
         super("Swing", "Choose how the item moves when you hit or mine", Category.VISUALS);
         instance = this;
-        java.util.function.BooleanSupplier isCustom = () -> style.getIndex() == STYLES.length - 1;
-        java.util.function.BooleanSupplier isKey = () -> style.getIndex() >= FIRST_KEYFRAME;
+        java.util.function.BooleanSupplier isCustom = () -> style.getIndex() == CUSTOM;
+        java.util.function.BooleanSupplier isKey = () -> !isSimple(style.getIndex());
         ticks.showWhen(() -> style.getIndex() > 1);
         holdPose.showWhen(isKey);
         strength.showWhen(() -> style.getIndex() > 1 && !isCustom.getAsBoolean());
@@ -55,6 +55,11 @@ public final class Swing extends Module {
         endPose[1].set(-0.4f);
         endPose[2].set(-0.65f);
         endPose[6].set(-60f);
+    }
+
+    /** Styles with their own timing in ease(), always starting from the resting place. */
+    private static boolean isSimple(int mode) {
+        return mode < FIRST_KEYFRAME || mode == DOWN;
     }
 
     private NumberSetting pose(String name, int axis, java.util.function.BooleanSupplier shown) {
@@ -78,7 +83,7 @@ public final class Swing extends Module {
         // the exact spot vanilla puts the item at
         Key grip = new Key(.56f, -.52f, -.72f, 0f, 0f, 0f, 0f, 0f, 0f);
         return switch (mode) {
-            // 2 to 6 have their own timing in ease()
+            // 2 to 6 and DOWN have their own timing in ease()
             case 2 -> simple(grip, new Key(.56f, -.52f, -.72f, 0f, 0f, 0f, -360f, 0f, 0f));
             case 3 -> simple(grip, new Key(.56f, -.52f, -.72f, 0f, -.22f, -.40f, -75f, 0f, 0f));
             case 4 -> simple(grip, new Key(.56f, -.52f, -.72f, 0f, .02f, -.65f, -8f, 0f, 0f));
@@ -102,6 +107,7 @@ public final class Swing extends Module {
                     new Key(.45f, -.35f, -.7f, -.35f, -.05f, -.1f, 5f, 55f, -40f));
             case 14 -> new Preset(.4f, .6f, .1f, -.2f, false, own, // whirl: full turn around the hand
                     new Key(.45f, -.35f, -.7f, 0f, 0f, 0f, 0f, 0f, 360f));
+            case DOWN -> simple(grip, new Key(.56f, -.52f, -.72f, 0f, -.34f, 0f, 0f, 0f, 0f)); // straight down and up, never forward
             default -> null;
         };
     }
@@ -110,7 +116,7 @@ public final class Swing extends Module {
         return new Preset(0f, 0f, 1f, 1f, false, from, to);
     }
 
-    /** How far a swing of the styles 2 to 6 is at this moment: there and back, or once around. */
+    /** How far a swing of a simple style is at this moment: there and back, or once around. */
     private static float ease(int mode, float t) {
         return switch (mode) {
             case 2, 6 -> smooth((float) Math.pow(t, .75));
@@ -183,7 +189,7 @@ public final class Swing extends Module {
         if (instance == null || !instance.isEnabled()) return;
         int mode = instance.style.getIndex();
         if (mode < 2 || hand != net.minecraft.world.InteractionHand.MAIN_HAND) return;
-        Preset p = mode == STYLES.length - 1 ? instance.customPreset() : preset(mode);
+        Preset p = mode == CUSTOM ? instance.customPreset() : preset(mode);
         if (p == null) return;
         Minecraft mc = Minecraft.getInstance();
         boolean onBlock = mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK;
@@ -193,14 +199,14 @@ public final class Swing extends Module {
         }
         double now = (double)mc.player.tickCount + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         float done = instance.phase(now, attack, mode, !onBlock || instance.blocks.get());
-        boolean simple = mode < FIRST_KEYFRAME;
+        boolean simple = isSimple(mode);
         boolean hold = instance.holdPose.get() && !simple;
         if (done >= 1f && !hold) {
             java.util.Arrays.fill(instance.shown, 0f);
             return;
         }
         boolean loop = mode == 2 || mode == 6 || mode == 9 || mode == 14;
-        boolean custom = mode == STYLES.length - 1;
+        boolean custom = mode == CUSTOM;
         float e = simple ? ease(mode, done) : bezier(p.x1, p.y1, p.x2, p.y2, done);
         if (p.back) e = (float)Math.sin(Math.PI * smooth(e));
         if (loop) {
