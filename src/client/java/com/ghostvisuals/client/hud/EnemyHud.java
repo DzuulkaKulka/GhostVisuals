@@ -277,6 +277,11 @@ final class EnemyHud extends HudElement {
         target = editor ? null : bodyTarget != null ? bodyTarget : EnemyAnchor.nearest(mc, range.get());
         if (target != null) {
             name = target.getName().getString();
+            // Servers name some NPCs with color codes only.
+            if (name.indexOf('\u00a7') >= 0) {
+                name = name.replaceAll("\u00a7.?", "").trim();
+                if (name.isEmpty()) name = "NPC";
+            }
             dist = mc.player.distanceTo(target);
             hp = target.getHealth();
             max = Math.max(1f, target.getMaxHealth());

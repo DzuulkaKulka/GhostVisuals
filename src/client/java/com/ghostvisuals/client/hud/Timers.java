@@ -19,6 +19,9 @@ public final class Timers extends HudElement {
     private final boolean effects;
     private static final Map<Identifier,ItemStack> used = new LinkedHashMap<>();
     private static ItemCooldowns owner;
+    private static final Map<Identifier,ItemStack> seen = new LinkedHashMap<>();
+    private static final Map<Identifier,Component> names = new HashMap<>();
+    private int learned = -1;
     private final Map<Identifier,ItemStack> active = new HashMap<>();
     private ItemCooldowns previous;
     /** Cooldowns only: one list, or a small tile of its own for every item. */
@@ -50,6 +53,44 @@ public final class Timers extends HudElement {
         if (used.size() > 64) used.remove(used.keySet().iterator().next());
     }
 
+    /** Servers give their items cooldown groups of their own, and may start one for an item that the player does not have. */
+    private void learn(Minecraft mc, ItemCooldowns cd) {
+        if (mc.player.tickCount / 10 == learned) return;
+        learned = mc.player.tickCount / 10;
+        for (var slot : mc.player.containerMenu.slots) learn(cd, slot.getItem());
+        for (var p : mc.level.players()) {
+            learn(cd, p.getMainHandItem());
+            learn(cd, p.getOffhandItem());
+        }
+    }
+
+    private static void learn(ItemCooldowns cd, ItemStack stack) {
+        if (stack.isEmpty()) return;
+        var group = cd.getCooldownGroup(stack);
+        if (seen.containsKey(group) || group.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()))) return;
+        seen.put(group, stack.copy());
+        if (seen.size() > 256) seen.remove(seen.keySet().iterator().next());
+    }
+
+    /** A readable name from a group such as server:item/fire_wand; some servers write the last part in hex. */
+    static Component name(Identifier id) {
+        String s = id.getPath();
+        s = s.substring(s.lastIndexOf('/') + 1);
+        if (s.length() >= 6 && s.length() % 2 == 0 && s.matches("[0-9a-f]+")) {
+            String text = new String(HexFormat.of().parseHex(s), java.nio.charset.StandardCharsets.UTF_8);
+            s = text.matches("[\\p{L}\\p{N} _.:/-]+") ? text.substring(Math.max(text.lastIndexOf('/'), text.lastIndexOf(':')) + 1) : "";
+        }
+        var out = new StringBuilder();
+        for (String word : s.split("[ _.-]+")) {
+            if (word.isEmpty()) continue;
+            if (out.length() > 0) out.append(' ');
+            out.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+        }
+        // Random ids say nothing to a player.
+        boolean random = out.length() == 0 || out.length() > 32 || out.toString().matches("(?i)[0-9a-f ]*[0-9][0-9a-f ]*");
+        return Component.literal(random ? "Cooldown" : out.toString());
+    }
+
     private void effect(MobEffectInstance e) {
         var label = Component.translatable(e.getDescriptionId());
         if (e.getAmplifier() > 0) label.append(" " + (e.getAmplifier()+1));
@@ -64,6 +105,7 @@ public final class Timers extends HudElement {
         if (previous != cd) { active.clear(); previous = cd; }
         var view = (CooldownView) cd;
         var map = view.ghostvisuals$entries();
+        learn(mc, cd);
         active.keySet().retainAll(map.keySet());
         map.forEach((id, instance) -> {
             int ticks = ((CooldownEnd) instance).ghostvisuals$end() - view.ghostvisuals$tick();
@@ -76,14 +118,16 @@ public final class Timers extends HudElement {
                     var candidate = i == -2 ? player.getMainHandItem() : i == -1 ? player.getOffhandItem() : inv.getItem(i);
                     if (!candidate.isEmpty() && cd.getCooldownGroup(candidate).equals(id)) stack = candidate.copy();
                 }
+                if (stack == null) stack = seen.get(id);
                 if (stack == null) {
                     var item = BuiltInRegistries.ITEM.getValue(id);
-                    stack = item == null ? ItemStack.EMPTY : item.getDefaultInstance();
+                    if (item != null && item != Items.AIR) stack = item.getDefaultInstance();
                 }
-                active.put(id, stack);
+                if (stack != null) active.put(id, stack);
             }
             int tenths = (ticks+1)/2;
-            rows.add(new Row(stack, null, stack.isEmpty() ? Component.literal(id.getPath()) : stack.getHoverName(),
+            rows.add(new Row(stack == null ? Items.CLOCK.getDefaultInstance() : stack, null,
+                    stack == null ? names.computeIfAbsent(id, Timers::name) : stack.getHoverName(),
                     tenths/10 + "." + tenths%10 + "s"));
         });
     }
