@@ -75,7 +75,7 @@ public abstract class Module {
             case GLFW.GLFW_KEY_RIGHT_ALT -> "RALT";
             case GLFW.GLFW_KEY_TAB -> "TAB";
             case GLFW.GLFW_KEY_CAPS_LOCK -> "CAPS";
-            default -> "K" + key;
+            default -> com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString().toUpperCase(Locale.ROOT);
         };
     }
 

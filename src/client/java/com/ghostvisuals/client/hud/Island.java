@@ -134,9 +134,9 @@ public final class Island extends HudElement {
     private final BooleanSetting notifications = option(new BooleanSetting("Notifications", true));
     private final BooleanSetting trackPopup = option(new BooleanSetting("Track popup", true));
     private final BooleanSetting combatAlert = option(new BooleanSetting("Combat alert", true));
-    private final BooleanSetting durabilityAlert = option(new BooleanSetting("Durability alert", true));
+    private final BooleanSetting durabilityAlert = option(new BooleanSetting("Durability alert", true)).showWhen(notifications::get);
     private final NumberSetting durabilityBelow = option(new NumberSetting("Alert below", 5f, 1f, 50f, 1f, "%"))
-            .showWhen(durabilityAlert::get);
+            .showWhen(() -> notifications.get() && durabilityAlert.get());
     private final BooleanSetting nowPlaying = option(new BooleanSetting("Now playing", true));
 
     private final ModeSetting bossbar = option(new ModeSetting("Bossbar",
@@ -186,6 +186,7 @@ public final class Island extends HudElement {
 
     public Island(BooleanSetting vis) {
         super("island", "Island", vis, H.CENTER, V.TOP, 0f, 5f, null);
+        trackPopup.showWhen(nowPlaying::get);
     }
 
     // ── Layout ────────────────────────────────────────────────────────

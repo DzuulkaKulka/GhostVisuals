@@ -39,7 +39,7 @@ public final class Hats extends Module {
     private final NumberSetting radius = add(new NumberSetting("Width", 0.62f, 0.35f, 1.1f, 0.01f).asPercent().showWhen(this::cone));
     private final NumberSetting height = add(new NumberSetting("Height", 0.28f, 0.08f, 0.6f, 0.01f).asPercent().showWhen(this::cone));
     private final NumberSetting size = add(new NumberSetting("Hat size", 1f, 0.6f, 1.6f, 0.1f, "x").asPercent(1f).showWhen(() -> !cone()));
-    private final NumberSetting opacity = add(new NumberSetting("Opacity", 0.55f, 0.15f, 1f, 0.05f).asPercent().showWhen(() -> cone() && !straw()));
+    private final NumberSetting opacity = add(new NumberSetting("Opacity", 0.55f, 0f, 1f, 0.05f).asPercent().showWhen(() -> cone() && !straw()));
     private final BooleanSetting sparks = add(new BooleanSetting("Sparks", true).showWhen(() -> !straw()));
     private final BooleanSetting others = add(new BooleanSetting("On other players", false));
 

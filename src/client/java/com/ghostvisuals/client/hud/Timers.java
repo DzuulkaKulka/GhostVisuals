@@ -19,7 +19,8 @@ public final class Timers extends HudElement {
     private final boolean effects;
     private static final Map<Identifier,ItemStack> used = new LinkedHashMap<>();
     private static ItemCooldowns owner;
-    private static final Map<Identifier,ItemStack> seen = new LinkedHashMap<>();
+    private final Map<Identifier,ItemStack> seen = new LinkedHashMap<>();
+    private java.lang.ref.WeakReference<Object> seenLevel = new java.lang.ref.WeakReference<>(null);
     private static final Map<Identifier,Component> names = new HashMap<>();
     private int learned = -1;
     private final Map<Identifier,ItemStack> active = new HashMap<>();
@@ -65,7 +66,7 @@ public final class Timers extends HudElement {
         }
     }
 
-    private static void learn(ItemCooldowns cd, ItemStack stack) {
+    private void learn(ItemCooldowns cd, ItemStack stack) {
         if (stack.isEmpty()) return;
         var group = cd.getCooldownGroup(stack);
         if (seen.containsKey(group) || group.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()))) return;
@@ -103,6 +104,13 @@ public final class Timers extends HudElement {
     private void cooldowns(Minecraft mc) {
         var player = mc.player;
         var cd = player.getCooldowns();
+        // Respawning can replace the cooldown manager without changing the world.
+        if (seenLevel.get() != mc.level) {
+            seenLevel = new java.lang.ref.WeakReference<>(mc.level);
+            seen.clear();
+            active.clear();
+            learned = -1;
+        }
         if (previous != cd) { active.clear(); previous = cd; }
         var view = (CooldownView) cd;
         var map = view.ghostvisuals$entries();

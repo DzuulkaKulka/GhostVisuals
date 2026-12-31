@@ -63,7 +63,7 @@ public final class Sky extends Module {
     private final NumberSetting darkness = add(new NumberSetting("Darkness", 0f, 0f, 1f, 0.05f).asPercent());
     private final BooleanSetting tint = add(new BooleanSetting("Tint", false));
     private final ColorSetting tintColor = add(new ColorSetting("Tint color"));
-    private final NumberSetting tintStrength = add(new NumberSetting("Tint strength", 0.6f, 0.05f, 1f, 0.05f).asPercent());
+    private final NumberSetting tintStrength = add(new NumberSetting("Tint strength", 0.6f, 0f, 1f, 0.05f).asPercent());
     private final BooleanSetting water = add(new BooleanSetting("Custom water", false));
     private final ColorSetting waterColor = add(new ColorSetting("Water color").withoutRainbow());
     private final ModeSetting weather = add(new ModeSetting("Weather",
@@ -94,7 +94,19 @@ public final class Sky extends Module {
         instance = this;
         fogColor.showWhen(() -> !matchSky.get());
         waterColor.showWhen(water::get);
+        style.showWhen(customSky::get);
+        clouds.showWhen(customSky::get);
+        stars.showWhen(() -> customSky.get() && starry());
+        // without the custom sky it colours the game's own stars
+        starColor.showWhen(() -> !customSky.get() || starry());
+        tintColor.showWhen(tint::get);
+        tintStrength.showWhen(tint::get);
         net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(RainFx::render);
+    }
+
+    /** Some of the skies have no stars at all. */
+    private boolean starry() {
+        return STYLES[style.getIndex()].stars() > 0f;
     }
 
     /** Colour filter over the whole world: RGB in 0..1 and strength, or null while off. Automatic is the client colour. */

@@ -288,10 +288,54 @@ public final class ConfigManager {
     /** The text for a friend: also carries the name, so the config is called the same on the other side. */
     public static String shareText(String name) {
         String text = exportText(name);
-        if (text == null || DEFAULT.equals(name)) return text;
+        if (text == null) return null;
         JsonObject o = JsonParser.parseString(text).getAsJsonObject();
-        o.addProperty("name", name);
+        dropPersonal(o);
+        if (!DEFAULT.equals(name)) o.addProperty("name", name);
         return PRETTY.toJson(o);
+    }
+
+    /** What belongs to the player and not to the look of a config: it is never shared and never taken from a friend. */
+    private static final String[] PERSONAL = {"animations", "sounds", "guiScale", "lyrics", "discord", "mainMenu",
+            "menuBackground", "startPage", "bossBars"};
+
+    private static void dropPersonal(JsonObject root) {
+        JsonObject appearance = object(root, "appearance"), modules = object(root, "modules");
+        if (appearance != null) for (String key : PERSONAL) appearance.remove(key);
+        for (Module module : ModuleManager.getInstance().getModules()) {
+            JsonObject m = savedModule(modules, module.getName()), settings = object(m, "settings");
+            if (m == null) continue;
+            m.remove("key");
+            m.remove("bind");
+            if (settings == null) continue;
+            for (Setting setting : module.getSettings()) if (setting instanceof KeySetting) settings.remove(setting.getName());
+        }
+    }
+
+    /** Puts the player's own keys and private options into a config from a friend. */
+    private static void keepPersonal(JsonObject root) {
+        JsonObject mine = snapshot();
+        JsonObject appearance = child(root, "appearance"), myAppearance = object(mine, "appearance");
+        for (String key : PERSONAL) appearance.add(key, myAppearance.get(key));
+        JsonObject modules = child(root, "modules"), myModules = object(mine, "modules");
+        for (Module module : ModuleManager.getInstance().getModules()) {
+            JsonObject own = object(myModules, module.getName()), m = savedModule(modules, module.getName());
+            if (m == null) m = child(modules, module.getName());
+            m.add("key", own.get("key"));
+            m.add("bind", own.get("bind"));
+            JsonObject settings = null;
+            for (Setting setting : module.getSettings()) {
+                if (!(setting instanceof KeySetting key)) continue;
+                if (settings == null) settings = child(m, "settings");
+                settings.addProperty(setting.getName(), key.get());
+            }
+        }
+    }
+
+    private static JsonObject child(JsonObject parent, String key) {
+        JsonObject o = object(parent, key);
+        if (o == null) parent.add(key, o = new JsonObject());
+        return o;
     }
 
     private static String sharedName(JsonObject o) {
@@ -317,6 +361,7 @@ public final class ConfigManager {
                 String suffix = " " + i;
                 unique = (name.length() + suffix.length() > 24 ? name.substring(0, 24 - suffix.length()) : name) + suffix;
             }
+            keepPersonal(obj);
             write(unique, obj);
             if (!autoSave && isDirty()) return unique;
             if (!load(unique)) {
@@ -448,6 +493,22 @@ public final class ConfigManager {
             {"Oglądanie noża", "Inspect knife"}, {"Anuluj animację", "Cancel animation"},
             {"Zamknij / otwórz", "Close / open"}, {"Następny styl", "Next style"}};
 
+    /** What a config says about a module, also under the names it had in older versions; null when nothing. */
+    private static JsonObject savedModule(JsonObject modules, String name) {
+        JsonObject m = object(modules, name);
+        if (m != null) return m;
+        return switch (name) {
+            case "Ambience" -> object(modules, "Sky");
+            case "Hats" -> object(modules, "ChinaHat");
+            case "KnifeChanger" -> {
+                // "Butterfly Knife" became "Nóż" (with the karambit), which became "KnifeChanger"
+                JsonObject knife = object(modules, "Nóż");
+                yield knife != null ? knife : object(modules, "Butterfly Knife");
+            }
+            default -> null;
+        };
+    }
+
     private static void applyInner(JsonObject root) {
         JsonObject modules = object(root, "modules");
         applyAppearance(root, modules);
@@ -458,18 +519,8 @@ public final class ConfigManager {
 
         for (Module module : ModuleManager.getInstance().getModules()) {
             String name = module.getName();
-            JsonObject m = object(modules, name);
-            // "Sky" was renamed to "Ambience": old configs keep working
-            if (m == null && name.equals("Ambience")) m = object(modules, "Sky");
-            // "ChinaHat" became one of many hats
-            if (m == null && name.equals("Hats")) m = object(modules, "ChinaHat");
-            // "Butterfly Knife" became "Nóż" (with the karambit), which became "KnifeChanger"
-            boolean oldKnife = false;
-            if (m == null && name.equals("KnifeChanger")) m = object(modules, "Nóż");
-            if (m == null && name.equals("KnifeChanger")) {
-                m = object(modules, "Butterfly Knife");
-                oldKnife = m != null;
-            }
+            JsonObject m = savedModule(modules, name);
+            boolean oldKnife = m != null && name.equals("KnifeChanger") && m == object(modules, "Butterfly Knife");
             JsonObject def = object(object(defaults, "modules"), name);
             try {
                 value(m, def, "key", v -> module.setKey(key(v)));
@@ -482,6 +533,9 @@ public final class ConfigManager {
                 if (settings != null && name.equals("Ambience") && !settings.has("Fog matches sky"))
                     settings.addProperty("Fog matches sky", (!settings.has("Fog color") || settings.get("Fog color").getAsString().equals("auto"))
                             && (!settings.has("Fog amount") || number(settings.get("Fog amount")) <= 10f));
+                // "Color fill" was a part of "Fill" before 1.16.6
+                if (settings != null && module instanceof com.ghostvisuals.client.module.modules.visuals.Chams && settings.has("Fill") && !settings.has("Color fill"))
+                    settings.addProperty("Color fill", com.ghostvisuals.client.module.modules.visuals.Chams.oldColorFill(number(settings.get("Fill"))));
                 // these had Polish names before 1.14.2
                 if (settings != null && name.equals("KnifeChanger")) {
                     for (String[] renamed : OLD_KNIFE_SETTINGS) {

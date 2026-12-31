@@ -20,7 +20,7 @@ public final class InfoHost extends HudElement {
 
     public final List<RowRect> rects = new ArrayList<>();
 
-    private final BooleanSetting showVersion = option(new BooleanSetting("Show version", true));
+    private final BooleanSetting showVersion = option(new BooleanSetting("Show version", true)).showWhen(this::header);
 
     private final ModeSetting layout = option(new ModeSetting("Layout", new String[]{"Top to bottom", "Left to right"}, 0));
     private final ModeSetting style = option(HudStyle.tileSetting());

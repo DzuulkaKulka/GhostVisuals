@@ -123,6 +123,7 @@ public final class ListElements {
 
         public Keystrokes(BooleanSetting vis) {
             super("keystrokes", "Keystrokes", vis, H.LEFT, V.BOTTOM, 6f, 6f, null);
+            cps.showWhen(mouse::get);
         }
 
         @Override

@@ -6,6 +6,7 @@ import com.ghostvisuals.client.hud.Lyrics;
 import com.ghostvisuals.client.hud.MediaBridge;
 import com.ghostvisuals.client.module.Category;
 import com.ghostvisuals.client.module.Module;
+import com.ghostvisuals.client.module.setting.ActionSetting;
 import com.ghostvisuals.client.module.setting.BooleanSetting;
 import com.ghostvisuals.client.module.setting.ModeSetting;
 import com.ghostvisuals.client.module.setting.NumberSetting;
@@ -19,6 +20,8 @@ import java.util.Random;
 
 /** Lyrics hung in the air in front of the player: short phrases appear one by one in different places. */
 public final class Lyrics3D extends Module {
+    private final ActionSetting source = add(new ActionSetting("Song lyrics are off", "Turn on", () -> Theme.setLyrics(true))
+            .showWhen(() -> !Theme.lyrics()));
     private final NumberSetting height = add(new NumberSetting("Height", 2, -20, 30, 1, "°"));
     private final NumberSetting distance = add(new NumberSetting("Distance", 5, 3, 25, .5f, " blocks"));
     private final NumberSetting size = add(new NumberSetting("Size", 100, 40, 200, 5, "%").asPercent(100f));
@@ -26,7 +29,7 @@ public final class Lyrics3D extends Module {
     private final NumberSetting fade = add(new NumberSetting("Transition", 600, 200, 1200, 20, " ms"));
     private final ModeSetting anim = add(new ModeSetting("Animation", new String[]{"Off", "Float", "Pop", "Float + Pop"}, 3));
     private final ModeSetting exit = add(new ModeSetting("Exit", new String[]{"Fade", "Letters fall"}, 1));
-    private final NumberSetting motion = add(new NumberSetting("Motion", 100, 20, 200, 10, "%").asPercent(100f));
+    private final NumberSetting motion = add(new NumberSetting("Motion", 100, 0, 200, 10, "%").asPercent(100f).showWhen(() -> anim.getIndex() != 0));
     private final BooleanSetting accentWords = add(new BooleanSetting("Accent words", true));
 
     private static final float[] SLOT_AZ = {-13f, 11f, -3f};

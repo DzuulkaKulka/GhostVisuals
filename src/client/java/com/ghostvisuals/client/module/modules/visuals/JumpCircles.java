@@ -48,7 +48,7 @@ public final class JumpCircles extends Module {
     private final NumberSetting duration = add(new NumberSetting("Duration", 0.9f, 0.3f, 2.5f, 0.1f, "s").showWhen(() -> !blocks()));
     private final NumberSetting spread = add(new NumberSetting("Spread time", 0.5f, 0.1f, 3f, 0.1f, "s").showWhen(this::blocks));
     private final NumberSetting stay = add(new NumberSetting("Block color time", 0.6f, 0.2f, 6f, 0.1f, "s").showWhen(this::blocks));
-    private final NumberSetting strength = add(new NumberSetting("Color strength", 95f, 20f, 100f, 5f, "%").asPercent().showWhen(this::blocks));
+    private final NumberSetting strength = add(new NumberSetting("Color strength", 95f, 0f, 100f, 5f, "%").asPercent().showWhen(this::blocks));
     private final BooleanSetting sparks = add(new BooleanSetting("Sparks", true));
     private final BooleanSetting landing = add(new BooleanSetting("On landing too", false));
     private final BooleanSetting others = add(new BooleanSetting("Other players too", false));

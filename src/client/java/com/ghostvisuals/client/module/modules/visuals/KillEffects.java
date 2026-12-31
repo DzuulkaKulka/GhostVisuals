@@ -102,7 +102,7 @@ public class KillEffects extends Module {
         super("KillEffects", "Effects when a player you see dies", Category.VISUALS);
         instance = this;
         add(effect);
-        add(tint);
+        add(tint.showWhen(() -> effect.getIndex() != RAGDOLL));
         add(sounds);
         LevelRenderEvents.COLLECT_SUBMITS.register(this::render);
     }

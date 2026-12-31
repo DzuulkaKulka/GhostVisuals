@@ -30,8 +30,8 @@ final class EnemyHud extends HudElement {
 
     private final ModeSetting position = option(new ModeSetting("Position", new String[] { "On screen", "On enemy body" }, 0));
     private final ModeSetting bodies = option(new ModeSetting("Body players",
-            new String[]{"1","2","3","4","5","6","7","8","9","10","15","20","Infinite"}, 0));
-    private final ModeSetting place = option(new ModeSetting("Body place", new String[] { "Beside", "On chest" }, 0));
+            new String[]{"1","2","3","4","5","6","7","8","9","10","15","20","Infinite"}, 0)).showWhen(this::followsWorld);
+    private final ModeSetting place = option(new ModeSetting("Body place", new String[] { "Beside", "On chest" }, 0)).showWhen(this::followsWorld);
     private final NumberSetting range = option(new NumberSetting("Range", 30f, 5f, 100f, 5f, " m"));
     private final BooleanSetting showName = option(new BooleanSetting("Name", true));
     private final BooleanSetting showDistance = option(new BooleanSetting("Distance", true));
@@ -39,13 +39,14 @@ final class EnemyHud extends HudElement {
     private final BooleanSetting showArmor = option(new BooleanSetting("Armor", true));
     private final BooleanSetting showHeld = option(new BooleanSetting("Held item", true));
     private final BooleanSetting showOffhand = option(new BooleanSetting("Offhand", true));
-    private final BooleanSetting showHeldEnch = option(new BooleanSetting("Held enchants", true));
-    private final BooleanSetting showArmorEnch = option(new BooleanSetting("Armor enchants", true));
+    private final BooleanSetting showHeldEnch = option(new BooleanSetting("Held enchants", true)).showWhen(() -> showHeld.get() || showOffhand.get());
+    private final BooleanSetting showArmorEnch = option(new BooleanSetting("Armor enchants", true)).showWhen(showArmor::get);
     private final ModeSetting enchLabels = option(new ModeSetting("Enchant labels", EnchantTags.LABELS, 0)).showWhen(this::enchanted);
     private final NumberSetting enchPerItem = option(new NumberSetting("Enchants per item", 4f, 1f, 7f, 1f, "")).showWhen(this::enchanted);
 
     private boolean enchanted() {
-        return showHeldEnch.get() || showArmorEnch.get();
+        return (showHeldEnch.isShown() && showHeldEnch.get())
+                || (showArmorEnch.isShown() && showArmorEnch.get());
     }
 
     private static final class Motion {

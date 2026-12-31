@@ -35,7 +35,7 @@ public final class Crosshair extends Module {
         }));
         add(art);
         size = add(new NumberSetting("Pixel size", 3f, 1f, 8f, 1f, " px"));
-        opacity = add(new NumberSetting("Opacity", 1f, .1f, 1f, .05f).asPercent());
+        opacity = add(new NumberSetting("Opacity", 1f, 0f, 1f, .05f).asPercent());
         outline = add(new BooleanSetting("Dark outline", false));
         onTarget = add(new BooleanSetting("Color on target", false));
         targetColor = add(new ColorSetting("Target color", 0xFF4455).withAuto(0xFF4455).showWhen(onTarget::get));

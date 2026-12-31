@@ -45,7 +45,7 @@ public class HitSounds extends Module {
             new ModeSetting("Sweep", OPTIONS, 2),
             new ModeSetting("Kill", KILL_OPTIONS, 0)};
     private final BooleanSetting mute = new BooleanSetting("Mute Minecraft sounds", true);
-    private final NumberSetting volume = new NumberSetting("Volume", 100, 10, 200, 5, "%").asPercent(100f);
+    private final NumberSetting volume = new NumberSetting("Volume", 100, 0, 200, 5, "%");
     private final int[] heard = {-1, -1, -1, -1};
     private long muteUntil;
 

@@ -139,7 +139,9 @@ void main() {
                 c = 1.0 - (1.0 - c) * (1.0 - clamp(sky * Look.z, 0.0, 1.0));
             }
         } else {
-            c = mix(c, c * 0.5 + Tint.rgb * 0.35, Look.z);
+            // a light wash that keeps the skin and the items readable, then the solid colour with a little shading
+            vec3 solid = Tint.rgb * (0.55 + 0.45 * dot(c, vec3(0.299, 0.587, 0.114)));
+            c = mix(c, mix(c * 0.5 + Tint.rgb * 0.35, solid, smoothstep(0.35, 1.0, Look.z)), Look.z);
         }
         if (Misc.z > 0.5 && Look.w > 0.0) {
             // bright rim just inside the silhouette

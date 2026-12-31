@@ -430,6 +430,7 @@ public final class HudEditing {
                     sliderTo(mx);
                 } else n.nudge(dir);
             }
+            listActions();
             resize(sw,sh);
             menuY=Math.min(menuY,Math.max(5,sh-menuHeight()-5));
         } else if(button==0 && y>=h-FOOT+4 && y<h-FOOT+26 && x>=7 && x<MENU_W-7) {

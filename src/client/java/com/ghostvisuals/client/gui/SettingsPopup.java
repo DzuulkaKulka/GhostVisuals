@@ -515,6 +515,7 @@ public class SettingsPopup {
         }
     }
 
+    /** Only the look: the Discord status and song lyrics are the player's own choice. */
     private static void restore() {
         Theme.setAccentHue(-1f);
         Theme.setBackground(2);
@@ -522,8 +523,6 @@ public class SettingsPopup {
         Theme.setGuiScale(1f);
         Theme.setGuiAnimations(true);
         Theme.setToggleSounds(true);
-        Theme.setLyrics(true);
-        Theme.setDiscordStatus(true);
         MenuOptions.setEnabled(true);
         Theme.resetLayout();
     }

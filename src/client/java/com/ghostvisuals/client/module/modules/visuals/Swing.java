@@ -20,7 +20,7 @@ public final class Swing extends Module {
     private final ModeSetting style = add(new ModeSetting("Animation", STYLES, 0)
             .listed("No swing", "Vanilla", "Down only", "Spin 360", "Bonk", "Thrust", "Slash", "Flip", "Block hit", "Heavy bonk",
                     "Roll 360", "From me", "Chop", "Stab", "Sweep", "Whirl", "Custom").lineAbove(16));
-    private final NumberSetting strength = add(new NumberSetting("Strength", 1f, 0.2f, 2f, 0.05f).asPercent(1f));
+    private final NumberSetting strength = add(new NumberSetting("Strength", 1f, 0f, 2f, 0.05f).asPercent(1f));
     private final NumberSetting ticks = add(new NumberSetting("Duration", 7f, 4f, 16f, 1f, " ticks"));
     private final BooleanSetting blocks = add(new BooleanSetting("Animate on blocks", false));
     private final BooleanSetting holdPose = add(new BooleanSetting("Keep start pose", false));
@@ -40,6 +40,7 @@ public final class Swing extends Module {
         java.util.function.BooleanSupplier isKey = () -> !isSimple(style.getIndex());
         ticks.showWhen(() -> style.getIndex() > 1);
         holdPose.showWhen(isKey);
+        blocks.showWhen(() -> style.getIndex() > 1);
         strength.showWhen(() -> style.getIndex() > 1 && !isCustom.getAsBoolean());
         for (int i = 0; i < 9; i++) startPose[i] = pose("Start " + AXES[i], i, isCustom);
         for (int i = 0; i < 9; i++) endPose[i] = pose("End " + AXES[i], i, isCustom);
@@ -212,7 +213,7 @@ public final class Swing extends Module {
         float e = simple ? ease(mode, done) : bezier(p.x1, p.y1, p.x2, p.y2, done);
         if (p.back) e = (float)Math.sin(Math.PI * smooth(e));
         if (loop) {
-            float speed = instance.strength.get();
+            float speed = Math.max(.001f, instance.strength.get());
             e = smooth(done / (done + (1f - done) / speed));
         }
         float k = custom || loop ? 1f : instance.strength.get();
