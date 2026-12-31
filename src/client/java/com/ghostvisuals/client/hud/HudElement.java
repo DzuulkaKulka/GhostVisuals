@@ -1,6 +1,8 @@
 package com.ghostvisuals.client.hud;
 
 import com.ghostvisuals.client.module.setting.BooleanSetting;
+import com.ghostvisuals.client.module.setting.NumberSetting;
+import com.ghostvisuals.client.module.setting.ModeSetting;
 import com.ghostvisuals.client.module.setting.Setting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -38,8 +40,21 @@ public abstract class HudElement {
     /** Per-element options shown in the editor menu and saved with the layout. */
     public final List<Setting> options = new ArrayList<>();
 
+    /** Puts every option back to the value it was created with. */
+    private final List<Runnable> optionDefaults = new ArrayList<>();
+
     protected <S extends Setting> S option(S setting) {
         options.add(setting);
+        if (setting instanceof BooleanSetting b) {
+            boolean value = b.get();
+            optionDefaults.add(() -> b.set(value));
+        } else if (setting instanceof NumberSetting n) {
+            float value = n.get();
+            optionDefaults.add(() -> n.set(value));
+        } else if (setting instanceof ModeSetting m) {
+            int value = m.getIndex();
+            optionDefaults.add(() -> m.setIndex(value));
+        }
         return setting;
     }
 
@@ -135,7 +150,9 @@ public abstract class HudElement {
         }
     }
 
+    /** Place, size and every option; only whether the element is shown stays as it is. */
     public void reset() {
+        optionDefaults.forEach(Runnable::run);
         ha = defH;
         va = defV;
         ox = defOx;

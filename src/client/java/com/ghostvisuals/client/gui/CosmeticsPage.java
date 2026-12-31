@@ -7,6 +7,7 @@ import com.ghostvisuals.client.emote.EmotePreview;
 import com.ghostvisuals.client.hud.ToggleSound;
 import com.ghostvisuals.client.module.Module;
 import com.ghostvisuals.client.module.ModuleManager;
+import com.ghostvisuals.client.module.modules.visuals.Hats;
 import com.ghostvisuals.client.module.modules.visuals.KnifeModule;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -22,8 +23,8 @@ import static com.ghostvisuals.client.gui.ClickGuiScreen.*;
 
 /** The Cosmetics page of the menu: tabs on top, then a picture for everything you can wear. */
 final class CosmeticsPage {
-    static final int MELEE = 0, BACK = 1, SKINS = 2, CAPES = 3;
-    static final String[] TABS = {"Melee", "On your back", "Skins", "Capes"};
+    static final int MELEE = 0, HATS = 1, BACK = 2, SKINS = 3, CAPES = 4;
+    static final String[] TABS = {"Melee", "Hats", "On your back", "Skins", "Capes"};
     private static final float TAB_Y = 95f, TAB_H = 36f;
     private static final float BAR_H = 58f, HEAD = 40f, CARD_GAP = 12f, CARD_H = 136f;
     private static final int KNIFE_COLUMNS = 6;
@@ -43,6 +44,18 @@ final class CosmeticsPage {
             if (module instanceof KnifeModule knife) return knife;
         }
         throw new IllegalStateException("no knives");
+    }
+
+    static Hats hats() {
+        for (Module module : ModuleManager.getInstance().getModules()) {
+            if (module instanceof Hats hats) return hats;
+        }
+        throw new IllegalStateException("no hats");
+    }
+
+    /** The tab where the things of a module without a tile of its own are. */
+    static int tabOf(Module module) {
+        return module instanceof Hats ? HATS : MELEE;
     }
 
     void open(int tab) {
@@ -93,6 +106,7 @@ final class CosmeticsPage {
         float row = CARD_H + CARD_GAP;
         return switch (tab) {
             case MELEE -> BAR_H + KnifeModule.knives().length * (HEAD + rows(KnifeModule.styles().length, KNIFE_COLUMNS) * row);
+            case HATS -> BAR_H + CARD_GAP + rows(Hats.NAMES.length, HAT_COLUMNS) * row;
             case CAPES, SKINS -> studioHeight(tab == CAPES);
             default -> BAR_H + rows(Back.NAMES.length, BACK_COLUMNS) * row;
         };
@@ -103,6 +117,7 @@ final class CosmeticsPage {
         if (my < LIST_TOP - 4f || my > LIST_BOTTOM) my = -10000f;
         switch (tab) {
             case MELEE -> melee(ctx, mx, my, dt);
+            case HATS -> hats(ctx, mx, my, dt);
             case CAPES, SKINS -> studio(ctx, tab == CAPES, mx, my, dt);
             default -> back(ctx, mx, my, dt);
         }
@@ -163,6 +178,33 @@ final class CosmeticsPage {
         if (knife < 0) knives.setEnabled(false);
         else knives.equip(knife, style);
         ToggleSound.play(knife >= 0);
+    }
+
+    // ── Hats ──────────────────────────────────────────────────────────
+
+    private static final int HAT_COLUMNS = 6;
+
+    private void hats(GuiGraphicsExtractor ctx, float mx, float my, float dt) {
+        Hats hats = hats();
+        int item = hats.worn();
+        bar(ctx, item < 0 ? null : Lang.t(Hats.NAMES[item]), Lang.t("Nothing on your head"),
+                Lang.t("You see it with F5, colors and size are in the settings"), mx, my, dt,
+                () -> cover(-1), Lang.t("Hat settings"), Lang.polish() ? 146f : 108f, () -> ui.inspect(hats));
+        float y = LIST_TOP - ui.scrollAnim.get() + BAR_H + CARD_GAP;
+        float w = (gridW - CARD_GAP * (HAT_COLUMNS - 1)) / HAT_COLUMNS;
+        for (int i = 0; i < Hats.NAMES.length; i++) {
+            int one = i;
+            Identifier picture = Photos.get(Hats.picture(i));
+            card(ctx, "hat" + i, Lang.t(Hats.NAMES[i]), item == i, gridX + i % HAT_COLUMNS * (w + CARD_GAP), y + i / HAT_COLUMNS * (CARD_H + CARD_GAP), w, mx, my, dt,
+                    () -> cover(item == one ? -1 : one), (px, py, tint) -> {
+                        if (picture != null) ImgSdf.draw(ctx, picture, px - 71f, py - 49.7f, 142f, 99.4f, 0f, tint);
+                    });
+        }
+    }
+
+    private static void cover(int item) {
+        hats().wear(item);
+        ToggleSound.play(item >= 0);
     }
 
     // ── The back ──────────────────────────────────────────────────────

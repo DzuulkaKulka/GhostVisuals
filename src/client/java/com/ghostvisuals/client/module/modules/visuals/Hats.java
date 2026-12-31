@@ -29,8 +29,10 @@ public final class Hats extends Module {
     private static final int[] FIRST = {0, 0xFFD966, 0xFF4B4B, 0xFFC53D, 0x6B3FD6, 0xFFB56B, 0xFFE066, 0, 0xFF7A1F, 0xAEB9CC, 0x3A3A46};
     private static final int[] SECOND = {0, 0xFFF3C4, 0x3D8BFF, 0xE0365C, 0xFFD54A, 0x9FD0FF, 0xFFFFFF, 0, 0xFFD23F, 0xFFE45C, 0xFF9EC4};
 
-    private final ModeSetting hat = add(new ModeSetting("Hat", new String[]{"China hat", "Halo", "Propeller", "Crown", "Wizard hat",
-            "Saturn", "Stars", "Magic circle", "Flames", "Storm cloud", "Cat ears"}, CHINA));
+    public static final String[] NAMES = {"China hat", "Halo", "Propeller", "Crown", "Wizard hat",
+            "Saturn", "Stars", "Magic circle", "Flames", "Storm cloud", "Cat ears"};
+
+    private final ModeSetting hat = add(new ModeSetting("Hat", NAMES, CHINA).showWhen(() -> false));
     private final ModeSetting style = add(new ModeSetting("Style", new String[]{"Glass", "Straw", "Neon", "Galaxy"}, GLASS).showWhen(this::cone));
     private final ColorSetting color = add(new ColorSetting("Color"));
     private final ColorSetting second = add(new ColorSetting("Second color").showWhen(() -> !straw()));
@@ -52,6 +54,32 @@ public final class Hats extends Module {
     public Hats() {
         super("Hats", "A cone hat, halo, propeller, crown and more on your head (seen in third person)", Category.VISUALS);
         LevelRenderEvents.COLLECT_SUBMITS.register(this::render);
+    }
+
+    /** The hats are picked on the Cosmetics page; this module only does the work. */
+    @Override
+    public boolean isListed() {
+        return false;
+    }
+
+    @Override
+    public boolean isQuiet() {
+        return true;
+    }
+
+    /** The number of the hat on your head, or -1. */
+    public int worn() {
+        return isEnabled() ? hat.getIndex() : -1;
+    }
+
+    /** Puts the hat on; -1 takes it off. */
+    public void wear(int item) {
+        if (item >= 0) hat.setIndex(item);
+        setEnabled(item >= 0);
+    }
+
+    public static String picture(int item) {
+        return "hats/" + NAMES[item].toLowerCase(java.util.Locale.ROOT).replace(' ', '_');
     }
 
     private void render(LevelRenderContext ctx) {

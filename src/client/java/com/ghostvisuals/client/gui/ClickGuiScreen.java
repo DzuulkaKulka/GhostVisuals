@@ -1112,7 +1112,7 @@ public class ClickGuiScreen extends Screen {
     /** Reveal a module inline from a command result. */
     private void openModuleSettings(Module mod) {
         if (!mod.isListed()) {
-            openCosmetics(CosmeticsPage.MELEE);
+            openCosmetics(CosmeticsPage.tabOf(mod));
             inspect(mod);
             return;
         }
@@ -1177,6 +1177,13 @@ public class ClickGuiScreen extends Screen {
             for (int i = 0; i < CosmeticsPage.TABS.length; i++) {
                 int tab = i;
                 all.add(new PaletteItem(CosmeticsPage.TABS[i], Lang.t("Cosmetics"), Msdf.SPARKLES, () -> openCosmetics(tab), null, new int[0], 0f));
+            }
+            for (int i = 0; i < com.ghostvisuals.client.module.modules.visuals.Hats.NAMES.length; i++) {
+                int item = i;
+                all.add(new PaletteItem(Lang.t(com.ghostvisuals.client.module.modules.visuals.Hats.NAMES[i]), Lang.t("Hats"), Msdf.SPARKLES, () -> {
+                    openCosmetics(CosmeticsPage.HATS);
+                    CosmeticsPage.hats().wear(item);
+                }, null, new int[0], 0f));
             }
             for (int i = 0; i < com.ghostvisuals.client.cosmetics.Back.NAMES.length; i++) {
                 int item = i;
@@ -3098,7 +3105,7 @@ public class ClickGuiScreen extends Screen {
                 }
 
                 if (module.isListed()) inspect(module);
-                else openCosmetics(CosmeticsPage.MELEE);
+                else openCosmetics(CosmeticsPage.tabOf(module));
                 return true;
             }
             return true;

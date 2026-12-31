@@ -85,6 +85,13 @@ public class HudEditorScreen extends Screen {
         return new float[]{width - 14f - 52f, height - 14f - 18f, 52f, 18f};
     }
 
+    /** When "Reset all" was clicked the first time; it takes a second click, because nothing brings the settings back. */
+    private long asked;
+
+    private boolean sure() {
+        return asked != 0L && System.nanoTime() - asked < 4_000_000_000L;
+    }
+
     private float[] resetRect() {
         return new float[]{width - 14f - 52f - 6f - 70f, height - 14f - 18f, 70f, 18f};
     }
@@ -99,7 +106,7 @@ public class HudEditorScreen extends Screen {
         HudStyle.surface(ctx, hx-10, hy-8, hw+20, 16, 6, HudStyle.PANEL, open);
         HudStyle.text(ctx, Msdf.Face.REGULAR, hint, hx, hy, Theme.mulAlpha(MUTED, open), hintSize);
 
-        button(ctx, resetRect(), Lang.t("Reset layout"), false, mx, my, dt, open);
+        button(ctx, resetRect(), Lang.t(sure() ? "Are you sure?" : "Reset all"), false, mx, my, dt, open);
         button(ctx, doneRect(), Lang.t("Done"), true, mx, my, dt, open);
     }
 
@@ -140,7 +147,10 @@ public class HudEditorScreen extends Screen {
                 return true;
             }
             if (in(mx, my, resetRect())) {
-                hud.resetAll();
+                if (sure()) {
+                    hud.resetAll();
+                    asked = 0L;
+                } else asked = System.nanoTime();
                 return true;
             }
             if (hud.island().click((float) mx, (float) my)) return true;

@@ -161,10 +161,7 @@ public final class HudEditing {
         menuItems.clear();
         menuOptions.clear();
         menuOptions.addAll(e.options);
-        if (e instanceof RowElement r && r.dock != null) menuItems.add("Detach");
-        if (e instanceof Island i && i.lyricsMode() != Island.LYRICS_OFF) menuItems.add("Detach");
-        menuItems.add("Hide");
-        menuItems.add("Reset position");
+        listActions();
         first = 0;
         moving = sliding = false;
         adjusting = null;
@@ -177,6 +174,15 @@ public final class HudEditing {
         anchorY = y;
         openTime = 0f;
         menuA.set(0f);
+    }
+
+    /** The buttons at the bottom of the menu. */
+    private void listActions() {
+        menuItems.clear();
+        if (menuTarget instanceof RowElement r && r.dock != null) menuItems.add("Detach");
+        if (menuTarget instanceof Island i && i.lyricsMode() != Island.LYRICS_OFF) menuItems.add("Detach");
+        menuItems.add("Hide");
+        menuItems.add("Reset");
     }
 
     /** 0..1 progress of a part of the opening animation. */
@@ -375,7 +381,7 @@ public final class HudEditing {
             RenderUtils.rounded(ctx,left+1,bottom+4,slot-2,22,7,Theme.withAlpha(color,(over?.21f:.09f)*p));
             int glyph = action.equals("Hide")?Msdf.EYE:action.equals("Detach")?Msdf.MOVE:Msdf.RESET;
             RenderUtils.lucide(ctx,glyph,left+12,bottom+15,10,Theme.mulAlpha(color,p));
-            label(ctx,action.equals("Reset position")?"Reset":action,left+22,bottom+15,slot-26,8,Theme.mulAlpha(color,p));
+            label(ctx,action,left+22,bottom+15,slot-26,8,Theme.mulAlpha(color,p));
         }
         ctx.pose().popMatrix();
     }
@@ -428,7 +434,12 @@ public final class HudEditing {
             menuY=Math.min(menuY,Math.max(5,sh-menuHeight()-5));
         } else if(button==0 && y>=h-FOOT+4 && y<h-FOOT+26 && x>=7 && x<MENU_W-7) {
             int i=(int)((x-7)/((MENU_W-14)/menuItems.size()));
-            if(i<menuItems.size()) { applyMenu(menuItems.get(i),sw,sh); closeMenu(); }
+            if(i<menuItems.size()) {
+                String action=menuItems.get(i);
+                applyMenu(action,sw,sh);
+                // stays open after a reset, so the restored values are visible
+                if(!action.equals("Reset")) closeMenu();
+            }
         }
         return true;
     }
@@ -472,7 +483,10 @@ public final class HudEditing {
             case "Hide" -> {
                 if (e.visible != null) e.visible.set(false);
             }
-            case "Reset position" -> e.reset();
+            case "Reset" -> {
+                e.reset();
+                listActions();
+            }
             default -> {
             }
         }
