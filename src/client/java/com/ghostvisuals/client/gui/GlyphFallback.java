@@ -75,8 +75,8 @@ final class GlyphFallback {
     static Identifier texture(int page) {
         Page p = PAGES.get(page);
         if (p.dirty) {
-            p.dirty = false;
             p.texture.upload();
+            p.dirty = false;
         }
         return p.id;
     }

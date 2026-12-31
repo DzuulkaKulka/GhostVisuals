@@ -54,6 +54,12 @@ public final class ModuleKeys {
         }
     }
 
+    /** True while a hold module is on only because its key is down. */
+    public static boolean holding(Module module) {
+        Held now = held.get(module);
+        return now != null && now.used && module.getBindMode() == Module.BindMode.HOLD;
+    }
+
     /** Forgets the key; true when that switched a hold module off. */
     private static boolean release(Module module, Held was) {
         held.remove(module);

@@ -45,6 +45,7 @@ public final class HandFx {
     private long lastNanos;
     private float lastYaw, lastPitch, clock;
     private boolean history;
+    private java.lang.ref.WeakReference<Object> historyLevel = new java.lang.ref.WeakReference<>(null);
     private int failures;
     private long retryAt;
 
@@ -116,9 +117,21 @@ public final class HandFx {
         try {
             RenderTarget main = mc.gameRenderer.mainRenderTarget();
             GpuTexture source = main.getColorTexture();
-            if (source == null || main.getDepthTextureView() == null) return;
+            if (source == null || main.getDepthTextureView() == null || (players && marks.getDepthTextureView() == null)) {
+                history = false;
+                return;
+            }
             int w = source.getWidth(0), h = source.getHeight(0);
-            if (copy == null || copy.getWidth(0) != w || copy.getHeight(0) != h) resize(source, w, h);
+            if (w <= 0 || h <= 0) {
+                history = false;
+                return;
+            }
+            if (historyLevel.get() != mc.level) {
+                history = false;
+                historyLevel = new java.lang.ref.WeakReference<>(mc.level);
+            }
+            if (copy == null || copy.getFormat() != source.getFormat()
+                    || copy.getWidth(0) != w || copy.getHeight(0) != h) resize(source, w, h);
 
             long now = System.nanoTime();
             float seconds = Math.min(0.1f, (now - lastNanos) / 1e9f);
@@ -181,7 +194,9 @@ public final class HandFx {
                 pass.draw(3, 1, 0, 0);
             }
             history = true;
+            failures = 0;
         } catch (Throwable t) {
+            releaseTextures();
             failures++;
             retryAt = System.nanoTime() + 5_000_000_000L;
             history = false;
@@ -190,16 +205,7 @@ public final class HandFx {
     }
 
     private void resize(GpuTexture source, int w, int h) {
-        if (copy != null) {
-            copyView.close();
-            copy.close();
-            tilesView.close();
-            tiles.close();
-            for (int i = 0; i < 2; i++) {
-                auraView[i].close();
-                aura[i].close();
-            }
-        }
+        releaseTextures();
         var device = RenderSystem.getDevice();
         copy = device.createTexture("ghostvisuals hand copy",
                 GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, source.getFormat(), w, h, 1, 1);
@@ -219,5 +225,29 @@ public final class HandFx {
                     GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 64L);
         }
         history = false;
+    }
+
+    private void releaseTextures() {
+        close(copyView);
+        close(tilesView);
+        close(copy);
+        close(tiles);
+        copyView = tilesView = null;
+        copy = tiles = null;
+        for (int i = 0; i < aura.length; i++) {
+            close(auraView[i]);
+            close(aura[i]);
+            auraView[i] = null;
+            aura[i] = null;
+        }
+    }
+
+    private static void close(AutoCloseable resource) {
+        if (resource == null) return;
+        try {
+            resource.close();
+        } catch (Exception e) {
+            com.ghostvisuals.GhostMod.LOGGER.warn("Failed to close effect resource", e);
+        }
     }
 }

@@ -210,7 +210,7 @@ public final class Combat {
     }
 
     static float seconds(String text) {
-        String t = text.toLowerCase(Locale.ROOT);
+        String t = CODES.matcher(text).replaceAll("").toLowerCase(Locale.ROOT);
         Matcher m = CLOCK.matcher(t);
         if (m.find()) return Integer.parseInt(m.group(1)) * 60f + Integer.parseInt(m.group(2));
         m = SECS.matcher(t);

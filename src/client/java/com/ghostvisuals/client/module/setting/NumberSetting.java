@@ -95,6 +95,6 @@ public final class NumberSetting extends Setting {
         if (step >= 1f) {
             return (int) value + Lang.t(suffix);
         }
-        return String.format(step < 0.1f ? "%.2f" : "%.1f", value) + Lang.t(suffix);
+        return String.format(java.util.Locale.ROOT, step < 0.1f ? "%.2f" : "%.1f", value) + Lang.t(suffix);
     }
 }

@@ -4,7 +4,6 @@ import com.ghostvisuals.client.module.modules.visuals.Hud;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 public class ModuleManager {
     private static ModuleManager instance;
@@ -59,11 +58,6 @@ public class ModuleManager {
 
     public List<Module> getModules() {
         return modules;
-    }
-
-    public List<Module> getByCategory(Category category) {
-        return modules.stream().filter(m -> m.getCategory() == category)
-                .collect(Collectors.toList());
     }
 
     public void onTick() {

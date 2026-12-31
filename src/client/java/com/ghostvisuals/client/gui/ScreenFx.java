@@ -45,6 +45,7 @@ public final class ScreenFx {
     private static final ByteBuffer DATA = ByteBuffer.allocateDirect(144).order(ByteOrder.nativeOrder());
     private static long lastNanos;
     private static boolean history;
+    private static java.lang.ref.WeakReference<Object> historyLevel = new java.lang.ref.WeakReference<>(null);
     private static int failures;
     private static long retryAt;
 
@@ -64,9 +65,21 @@ public final class ScreenFx {
         try {
             RenderTarget main = mc.gameRenderer.mainRenderTarget();
             GpuTexture source = main.getColorTexture();
-            if (source == null) return;
+            if (source == null) {
+                history = false;
+                return;
+            }
             int w = source.getWidth(0), h = source.getHeight(0);
-            if (current == null || current.getWidth(0) != w || current.getHeight(0) != h) resize(source, w, h);
+            if (w <= 0 || h <= 0) {
+                history = false;
+                return;
+            }
+            if (historyLevel.get() != mc.level) {
+                history = false;
+                historyLevel = new java.lang.ref.WeakReference<>(mc.level);
+            }
+            if (current == null || current.getFormat() != source.getFormat()
+                    || current.getWidth(0) != w || current.getHeight(0) != h) resize(source, w, h);
 
             long now = System.nanoTime();
             float seconds = Math.min(0.1f, (now - lastNanos) / 1e9f);
@@ -96,7 +109,9 @@ public final class ScreenFx {
             }
             if (blur != null) encoder.copyTextureToTexture(source, previous, 0, 0, 0, 0, 0, w, h);
             history = blur != null;
+            failures = 0;
         } catch (Throwable t) {
+            releaseTextures();
             failures++;
             retryAt = System.nanoTime() + 5_000_000_000L;
             history = false;
@@ -105,12 +120,7 @@ public final class ScreenFx {
     }
 
     private static void resize(GpuTexture source, int w, int h) {
-        if (current != null) {
-            currentView.close();
-            previousView.close();
-            current.close();
-            previous.close();
-        }
+        releaseTextures();
         int usage = GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING;
         current = RenderSystem.getDevice().createTexture("ghostvisuals fx current", usage, source.getFormat(), w, h, 1, 1);
         previous = RenderSystem.getDevice().createTexture("ghostvisuals fx previous", usage, source.getFormat(), w, h, 1, 1);
@@ -121,5 +131,23 @@ public final class ScreenFx {
                     GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 144L);
         }
         history = false;
+    }
+
+    private static void releaseTextures() {
+        close(currentView);
+        close(previousView);
+        close(current);
+        close(previous);
+        currentView = previousView = null;
+        current = previous = null;
+    }
+
+    private static void close(AutoCloseable resource) {
+        if (resource == null) return;
+        try {
+            resource.close();
+        } catch (Exception e) {
+            com.ghostvisuals.GhostMod.LOGGER.warn("Failed to close effect resource", e);
+        }
     }
 }

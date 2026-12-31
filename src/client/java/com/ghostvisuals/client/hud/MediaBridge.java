@@ -342,6 +342,9 @@ public final class MediaBridge {
                 thumbId = id;
             } catch (Throwable t) {
                 GhostMod.LOGGER.debug("Could not decode cover: {}", t.toString());
+                // no cover is better than the one of the song before
+                release();
+                tint = 0xFFF6F6F6;
             }
         } else if (thumbCleared) {
             thumbCleared = false;

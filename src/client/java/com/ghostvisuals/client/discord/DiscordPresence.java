@@ -106,7 +106,7 @@ public final class DiscordPresence {
     static String iconFile() {
         float hue = Theme.getAccentHue();
         if (hue < 0f) return "default.gif";
-        return String.format("h%03d.gif", (Math.round(hue / 10f) % 36) * 10);
+        return String.format(java.util.Locale.ROOT, "h%03d.gif", (Math.round(hue / 10f) % 36) * 10);
     }
 
     private static String iconBase() {

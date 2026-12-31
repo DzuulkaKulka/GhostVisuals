@@ -45,7 +45,6 @@ public final class ConfigManager {
     private static String current = DEFAULT;
     private static boolean autoSave = true;
     private static long lastAutoCheck = System.currentTimeMillis();
-    private static long lastSaved = 0L;
     private static boolean ready;
     /** Everything as it is before any config is applied; fills in what a config does not mention. */
     private static JsonObject defaults = new JsonObject();
@@ -137,15 +136,6 @@ public final class ConfigManager {
         writeState();
     }
 
-    public static long lastSavedMillis() {
-        return lastSaved;
-    }
-
-    /** Milliseconds until the next autosave check. */
-    public static long millisToAutoSave() {
-        return Math.max(0L, AUTOSAVE_INTERVAL_MS - (System.currentTimeMillis() - lastAutoCheck));
-    }
-
     public static long modified(String name) {
         try {
             return Files.getLastModifiedTime(file(name)).toMillis();
@@ -194,8 +184,7 @@ public final class ConfigManager {
             JsonObject now = snapshot();
             write(current, now);
             baseline = now.toString();
-            lastSaved = System.currentTimeMillis();
-            lastAutoCheck = lastSaved;
+            lastAutoCheck = System.currentTimeMillis();
             return true;
         } catch (Exception e) {
             GhostMod.LOGGER.error("Could not save config {}", current, e);
@@ -383,7 +372,8 @@ public final class ConfigManager {
         JsonObject modules = new JsonObject();
         for (Module module : ModuleManager.getInstance().getModules()) {
             JsonObject m = new JsonObject();
-            m.addProperty("enabled", module.isEnabled());
+            // on only while the key is down: saved as off, or it would stay on after a restart
+            m.addProperty("enabled", module.isEnabled() && !com.ghostvisuals.client.module.ModuleKeys.holding(module));
             m.addProperty("key", module.getKey());
             m.addProperty("bind", module.getBindMode().name());
             JsonObject settings = new JsonObject();

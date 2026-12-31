@@ -39,10 +39,10 @@ public final class GlassBackdrop {
 
     /** True when the copy exists and still matches the window size. */
     static boolean ready() {
-        if (view == null) return false;
+        if (view == null || failures != 0) return false;
         RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         GpuTexture src = main.getColorTexture();
-        return src != null && src.getWidth(0) == width && src.getHeight(0) == height;
+        return src != null && texture.getFormat() == src.getFormat() && src.getWidth(0) == width && src.getHeight(0) == height;
     }
 
     /** Called by the mixin at the very start of the GUI pass. */
@@ -54,7 +54,8 @@ public final class GlassBackdrop {
             GpuTexture src = main.getColorTexture();
             if (src == null) return;
             int w = src.getWidth(0), h = src.getHeight(0);
-            if (texture == null || w != width || h != height) {
+            if (w <= 0 || h <= 0) return;
+            if (failures != 0 || texture == null || w != width || h != height || texture.getFormat() != src.getFormat()) {
                 release();
                 texture = RenderSystem.getDevice().createTexture("ghostvisuals glass backdrop",
                         GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, src.getFormat(), w, h, 1, 1);
@@ -63,10 +64,12 @@ public final class GlassBackdrop {
                 height = h;
             }
             RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(src, texture, 0, 0, 0, 0, 0, w, h);
+            failures = 0;
         } catch (Throwable t) {
             failures++;
             retryAt = System.nanoTime() + 5_000_000_000L;
-            release();
+            // A queued GUI element may still hold this view until the end of the pass.
+            if (view == null || failures > 1) release();
             com.ghostvisuals.GhostMod.LOGGER.warn("Glass backdrop copy failed, falling back to solid", t);
         }
     }
@@ -74,6 +77,9 @@ public final class GlassBackdrop {
     private static void release() {
         try {
             if (view != null) view.close();
+        } catch (Throwable ignored) {
+        }
+        try {
             if (texture != null) texture.close();
         } catch (Throwable ignored) {
         }

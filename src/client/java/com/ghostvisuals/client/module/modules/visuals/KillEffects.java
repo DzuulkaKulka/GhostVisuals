@@ -124,6 +124,7 @@ public class KillEffects extends Module {
     @Override
     protected void onDisable() {
         clear();
+        level = null;
     }
 
     private void clear() {

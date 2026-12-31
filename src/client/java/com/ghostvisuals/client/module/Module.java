@@ -96,10 +96,6 @@ public abstract class Module {
         this.bindMode = mode;
     }
 
-    public boolean hasSettings() {
-        return !settings.isEmpty();
-    }
-
     /** Registers a setting and returns it, so modules can read values from a field. */
     protected <S extends Setting> S add(S setting) {
         settings.add(setting);
@@ -143,11 +139,6 @@ public abstract class Module {
         if (this.enabled != enabled) {
             toggle();
         }
-    }
-
-    /** For modules that start switched on: no toast, sound or onEnable. */
-    protected void enableSilently() {
-        enabled = true;
     }
 
     protected void onEnable() {}

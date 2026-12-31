@@ -361,11 +361,6 @@ public class ClickGuiScreen extends Screen {
         return closing;
     }
 
-    /** The old shard animation is retired; kept only so its code still compiles. */
-    private boolean animatedMenu() {
-        return false;
-    }
-
     /**
      * Damped spring from 0 to 1 (slightly under-damped: a few percent of overshoot, then it settles).
      * @param t seconds
@@ -742,7 +737,6 @@ public class ClickGuiScreen extends Screen {
     private static final float CONTROLS_Y = LIST_TOP + 189f;
 
     private final Animation playPulse = new Animation(1f);
-    private final Animation lyricA = new Animation(1f);
     private int ghostWord = -1;
     private long ghostBeat;
     private String lyricSong = "";
@@ -1442,11 +1436,6 @@ public class ClickGuiScreen extends Screen {
                 }
             }
         }
-    }
-
-    /** A hint of the chosen colour in the window itself; the default stays neutral black. */
-    private static int windowTint(int rgb) {
-        return Theme.isMono() ? rgb : Theme.mix(0xFF000000 | rgb, Theme.accent(), 0.13f) & 0xFFFFFF;
     }
 
     private void drawWindow(GuiGraphicsExtractor ctx) {
@@ -2984,12 +2973,6 @@ public class ClickGuiScreen extends Screen {
             y += h;
         }
         return rows;
-    }
-
-    private static float settingsHeight(Module module) {
-        float h = rowHeight(BindSetting.INSTANCE);
-        for (Setting setting : module.getSettings()) if (setting.isShown()) h += rowHeight(setting);
-        return h;
     }
 
     private static String keyLabel(int key) {

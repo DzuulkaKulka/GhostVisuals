@@ -52,7 +52,7 @@ public final class Glass {
 
     /** @return false when no backdrop is available (caller should draw a fallback). */
     public static boolean available() {
-        return GlassBackdrop.view() != null;
+        return GlassBackdrop.ready();
     }
 
     /**

@@ -277,10 +277,6 @@ public final class Theme {
         return withAlpha(accentColor, alpha);
     }
 
-    public static int accentSurface(int base, float amount) {
-        return mix(base, accentColor, amount);
-    }
-
     // ── Color Utilities ──────────────────────────────────────────────
     public static int withAlpha(int color, float alpha) {
         int a = Math.max(0, Math.min(255, Math.round(alpha * 255f)));

@@ -44,7 +44,7 @@ public final class Rows {
         protected String value(Minecraft mc, boolean editor) {
             if (mc.player == null) return "0.0  0.0  0.0";
             String f = "%." + (int) decimals.get() + "f";
-            return String.format(f + " " + f + " " + f, mc.player.getX(), mc.player.getY(), mc.player.getZ());
+            return String.format(java.util.Locale.ROOT, f + " " + f + " " + f, mc.player.getX(), mc.player.getY(), mc.player.getZ());
         }
     }
 
@@ -75,10 +75,6 @@ public final class Rows {
         private static boolean haveLast;
         private static float bps;
 
-        public static float currentBps() {
-            return bps;
-        }
-
         public Bps(BooleanSetting vis) {
             super("bps", "Speed", vis, H.LEFT, V.TOP, 6f, 82f, "watermark");
         }
@@ -108,7 +104,7 @@ public final class Rows {
 
         @Override
         protected String value(Minecraft mc, boolean editor) {
-            return unit.getIndex() == 0 ? String.format("%.1f", bps) : String.format("%.1f km/h", bps * 3.6f);
+            return unit.getIndex() == 0 ? String.format(java.util.Locale.ROOT, "%.1f", bps) : String.format(java.util.Locale.ROOT, "%.1f km/h", bps * 3.6f);
         }
     }
 }

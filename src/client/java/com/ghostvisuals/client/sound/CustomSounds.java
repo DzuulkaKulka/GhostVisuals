@@ -92,13 +92,16 @@ public final class CustomSounds {
         IO.execute(() -> {
             try {
                 Path cache = folder().resolve("sounds").resolve(sha1(link) + ".ogg");
-                byte[] bytes = Files.exists(cache) ? Files.readAllBytes(cache) : download(link);
-                Clip clip = decode(bytes);
-                Files.createDirectories(cache.getParent());
-                Files.write(cache, bytes);
+                Clip clip = kept(cache);
+                if (clip == null) {
+                    byte[] bytes = download(link);
+                    clip = decode(bytes);
+                    keep(cache, bytes);
+                }
+                Clip ready = clip;
                 synchronized (CustomSounds.class) {
                     if (id != request[slot]) return;
-                    clips[slot] = clip;
+                    clips[slot] = ready;
                     status[slot] = Lang.t("Ready");
                     if (save) save();
                 }
@@ -111,6 +114,27 @@ public final class CustomSounds {
                 }
             }
         });
+    }
+
+    /** The sound downloaded before; null when there is none or its file is damaged, so it is downloaded again. */
+    private static Clip kept(Path cache) {
+        if (!Files.exists(cache)) return null;
+        try {
+            return decode(Files.readAllBytes(cache));
+        } catch (Exception damaged) {
+            return null;
+        }
+    }
+
+    private static void keep(Path cache, byte[] bytes) throws IOException {
+        Files.createDirectories(cache.getParent());
+        Path fresh = Files.createTempFile(cache.getParent(), "ghost-", ".tmp");
+        try {
+            Files.write(fresh, bytes);
+            Files.move(fresh, cache, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(fresh);
+        }
     }
 
     private static byte[] download(String link) throws Exception {

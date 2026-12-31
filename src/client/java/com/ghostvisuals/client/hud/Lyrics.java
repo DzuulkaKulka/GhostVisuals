@@ -140,12 +140,15 @@ public final class Lyrics {
                     var obj = item.getAsJsonObject();
                     var synced = obj.get("syncedLyrics");
                     if (synced == null || synced.isJsonNull()) continue;
+                    var foundName = obj.get("trackName");
+                    var foundArtist = obj.get("artistName");
+                    if (foundName == null || foundName.isJsonNull() || foundArtist == null || foundArtist.isJsonNull()) continue;
                     var length = obj.get("duration");
                     double off = song.duration <= 0 || length == null || length.isJsonNull() ? 0
                             : Math.abs(length.getAsDouble() - song.duration);
-                    String foundTitle = obj.get("trackName").getAsString();
+                    String foundTitle = foundName.getAsString();
                     boolean exactTitle = song.title.equalsIgnoreCase(foundTitle);
-                    boolean artistOk = sameArtist(song.artist, obj.get("artistName").getAsString());
+                    boolean artistOk = sameArtist(song.artist, foundArtist.getAsString());
                     if (exactTitle && artistOk) {
                         // normal case
                     } else if (similarTitle(song.title, foundTitle) && song.duration > 0 && off <= 3

@@ -201,6 +201,10 @@ public final class RainFx {
     /** Advances the drops on the lens; returns x, y, radius, strength for each, or null when there are none. */
     public static float[] lensDrops() {
         Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null && level != null) { // left the world: let go of it
+            clear();
+            level = null;
+        }
         if (mc.level == null || mc.player == null || !Sky.screenDrops()) {
             for (Lens l : lens) l.age = LENS_LIFE;
             lastLens = 0;

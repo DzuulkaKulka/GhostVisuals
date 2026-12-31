@@ -113,6 +113,8 @@ public final class Cosmetics {
     private static boolean loaded, read, standalone;
     private static String skinSource = "";
     private static String capeSource = "";
+    /** What was really put on last; null until something loads. */
+    private static String skinWorn, capeWorn;
     private static int model; // 0 auto, 1 wide (Steve), 2 slim (Alex)
     private static volatile Skin skin;
     private static volatile Cape cape;
@@ -515,6 +517,7 @@ public final class Cosmetics {
         if (source.isEmpty()) {
             drop(skin == null ? null : skin.id());
             skin = null;
+            skinWorn = source;
             if (before != null) persist();
             say(Lang.t("Using your own skin"), false);
             return;
@@ -524,6 +527,7 @@ public final class Cosmetics {
             Look look = defaultLook(DEFAULTS.contains(who) ? who : "Steve");
             drop(skin == null ? null : skin.id());
             skin = new Skin(look.id(), look.slim());
+            skinWorn = source;
             if (before != null) persist();
             say(Lang.t("Skin set"), false);
             return;
@@ -536,6 +540,7 @@ public final class Cosmetics {
                     if (request != skinRequest) return;
                     Identifier old = skin == null ? null : skin.id();
                     skin = new Skin(register("skin_" + (++textureCounter), pixels.image()), pixels.flag());
+                    skinWorn = source;
                     drop(old);
                     forgetLook("skin|" + source);
                     remember(false, source, name);
@@ -545,7 +550,7 @@ public final class Cosmetics {
             } catch (Exception e) {
                 fail("Skin", source, e);
                 Minecraft.getInstance().execute(() -> {
-                    if (request == skinRequest && before != null) skinSource = before;
+                    if (request == skinRequest && before != null) skinSource = skinWorn != null ? skinWorn : before;
                 });
             }
         });
@@ -556,6 +561,7 @@ public final class Cosmetics {
         String source = capeSource;
         if (source.isEmpty() || source.equals(NO_CAPE)) {
             replaceCape(null);
+            capeWorn = source;
             if (before != null) persist();
             say(source.isEmpty() ? Lang.t("Using your own cape") : Lang.t("Cape hidden"), false);
             return;
@@ -570,6 +576,7 @@ public final class Cosmetics {
                     Minecraft.getInstance().execute(() -> {
                         if (request != capeRequest) return;
                         replaceCape(presetCape(preset, pixels));
+                        capeWorn = source;
                         if (before != null) {
                             persist();
                             say(preset.name() + Lang.t(" cape set"), false);
@@ -583,6 +590,7 @@ public final class Cosmetics {
                 Minecraft.getInstance().execute(() -> {
                     if (request != capeRequest) return;
                     replaceCape(new Cape(register("cape_" + (++textureCounter), pixels.image()), pixels.flag()));
+                    capeWorn = source;
                     forgetLook("cape|" + source);
                     remember(true, source, name);
                     persist();
@@ -591,7 +599,7 @@ public final class Cosmetics {
             } catch (Exception e) {
                 fail("Cape", source, e);
                 Minecraft.getInstance().execute(() -> {
-                    if (request == capeRequest && before != null) capeSource = before;
+                    if (request == capeRequest && before != null) capeSource = capeWorn != null ? capeWorn : before;
                 });
             }
         });
@@ -797,7 +805,14 @@ public final class Cosmetics {
     private static void save(Path file, byte[] bytes) {
         try {
             Files.createDirectories(file.getParent());
-            Files.write(file, bytes);
+            // through a second file: a crash half way must not leave a broken one
+            Path fresh = Files.createTempFile(file.getParent(), "ghost-", ".tmp");
+            try {
+                Files.write(fresh, bytes);
+                Files.move(fresh, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(fresh);
+            }
         } catch (IOException ignored) {
         }
     }

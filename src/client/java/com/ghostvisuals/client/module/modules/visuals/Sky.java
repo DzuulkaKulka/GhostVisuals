@@ -89,10 +89,6 @@ public final class Sky extends Module {
         return 0xFF000000 | (horizon ? s.horizon() : s.zenith());
     }
 
-    public static int markColor(boolean horizon) {
-        return previewColor(instance == null ? 5 : instance.style.getIndex(), horizon);
-    }
-
     public Sky() {
         super("Ambience", "Sky, fog, water, tint, darkness, weather and time of day", Category.VISUALS);
         instance = this;

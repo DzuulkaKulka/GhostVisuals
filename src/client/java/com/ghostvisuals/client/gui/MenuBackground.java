@@ -161,10 +161,13 @@ final class MenuBackground {
     private static void layer(GuiGraphicsExtractor ctx, Identifier tex, float cx, float cy, float size,
                               float angle, int alpha) {
         ctx.pose().pushMatrix();
-        ctx.pose().translate(cx, cy);
-        ctx.pose().rotate(angle);
-        ImgSdf.draw(ctx, tex, -size / 2f, -size / 2f, size, size, 0f, alpha << 24 | 0xFFFFFF);
-        ctx.pose().popMatrix();
+        try {
+            ctx.pose().translate(cx, cy);
+            ctx.pose().rotate(angle);
+            ImgSdf.draw(ctx, tex, -size / 2f, -size / 2f, size, size, 0f, alpha << 24 | 0xFFFFFF);
+        } finally {
+            ctx.pose().popMatrix();
+        }
     }
 
     /** A small blurred copy of the current cover, rebuilt when the song changes. */

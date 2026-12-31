@@ -25,12 +25,6 @@ public record Clip(ByteBuffer data, AudioFormat format) {
         Minecraft.getInstance().getSoundManager().play(sound);
     }
 
-    public void playAt(Vec3 at, float volume, float pitch) {
-        Playing sound = new Playing(this, volume, pitch);
-        sound.at(at);
-        Minecraft.getInstance().getSoundManager().play(sound);
-    }
-
     private static final class Playing extends AbstractSoundInstance implements FabricSoundInstance {
         private final Clip clip;
 

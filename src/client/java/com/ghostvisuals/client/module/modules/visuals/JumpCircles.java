@@ -82,10 +82,12 @@ public final class JumpCircles extends Module {
             onDisable();
             return;
         }
+        java.util.Set<Integer> seen = new java.util.HashSet<>();
         for (Player player : mc.level.players()) {
             if (player != mc.player && (!others.get() || player.isInvisible() || player.distanceToSqr(mc.player) > 32 * 32)) continue;
             Vec3 at = player.position();
             int id = player.getId();
+            seen.add(id);
             boolean dry = !player.getAbilities().flying && !player.isInWater() && !player.onClimbable();
             if (player.onGround()) {
                 grounded.put(id, at);
@@ -98,6 +100,9 @@ public final class JumpCircles extends Module {
             // left the ground going up: a jump, not a step off a ledge
             if (from != null && at.y > from.y + 0.15 && dry) spawn(mc.level, from);
         }
+        // who went away and comes back in the air did not jump from the old place
+        grounded.keySet().retainAll(seen);
+        airborne.keySet().retainAll(seen);
     }
 
     @Override

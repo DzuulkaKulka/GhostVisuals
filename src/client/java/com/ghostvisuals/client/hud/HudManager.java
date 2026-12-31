@@ -87,10 +87,6 @@ public final class HudManager {
         return elements;
     }
 
-    public HudElement targetHud() {
-        return find("targethud");
-    }
-
     /** True while the Scoreboard element draws the sidebar instead of the game. */
     public static boolean replacesScoreboard() {
         return instance != null && com.ghostvisuals.client.module.modules.visuals.Hud.isActive() && instance.scoreboard.isShown();

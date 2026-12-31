@@ -55,7 +55,11 @@ public final class ShardSnapshot {
             }
             int w = src.getWidth(0);
             int h = src.getHeight(0);
-            if (texture == null || w != width || h != height) {
+            if (w <= 0 || h <= 0) {
+                failed = true;
+                return;
+            }
+            if (texture == null || w != width || h != height || texture.getFormat() != src.getFormat()) {
                 release();
                 texture = RenderSystem.getDevice().createTexture("ghostvisuals shard snapshot",
                         GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, src.getFormat(), w, h, 1, 1);
@@ -66,6 +70,7 @@ public final class ShardSnapshot {
             RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(src, texture, 0, 0, 0, 0, 0, w, h);
             ready = true;
         } catch (Throwable t) {
+            release();
             failed = true;
             com.ghostvisuals.GhostMod.LOGGER.warn("Shard snapshot failed", t);
         }
@@ -74,6 +79,9 @@ public final class ShardSnapshot {
     private static void release() {
         try {
             if (view != null) view.close();
+        } catch (Throwable ignored) {
+        }
+        try {
             if (texture != null) texture.close();
         } catch (Throwable ignored) {
         }
