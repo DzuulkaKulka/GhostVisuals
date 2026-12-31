@@ -19,11 +19,11 @@ public class HitSoundsScreen extends Screen {
 
     private static final int INK = 0xFFFAFAFA;
     private static final int MUTED = 0xFF9A9DA5;
-    private static final int W = 330, H = 178, ROW = 42;
-    private static final String[] NAMES = {"Normal hit", "Crit", "Sweep"};
+    private static final int W = 330, H = 220, ROW = 42;
+    private static final String[] NAMES = {"Normal hit", "Crit", "Sweep", "Kill"};
 
     private final Screen parent;
-    private final EditBox[] boxes = new EditBox[3];
+    private final EditBox[] boxes = new EditBox[4];
     private int px, py;
 
     public HitSoundsScreen(Screen parent) {
@@ -36,7 +36,7 @@ public class HitSoundsScreen extends Screen {
         px = (width - W) / 2;
         py = Math.max(2, (height - H) / 2);
         CustomSounds.ensureLoaded();
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < NAMES.length; i++) {
             EditBox box = new EditBox(font, px + 17, rowY(i) + 4, 196, 10, Component.literal(Lang.t(NAMES[i])));
             box.setMaxLength(1024);
             box.setBordered(false);
@@ -73,7 +73,7 @@ public class HitSoundsScreen extends Screen {
         HudStyle.surface(ctx, px, py, W, H, 14f, 0xF7131316, 1f);
         text(ctx, Lang.t("Custom hit sounds"), px + 12, py + 13, INK, 15f);
         button(ctx, Lang.t("Done"), px + W - 48, py + 6, 40, mouseX, mouseY, true);
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < NAMES.length; i++) {
             int y = rowY(i);
             text(ctx, Lang.t(NAMES[i]), px + 12, y - 7, INK, 10f);
             text(ctx, RenderUtils.clip(font, CustomSounds.status(i), 200f, 9f / 11f), px + 76, y - 7, MUTED, 9f);
@@ -123,7 +123,7 @@ public class HitSoundsScreen extends Screen {
                 onClose();
                 return true;
             }
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < NAMES.length; i++) {
                 if (in(mx, my, px + 222, rowY(i), 48, 16)) {
                     apply(i);
                     return true;
@@ -140,7 +140,7 @@ public class HitSoundsScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < NAMES.length; i++) {
                 if (boxes[i].isFocused()) {
                     apply(i);
                     return true;

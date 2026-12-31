@@ -25,11 +25,11 @@ public class SettingsPopup {
     private static final float SEG_Y = 206f, SEG_H = 30f;
     private static final float SCALE_Y = 270f;
     private static final float VOL_Y = 318f;
-    private static final float ROW_Y = 340f, ROW_H = 28f;
+    private static final float ROW_Y = 340f, ROW_H = 28f, SWITCH_H = 35f;
     private static final float RESET_Y = 482f, RESET_H = 34f;
 
     private static final String[] BACKGROUNDS = {"Solid", "Blur", "Liquid Glass"};
-    private static final String[] ROWS = {"Animations", "Toggle sound", "Song lyrics", "Discord status", "Main menu"};
+    private static final String[] ROWS = {"Animations", "Toggle sound", "Song lyrics", "Main menu"};
 
     // the second page: where things sit in the menu
     private static final float TAB_W = 68f, TAB_H = 26f, TAB_Y = 17f;
@@ -348,13 +348,13 @@ public class SettingsPopup {
         slider(ctx, y + VOL_Y, volume, ox, al);
 
         // ── switches ──
-        boolean[] on = {Theme.guiAnimations(), Theme.toggleSounds(), Theme.lyrics(), Theme.discordStatus(), MenuOptions.enabled()};
+        boolean[] on = {Theme.guiAnimations(), Theme.toggleSounds(), Theme.lyrics(), MenuOptions.enabled()};
         for (int i = 0; i < ROWS.length; i++) {
             e = section(4 + i);
             al = a * e;
             ox = (1f - e) * 26f;
-            float ry = y + ROW_Y + i * ROW_H;
-            float mid = ry + ROW_H / 2f;
+            float ry = y + ROW_Y + i * SWITCH_H;
+            float mid = ry + SWITCH_H / 2f;
             RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, Lang.t(ROWS[i]), trackX() + ox, i == 2 ? mid - 5f : mid, col(INK, al), 12.5f / 11f);
             if (i == 2) {
                 RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, Lang.t("Title and artist are sent to lrclib.net"),
@@ -490,11 +490,10 @@ public class SettingsPopup {
             return true;
         }
         for (int i = 0; i < ROWS.length; i++) {
-            if (over(mx, my, trackX(), y + ROW_Y + i * ROW_H, trackW(), ROW_H)) {
+            if (over(mx, my, trackX(), y + ROW_Y + i * SWITCH_H, trackW(), SWITCH_H)) {
                 if (i == 0) Theme.setGuiAnimations(!Theme.guiAnimations());
                 else if (i == 1) Theme.setToggleSounds(!Theme.toggleSounds());
                 else if (i == 2) Theme.setLyrics(!Theme.lyrics());
-                else if (i == 3) Theme.setDiscordStatus(!Theme.discordStatus());
                 else MenuOptions.setEnabled(!MenuOptions.enabled());
                 return true;
             }

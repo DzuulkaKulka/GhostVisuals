@@ -8,14 +8,18 @@ import com.ghostvisuals.client.module.setting.BooleanSetting;
 import com.ghostvisuals.client.module.setting.ColorSetting;
 import com.ghostvisuals.client.module.setting.ModeSetting;
 import com.ghostvisuals.client.module.setting.NumberSetting;
+import com.ghostvisuals.client.module.modules.player.HitSounds;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -31,26 +35,35 @@ public class TargetEffects extends Module {
     private static final Identifier GLOW = texture("angel/glow.png");
     private static final Identifier COIN = texture("textures/target/coin.png");
     private static final int RINGS = 0, ORBITS = 1, LITECOIN = 2, SQUARES = 3, CRYSTALS = 4, SOULS = 5, MARKER = 6,
-            HELIX = 7, RUNE = 8, LIGHTNING = 9, VORTEX = 10;
+            HELIX = 7, RUNE = 8, LIGHTNING = 9, VORTEX = 10, NO_AURA = 11;
     private static final int MAX_TARGETS = 20;
     private static final float TAU = (float) (Math.PI * 2);
     private static final double FADE_IN = 0.3, FADE_OUT = 0.35, HIT = 0.55;
 
     private final ModeSetting mode = new ModeSetting("Mode",
             new String[]{"Rings", "Orbits", "Litecoin", "Squares", "Crystals", "Souls", "Marker",
-                    "Helix", "Magic circle", "Lightning", "Vortex"}, RINGS);
-    private final ColorSetting tint = new ColorSetting("Color");
+                    "Helix", "Magic circle", "Lightning", "Vortex", "None"}, RINGS);
+    private final ColorSetting tint = new ColorSetting("Color").showWhen(this::aura);
     private final ColorSetting second = new ColorSetting("Second color").showWhen(this::glowing);
-    private final NumberSetting size = new NumberSetting("Size", 1f, 0.6f, 1.8f, 0.1f, "x").asPercent(1f);
-    private final NumberSetting speed = new NumberSetting("Speed", 1f, 0.2f, 3f, 0.1f, "x").asPercent(1f);
+    private final NumberSetting size = new NumberSetting("Size", 1f, 0.6f, 1.8f, 0.1f, "x").asPercent(1f).showWhen(this::aura);
+    private final NumberSetting speed = new NumberSetting("Speed", 1f, 0.2f, 3f, 0.1f, "x").asPercent(1f).showWhen(this::aura);
     private final BooleanSetting ground = new BooleanSetting("Ground light", true).showWhen(this::glowing);
     private final BooleanSetting sparks = new BooleanSetting("Sparks", true).showWhen(this::glowing);
-    private final BooleanSetting colorOnHit = new BooleanSetting("Color on hit", true);
-    private final ColorSetting hitColor = new ColorSetting("Hit color").withAuto(0xFF3344).showWhen(colorOnHit::get);
+    private final BooleanSetting colorOnHit = new BooleanSetting("Color on hit", true).showWhen(this::aura);
+    private final ColorSetting hitColor = new ColorSetting("Hit color").withAuto(0xFF3344).showWhen(() -> aura() && colorOnHit.get());
     private final BooleanSetting wave = new BooleanSetting("Wave on hit", true).showWhen(this::glowing);
 
+    private final ModeSetting strike = new ModeSetting("Hit animation", HitAnimations.NAMES, HitAnimations.NONE);
+    private final ColorSetting strikeColor = new ColorSetting("Animation color").showWhen(() -> strike.getIndex() != HitAnimations.NONE);
+    private final NumberSetting strikeSize = new NumberSetting("Animation size", 1f, 0.6f, 1.8f, 0.1f, "x").asPercent(1f)
+            .showWhen(() -> strike.getIndex() > HitAnimations.RECOLOR);
+    private final NumberSetting strikeStrength = new NumberSetting("Color strength", 70, 10, 100, 5, "%").asPercent(100f)
+            .showWhen(() -> strike.getIndex() == HitAnimations.RECOLOR);
+    private final HitAnimations animations = new HitAnimations();
+    private static TargetEffects instance;
+
     public TargetEffects() {
-        super("TargetEffects", "Rings, crystals, lightning and more around the player shown by Enemy HUD", Category.VISUALS);
+        super("TargetEffects", "Rings, crystals, lightning and more around the player shown by Enemy HUD, and an animation when you hit someone", Category.VISUALS);
         add(mode);
         add(tint);
         add(second);
@@ -61,12 +74,51 @@ public class TargetEffects extends Module {
         add(colorOnHit);
         add(hitColor);
         add(wave);
+        add(strike);
+        add(strikeColor);
+        add(strikeStrength);
+        add(strikeSize);
+        instance = this;
         LevelRenderEvents.COLLECT_SUBMITS.register(this::render);
+        AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+            if (level.isClientSide() && player == Minecraft.getInstance().player && entity instanceof LivingEntity living) struck(living);
+            return InteractionResult.PASS;
+        });
+    }
+
+    /** You have just hit something; called before the attack resets how charged it was. */
+    public static void struck(LivingEntity target) {
+        TargetEffects module = instance;
+        if (module == null || !module.isEnabled() || module.strike.getIndex() == HitAnimations.NONE || target.isInvisible()) return;
+        int rgb = module.strikeRgb();
+        if (module.strike.getIndex() == HitAnimations.RECOLOR) {
+            HitTint.paint(rgb, module.strikeStrength.get() / 100f);
+            HitTint.strike(target);
+            return;
+        }
+        boolean crit = HitSounds.kindOf(Minecraft.getInstance().player) == HitSounds.Kind.CRIT;
+        module.animations.strike(target, module.strike.getIndex(), rgb, WorldFx.partner(rgb), crit);
+    }
+
+    /** On automatic the hearts are red and the rest takes the colour of the effect. */
+    private int strikeRgb() {
+        int own = strike.get().equals("Hearts") ? 0xFF3B5C : tint.rgb(Theme.highlight(), 0);
+        return strikeColor.rgb(own, 0) & 0xFFFFFF;
+    }
+
+    @Override
+    public void onTick() {
+        if (strike.getIndex() == HitAnimations.RECOLOR) HitTint.tick(strikeRgb(), strikeStrength.get() / 100f);
+        else HitTint.clear();
+    }
+
+    private boolean aura() {
+        return mode.getIndex() != NO_AURA;
     }
 
     /** Every mode but the coins, which keep their own simple look. */
     private boolean glowing() {
-        return mode.getIndex() != LITECOIN;
+        return mode.getIndex() != LITECOIN && aura();
     }
 
     private static Identifier texture(String path) {
@@ -84,6 +136,13 @@ public class TargetEffects extends Module {
         if (!isEnabled()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) {
+            marks.clear();
+            animations.clear();
+            HitTint.clear();
+            return;
+        }
+        animations.render(ctx, strikeSize.get());
+        if (!aura()) {
             marks.clear();
             return;
         }
@@ -139,6 +198,8 @@ public class TargetEffects extends Module {
     @Override
     protected void onDisable() {
         marks.clear();
+        animations.clear();
+        HitTint.clear();
     }
 
     // ---- coins ----

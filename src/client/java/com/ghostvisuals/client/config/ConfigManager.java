@@ -471,6 +471,8 @@ public final class ConfigManager {
             JsonObject m = object(modules, name);
             // "Sky" was renamed to "Ambience": old configs keep working
             if (m == null && name.equals("Ambience")) m = object(modules, "Sky");
+            // "ChinaHat" became one of many hats
+            if (m == null && name.equals("Hats")) m = object(modules, "ChinaHat");
             // "Butterfly Knife" became "Nóż" (with the karambit), which became "KnifeChanger"
             boolean oldKnife = false;
             if (m == null && name.equals("KnifeChanger")) m = object(modules, "Nóż");

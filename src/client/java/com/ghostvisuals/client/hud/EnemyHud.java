@@ -378,5 +378,6 @@ final class EnemyHud extends HudElement {
                 Math.min(7.5f,(showDistance.get()?48:69)/Math.max(.01f,HudStyle.width(FACE,name,1))));
         if (showDistance.get()) HudStyle.text(ctx,FACE,dist(),x+w-5-HudStyle.width(FACE,dist(),5.5f),cy+6,HudStyle.a(HudStyle.MUTED,alpha),5.5f);
         if (showHealth.get()) health(ctx, px, cy+18.5f, alpha, dt, body);
+        EnemyHitFx.burst(ctx, x + 20, y + 20, since, motion.hits, alpha);
     }
 }

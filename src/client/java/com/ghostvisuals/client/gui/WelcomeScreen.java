@@ -68,7 +68,7 @@ public class WelcomeScreen extends Screen {
         row(ctx, 0, Msdf.KEYBOARD, MenuText.tr("Menu moda otwierasz klawiszem", "This key opens the mod menu"),
                 listening ? MenuText.tr("Naciśnij nowy klawisz, Esc anuluje", "Press a new key, Esc cancels")
                         : MenuText.tr("Kliknij klawisz obok, żeby go zmienić", "Click the key to change it"), W - 62 - KEY_W - 22);
-        row(ctx, 1, Msdf.PANEL, MenuText.tr("Układ HUD: trzy kropki w menu moda", "HUD layout: the three dots in the mod menu"),
+        row(ctx, 1, Msdf.PANEL, MenuText.tr("Układ HUD: klawisz ", "HUD layout: press ") + GhostClient.hudKeyLabel(),
                 MenuText.tr("Tam przesuwasz i powiększasz to, co widać na ekranie", "Move and resize what you see on the screen"), W - 78);
         row(ctx, 2, Msdf.SPARKLES, MenuText.tr("Prawy przycisk myszy w edytorze HUD", "Right click in the HUD editor"),
                 MenuText.tr("Dodaje nowe elementy i otwiera ich opcje", "Adds new elements and opens their options"), W - 78);

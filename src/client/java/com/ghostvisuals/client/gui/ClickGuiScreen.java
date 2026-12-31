@@ -88,6 +88,7 @@ public class ClickGuiScreen extends Screen {
     private static int lastNav;
     private boolean bindingGui;
     private boolean bindingEmote;
+    private boolean bindingHud;
     private Module expandedModule;
     private Module bindingModule;
     /** The module action key waiting for a press. */
@@ -238,7 +239,8 @@ public class ClickGuiScreen extends Screen {
     @Override
     protected void init() {
         bindingGui = false;
-        bindingEmote = false;
+        bindingEmote = bindingHud = false;
+        accountOpen = false;
         refreshConfigs();
         openA.set(0f);
         scrollTarget = 0f;
@@ -390,7 +392,7 @@ public class ClickGuiScreen extends Screen {
             closing = true;
             closeStart = System.nanoTime();
             popup.close();
-            ctxOpen = false;
+            ctxOpen = accountOpen = false;
             dropdown = null;
             paletteOpen = false;
             return;
@@ -625,7 +627,7 @@ public class ClickGuiScreen extends Screen {
         al = contentA;
         {
             pose.pushMatrix();
-            float hoverX = paletteOpen || popup.isOpen() || ctxOpen || expandedModule != null ? -1000f : lx;
+            float hoverX = paletteOpen || popup.isOpen() || ctxOpen || accountOpen || expandedModule != null ? -1000f : lx;
             float te = anim ? enter(0.15f, 0.30f) : 1f;
             pose.pushMatrix();
             pose.translate(0f, -6f * (1f - te));
@@ -643,6 +645,7 @@ public class ClickGuiScreen extends Screen {
 
         al = contentA;
         drawDock(ctx, lx, ly, dt);
+        drawAccount(ctx, lx, ly, dt);
         drawSheet(ctx, lx, ly, contentA, dt);
         al = contentA;
         drawToast(ctx);
@@ -653,6 +656,7 @@ public class ClickGuiScreen extends Screen {
             drawPalette(ctx, lx, ly, dt);
             popup.render(ctx, WIN_W, WIN_H, glassOn() ? Theme.round(32f) : Theme.round(24f), dt, lx, ly);
             drawContextMenu(ctx, lx, ly, dt);
+            drawAccountPanel(ctx, lx, ly, dt);
         }
 
         pose.popMatrix();
@@ -1534,7 +1538,7 @@ public class ClickGuiScreen extends Screen {
         if (glassOn()) Glass.menu(ctx, x, y, w, h, r, Glass.tint(Glass.TINT), al, Glass.BLUR, 9f);
         else if (Theme.isBlur()) Glass.frost(ctx, x, y, w, h, r, al, .58f);
         else Glass.solid(ctx, x, y, w, h, r, al);
-        int over = paletteOpen || popup.isOpen() || ctxOpen ? -1 : dockHit(mx, my);
+        int over = paletteOpen || popup.isOpen() || ctxOpen || accountOpen ? -1 : dockHit(mx, my);
         float want = dockAlong(nav);
         if (dockSelection == null) dockSelection = new Spring(want, 430f, 35f);
         if (!Theme.guiAnimations()) dockSelection.set(want);
@@ -2552,9 +2556,9 @@ public class ClickGuiScreen extends Screen {
     // Three-dots menu
     // ═════════════════════════════════════════════════════════════════
 
-    private static final String[] MENU_ITEMS = {"Appearance", "HUD layout", "Safe mode", "GhostVisuals online", "GUI key", "Emote key"};
-    private static final String[] MENU_HINTS = {"Colors, glass and size", "Move and resize widgets", "", "", "Click to change", "Click to change"};
-    private static final int[] MENU_GLYPHS = {Msdf.PALETTE, Msdf.PANEL, Msdf.CHECK, Msdf.GLOBE, Msdf.KEYBOARD, Msdf.KEYBOARD};
+    private static final String[] MENU_ITEMS = {"Appearance", "HUD layout", "Safe mode", "GUI key", "HUD editor key"};
+    private static final String[] MENU_HINTS = {"Colors, glass and size", "Move and resize widgets", "", "Click to change", "Click to change"};
+    private static final int[] MENU_GLYPHS = {Msdf.PALETTE, Msdf.PANEL, Msdf.CHECK, Msdf.KEYBOARD, Msdf.KEYBOARD};
     private static final float MENU_W = 238f;
     private static final float MENU_ITEM_H = 48f;
     private static final float MENU_PAD = 6f;
@@ -2563,17 +2567,15 @@ public class ClickGuiScreen extends Screen {
     private long safeWarnNanos;
 
     private String menuItem(int i) {
-        if (i == 4) return bindingGui ? Lang.t("Press a key...") : Lang.t("GUI key: ") + com.ghostvisuals.client.GhostClient.guiKeyLabel();
-        if (i == 5) return bindingEmote ? Lang.t("Press a key...") : Lang.t("Emote key: ") + com.ghostvisuals.client.GhostClient.emoteKeyLabel();
+        if (i == 3) return bindingGui ? Lang.t("Press a key...") : Lang.t("GUI key: ") + com.ghostvisuals.client.GhostClient.guiKeyLabel();
+        if (i == 4) return bindingHud ? Lang.t("Press a key...") : Lang.t("HUD editor key: ") + com.ghostvisuals.client.GhostClient.hudKeyLabel();
         if (i == 2) return com.ghostvisuals.client.module.SafeMode.isOn() ? Lang.t("Safe mode: ON") : Lang.t("Safe mode: OFF");
-        if (i == 3) return com.ghostvisuals.client.online.GhostOnline.isOn() ? Lang.t("GhostVisuals online: ON") : Lang.t("GhostVisuals online: OFF");
         return Lang.t(MENU_ITEMS[i]);
     }
 
     private String menuHint(int i) {
-        if (i == 3) return com.ghostvisuals.client.online.GhostOnline.hint();
-        if (i == 4 && bindingGui) return Lang.t("Esc to cancel");
-        if (i == 5 && bindingEmote) return Lang.t("Esc to cancel");
+        if (i == 3 && bindingGui) return Lang.t("Esc to cancel");
+        if (i == 4 && bindingHud) return Lang.t("Esc to cancel");
         if (i != 2) return Lang.t(MENU_HINTS[i]);
         if (safeConfirm()) return Lang.t("Warning! Click again to turn OFF");
         return com.ghostvisuals.client.module.SafeMode.hint();
@@ -2639,19 +2641,14 @@ public class ClickGuiScreen extends Screen {
     }
 
     private boolean contextClick(float mx, float my, int button) {
-        bindingGui = false;
-        bindingEmote = false;
+        bindingGui = bindingHud = false;
         float x = menuX(), y = menuY();
         for (int i = 0; i < MENU_ITEMS.length; i++) {
             float iy = y + MENU_PAD + i * MENU_ITEM_H;
             if (button == 0 && hit(mx, my, x + MENU_PAD, iy, MENU_W - MENU_PAD * 2f, MENU_ITEM_H)) {
-                if (i == 3) {
-                    com.ghostvisuals.client.online.GhostOnline.set(!com.ghostvisuals.client.online.GhostOnline.isOn());
-                    return true;
-                }
-                if (i == 4 || i == 5) {
-                    if (i == 4) bindingGui = true;
-                    else bindingEmote = true;
+                if (i == 3 || i == 4) {
+                    if (i == 3) bindingGui = true;
+                    else bindingHud = true;
                     searchFocused = configInputFocused = false;
                     bindingModule = null;
                     bindingKey = null;
@@ -2679,6 +2676,186 @@ public class ClickGuiScreen extends Screen {
             }
         }
         ctxOpen = false;
+        return true;
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // Account: a tile with your head next to the category bar, and its panel
+    // ═════════════════════════════════════════════════════════════════
+
+    private static final float ACC_W = 304f, ACC_HEAD = 78f, ACC_ROW = 54f, ACC_PAD = 8f;
+    private static final float ACC_H = ACC_HEAD + 3 * ACC_ROW + ACC_PAD;
+    private static final String[] ACC_ROWS = {"GhostVisuals online", "Discord RPC", "Emote key"};
+    private static final int[] ACC_GLYPHS = {Msdf.GLOBE, Msdf.STAR, Msdf.SPARKLES};
+
+    private boolean accountOpen;
+    private long accountNanos;
+    private final Animation accountA = new Animation(0f);
+
+    private static String nick() {
+        var user = Minecraft.getInstance().getUser();
+        return user != null ? user.getName() : Lang.t("Player");
+    }
+
+    /** x, y, width, height: on the line of the bar, at the left edge of the window (at the bottom of an upright bar). */
+    private float[] accountRect() {
+        float across = dockAcross() - DOCK_H / 2f;
+        if (dockUpright()) {
+            float h = Math.min(DOCK_H, WIN_H - dockStart() - dockLength() - 8f);
+            return new float[]{across, WIN_H - h, DOCK_H, h};
+        }
+        float text = Math.max(RenderUtils.stringWidth(Msdf.Face.MEDIUM, nick()) * s(14f),
+                RenderUtils.stringWidth(Msdf.Face.REGULAR, accountState()) * s(10.5f) + 11f);
+        return new float[]{0f, across, Math.min(dockStart() - 14f, 62f + text + 24f), DOCK_H};
+    }
+
+    private static String accountState() {
+        return com.ghostvisuals.client.online.GhostOnline.isOn() ? Lang.t("Online") : Lang.t("Offline");
+    }
+
+    private static int stateColor() {
+        return com.ghostvisuals.client.online.GhostOnline.isOn() ? 0xFF4ADE80 : 0xFF85858C;
+    }
+
+    private boolean overAccount(float mx, float my) {
+        float[] r = accountRect();
+        return hit(mx, my, r[0], r[1], r[2], r[3]);
+    }
+
+    private void head(GuiGraphicsExtractor ctx, float cx, float cy, float size) {
+        var player = Minecraft.getInstance().player;
+        if (player == null) {
+            RenderUtils.lucide(ctx, Msdf.EYE, cx, cy, size * 0.6f, m(INK));
+            return;
+        }
+        Matrix3x2fStack pose = ctx.pose();
+        pose.pushMatrix();
+        pose.translate(cx - size / 2f, cy - size / 2f);
+        pose.scale(size / 32f, size / 32f);
+        net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(ctx, player.getSkin(), 0, 0, 32, Theme.mulAlpha(0xFFFFFFFF, al));
+        pose.popMatrix();
+    }
+
+    private void drawAccount(GuiGraphicsExtractor ctx, float mx, float my, float dt) {
+        float show = enter(0.24f, 0.32f) * dockSwap.get();
+        if (show < 0.01f) return;
+        float before = al;
+        al *= show;
+        float[] r = accountRect();
+        boolean upright = dockUpright();
+        float outward = (dockSide == Theme.BAR_TOP || dockSide == Theme.BAR_LEFT ? -14f : 14f) * (1f - show);
+        float x = r[0] + (upright ? outward : 0f), y = r[1] + (upright ? 0f : outward), w = r[2], h = r[3];
+        float round = Math.min(Theme.round(32f), h / 2f);
+        boolean free = !paletteOpen && !popup.isOpen() && !ctxOpen && !accountOpen && expandedModule == null;
+        float hv = anim("account", accountOpen || free && overAccount(mx, my), dt);
+        RenderUtils.shadow(ctx, x, y, w, h, round, 18, 0, al * 0.46f);
+        if (glassOn()) Glass.menu(ctx, x, y, w, h, round, Glass.tint(Glass.TINT), al, Glass.BLUR, 9f);
+        else if (Theme.isBlur()) Glass.frost(ctx, x, y, w, h, round, al, .58f);
+        else Glass.solid(ctx, x, y, w, h, round, al);
+        if (hv > 0.02f) RenderUtils.rounded(ctx, x + 3f, y + 3f, w - 6f, h - 6f, Math.max(0f, round - 3f), m(Theme.mulAlpha(0x12FFFFFF, hv)));
+        boolean small = upright || w < 112f;
+        float size = small ? Math.min(32f, h - 18f) : 32f, cx = small ? x + w / 2f : x + 34f, cy = y + h / 2f;
+        head(ctx, cx, cy, size + 2f * hv);
+        if (small) {
+            RenderUtils.dot(ctx, cx + size / 2f, cy + size / 2f, 5.5f, m(0xFF161618));
+            RenderUtils.dot(ctx, cx + size / 2f, cy + size / 2f, 3.5f, m(stateColor()));
+        } else {
+            float tx = x + 62f, room = w - 62f - 20f;
+            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, RenderUtils.clip(font, nick(), room, s(14f)), tx, cy - 8f, m(INK), s(14f));
+            RenderUtils.dot(ctx, tx + 3f, cy + 10f, 3f, m(stateColor()));
+            RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, accountState(), tx + 11f, cy + 10f, m(Theme.mix(TEXT_2, INK, hv)), s(10.5f));
+        }
+        al = before;
+    }
+
+    /** x and y of the open panel: beside the tile, towards the middle of the window. */
+    private float[] accountPanel() {
+        float[] r = accountRect();
+        return switch (dockSide) {
+            case Theme.BAR_TOP -> new float[]{r[0], r[1] + r[3] + 10f};
+            case Theme.BAR_LEFT -> new float[]{r[0] + r[2] + 10f, r[1] + r[3] - ACC_H};
+            case Theme.BAR_RIGHT -> new float[]{r[0] - 10f - ACC_W, r[1] + r[3] - ACC_H};
+            default -> new float[]{r[0], r[1] - 10f - ACC_H};
+        };
+    }
+
+    private void drawAccountPanel(GuiGraphicsExtractor ctx, float mx, float my, float dt) {
+        float fade = accountA.update(accountOpen ? 1f : 0f, dt, 22f);
+        if (fade < 0.03f) return;
+        boolean motion = Theme.guiAnimations();
+        float t = motion ? since(accountNanos) / 1000f : 10f;
+        float grow = accountOpen ? (motion ? springF(t, 2.8f, 0.66f) : 1f) : fade;
+        float scale = 0.4f + 0.6f * grow;
+        float[] at = accountPanel(), tile = accountRect();
+        float x = at[0], y = at[1], w = ACC_W, h = ACC_H;
+        // grows out of the head on the tile
+        float ox = Math.max(x, Math.min(x + w, tile[0] + 34f)), oy = tile[1] > y + h ? y + h : tile[1] < y ? y : tile[1] + tile[3] / 2f;
+        Matrix3x2fStack pose = ctx.pose();
+        pose.pushMatrix();
+        pose.translate(ox, oy);
+        pose.scale(scale, scale);
+        pose.translate(-ox, -oy);
+        al = Math.min(1f, fade);
+        float round = Math.min(Theme.round(24f), 24f);
+        RenderUtils.shadow(ctx, x, y, w, h, round, 28, 0, al * 0.55f);
+        com.ghostvisuals.client.hud.HudStyle.surface(ctx, x, y, w, h, round, 0xF5151518, al);
+
+        float cy = y + ACC_HEAD / 2f + 2f;
+        head(ctx, x + 40f, cy, 42f);
+        RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, RenderUtils.clip(font, nick(), w - 92f, s(17f)), x + 74f, cy - 9f, m(INK), s(17f));
+        RenderUtils.dot(ctx, x + 77f, cy + 12f, 3f, m(stateColor()));
+        RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, accountState(), x + 85f, cy + 12f, m(TEXT_2), s(11.5f));
+        RenderUtils.hLine(ctx, x + 18f, y + ACC_HEAD - 1f, w - 36f, m(LINE_HI));
+
+        boolean[] on = {com.ghostvisuals.client.online.GhostOnline.isOn(), Theme.discordStatus()};
+        float base = al;
+        for (int i = 0; i < ACC_ROWS.length; i++) {
+            float in = motion ? easeOutN(clamp01((t - 0.06f - i * 0.06f) / 0.26f), 3f) : 1f;
+            al = base * in;
+            float iy = y + ACC_HEAD + 2f + i * ACC_ROW, mid = iy + ACC_ROW / 2f, ix = x - 16f * (1f - in);
+            float hv = anim("acc" + i, accountOpen && hit(mx, my, x + ACC_PAD, iy, w - ACC_PAD * 2f, ACC_ROW), dt);
+            if (hv > 0.02f) RenderUtils.rounded(ctx, x + ACC_PAD, iy + 1f, w - ACC_PAD * 2f, ACC_ROW - 2f, 15f, m(Theme.mulAlpha(0x17FFFFFF, hv)));
+            RenderUtils.dot(ctx, ix + 34f, mid, 15f, m(0x14FFFFFF));
+            RenderUtils.lucide(ctx, ACC_GLYPHS[i], ix + 34f, mid, 14f + hv, m(INK));
+            float room;
+            if (i < 2) {
+                float p = anim("accOn" + i, on[i], dt);
+                switchControl(ctx, x + w - 20f - TOGGLE_W, mid - TOGGLE_H / 2f, p);
+                room = w - 58f - TOGGLE_W - 28f;
+            } else {
+                String key = bindingEmote ? "..." : com.ghostvisuals.client.GhostClient.emoteKeyLabel();
+                key = RenderUtils.clip(font, key, 92f, s(12f));
+                float kw = Math.max(30f, RenderUtils.stringWidth(Msdf.Face.MEDIUM, key) * s(12f) + 20f), kx = x + w - 20f - kw;
+                RenderUtils.rounded(ctx, kx, mid - 13f, kw, 26f, 8f, m(bindingEmote ? Theme.highlight() : Theme.mix(0x1FFFFFFF, 0x33FFFFFF, hv)));
+                RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, key, kx + kw / 2f, mid,
+                        m(bindingEmote ? (Theme.isMono() ? 0xFF101012 : Theme.onAccent()) : INK), s(12f));
+                room = w - 58f - kw - 28f;
+            }
+            String hint = switch (i) {
+                case 0 -> com.ghostvisuals.client.online.GhostOnline.hint();
+                case 1 -> on[1] ? Lang.t("Shown on your Discord profile") : Lang.t("Hidden on Discord");
+                default -> bindingEmote ? Lang.t("Press a key, Esc to cancel") : Lang.t("Opens the emote wheel");
+            };
+            RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, Lang.t(ACC_ROWS[i]), ix + 58f, mid - 7f, m(INK), s(13f));
+            RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, RenderUtils.clip(font, hint, room, s(10f)), ix + 58f, mid + 9f, m(MUTED), s(10f));
+        }
+        pose.popMatrix();
+        al = 1f;
+    }
+
+    private boolean accountClick(float mx, float my, int button) {
+        boolean waiting = bindingEmote;
+        bindingEmote = false;
+        float[] at = accountPanel();
+        if (!hit(mx, my, at[0], at[1], ACC_W, ACC_H)) {
+            accountOpen = false;
+            return true;
+        }
+        int row = (int) Math.floor((my - at[1] - ACC_HEAD - 2f) / ACC_ROW);
+        if (button != 0 || my < at[1] + ACC_HEAD + 2f || row >= ACC_ROWS.length) return true;
+        if (row == 0) com.ghostvisuals.client.online.GhostOnline.set(!com.ghostvisuals.client.online.GhostOnline.isOn());
+        else if (row == 1) Theme.setDiscordStatus(!Theme.discordStatus());
+        else bindingEmote = !waiting;
         return true;
     }
 
@@ -2836,6 +3013,7 @@ public class ClickGuiScreen extends Screen {
         }
 
         if (ctxOpen) return contextClick(mx, my, button);
+        if (accountOpen) return accountClick(mx, my, button);
 
         if (popup.isOpen() && popup.mouseClicked(mx, my)) return true;
         if (popup.isOpen()) {
@@ -2848,6 +3026,15 @@ public class ClickGuiScreen extends Screen {
             return true;
         }
 
+        if (button == 0 && overAccount(mx, my)) {
+            accountOpen = true;
+            accountNanos = System.nanoTime();
+            inspect(null);
+            searchFocused = configInputFocused = false;
+            bindingModule = null;
+            bindingKey = null;
+            return true;
+        }
         int dest = dockHit(mx, my);
         if (dest >= 0) {
             inspect(null);
@@ -3016,7 +3203,7 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double hAmount, double vAmount) {
-        if (paletteOpen) return true;
+        if (paletteOpen || accountOpen) return true;
         float scale = uiScale();
         float mx = (float) ((mouseX - originX(scale)) / scale);
         float my = (float) ((mouseY - originY(scale)) / scale);
@@ -3089,6 +3276,16 @@ public class ClickGuiScreen extends Screen {
             if (key == GLFW.GLFW_KEY_UNKNOWN) return true;
             bindingEmote = false;
             if (key != GLFW.GLFW_KEY_ESCAPE) com.ghostvisuals.client.GhostClient.bindEmoteKey(event);
+            return true;
+        }
+        if (bindingHud) {
+            if (key == GLFW.GLFW_KEY_UNKNOWN) return true;
+            bindingHud = false;
+            if (key != GLFW.GLFW_KEY_ESCAPE) com.ghostvisuals.client.GhostClient.bindHudKey(event);
+            return true;
+        }
+        if (accountOpen && key == GLFW.GLFW_KEY_ESCAPE) {
+            accountOpen = false;
             return true;
         }
         if (bindingGui) {

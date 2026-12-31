@@ -24,10 +24,10 @@ final class EnemyHitFx {
 
         var pose = ctx.pose();
         pose.pushMatrix();
-        pose.translate(cx + side * 1.45f * kick, cy - .85f * kick);
+        pose.translate(cx + side * .9f * kick, cy - .5f * kick);
         if (active) {
-            pose.rotate(side * .075f * kick);
-            pose.scale(1f - .105f * kick, 1f + .035f * kick);
+            pose.rotate(side * .035f * kick);
+            pose.scale(1f - .05f * kick, 1f + .02f * kick);
         }
         net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(ctx,face.getSkin(),-15,-15,30);
         if (active && seconds < .135f) {
@@ -36,23 +36,42 @@ final class EnemyHitFx {
                     Theme.withAlpha(0xFF4141, .37f * fade * fade * alpha));
         }
         pose.popMatrix();
+    }
 
-        if (!active || seconds >= .32f) return;
-        int accent = Theme.accent();
-        for (int i = 0; i < 4; i++) {
-            bits = bits * 1664525 + 1013904223;
-            float jitter = (bits >>> 24) / 255f;
-            float t = (seconds - .009f * i) / (.22f + .07f * jitter);
-            if (t <= 0f || t >= 1f) continue;
-            float travel = t * (2f - t);
-            float lane = i - 1.5f;
-            // Keep the rightmost fleck inside the gap before the name at cx + 20.
-            float x = cx + side * (11f + (6f + jitter) * travel);
-            float y = cy + lane * (3f + 5f * travel) - (6f + jitter * 3f) * travel + 5f * t * t;
-            float size = (1.7f + jitter * .9f) * (1f - .65f * t);
-            float opacity = Math.min(1f, 8f * t) * (1f - t * t);
-            RenderUtils.rounded(ctx, x - size * .5f, y - size * .5f, size, size, size * .22f,
-                    HudStyle.a(accent, alpha * opacity));
+    /** Bits of all kinds bursting out of the head, different with every hit. */
+    static void burst(GuiGraphicsExtractor ctx, float cx, float cy, float seconds, int seed, float alpha) {
+        if (seconds < 0f || seconds >= .85f || alpha <= 0f) return;
+        int accent = Theme.accent() & 0xFFFFFF;
+        int[] colors = {accent, 0xFF5A5A, 0xFFFFFF, 0xFFC24A, accent, 0xFF8A3D};
+        var random = new java.util.Random(seed * 0x9E3779B97F4A7C15L);
+        random.nextInt();
+        int count = 13 + random.nextInt(5);
+        for (int i = 0; i < count; i++) {
+            double angle = (i + random.nextFloat() * .9f) / count * Math.PI * 2;
+            float speed = 26f + 42f * random.nextFloat(), life = .42f + .4f * random.nextFloat(), spin = (random.nextFloat() - .5f) * 14f;
+            float size = 1.8f + 2.4f * random.nextFloat();
+            int kind = random.nextInt(4), rgb = colors[random.nextInt(colors.length)];
+            float t = seconds / life;
+            if (t >= 1f) continue;
+            // a quick start slowed by the air, then gravity takes over
+            float way = speed * (1f - (float) Math.exp(-4.2f * seconds)) / 4.2f * 2.1f;
+            float x = cx + (float) Math.cos(angle) * (9f + way), y = cy + (float) Math.sin(angle) * (9f + way) - 5f * seconds + 34f * seconds * seconds;
+            float now = size * (t < .1f ? .5f + 5f * t : 1f - .55f * t), opacity = alpha * Math.min(1f, 2.6f * (1f - t));
+            int color = HudStyle.a(0xFF000000 | rgb, opacity);
+            var pose = ctx.pose();
+            pose.pushMatrix();
+            pose.translate(x, y);
+            pose.rotate((float) angle + spin * seconds);
+            switch (kind) {
+                case 0 -> RenderUtils.dot(ctx, 0f, 0f, now * .55f, color);
+                case 1 -> RenderUtils.rounded(ctx, -now / 2f, -now / 2f, now, now, now * .15f, color);
+                case 2 -> RenderUtils.rounded(ctx, -now * .85f, -now * .22f, now * 1.7f, now * .44f, now * .2f, color);
+                default -> {
+                    RenderUtils.rounded(ctx, -now * .85f, -now * .17f, now * 1.7f, now * .34f, now * .17f, color);
+                    RenderUtils.rounded(ctx, -now * .17f, -now * .85f, now * .34f, now * 1.7f, now * .17f, color);
+                }
+            }
+            pose.popMatrix();
         }
     }
 

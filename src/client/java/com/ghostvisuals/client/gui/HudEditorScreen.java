@@ -181,6 +181,11 @@ public class HudEditorScreen extends Screen {
             onClose();
             return true;
         }
+        // the key that opened the editor closes it again
+        if (com.ghostvisuals.client.GhostClient.matchesHudKey(event)) {
+            onClose();
+            return true;
+        }
         return super.keyPressed(event);
     }
 }

@@ -35,6 +35,17 @@ public final class Synth {
             case "Pop" -> render(0.09, t -> Math.sin(2 * Math.PI * (560 * t - 2200 * t * t)) * Math.exp(-t * 35) * 0.9);
             case "Click" -> render(0.04, t -> Math.exp(-t * 160) * (0.5 * sin(2400, t) + 0.4 * (random.nextDouble() * 2 - 1)));
             case "Coin" -> render(0.4, t -> (t < 0.07 ? soft(988, t) : soft(1319, t) * Math.exp(-(t - 0.07) * 9)) * 0.45);
+            // three quick steps up and a held top note with its overtones
+            case "Level up" -> render(0.85, t -> {
+                double[] notes = {784, 988, 1175, 1568};
+                double value = 0;
+                for (int i = 0; i < notes.length; i++) {
+                    double own = t - i * 0.075;
+                    if (own > 0) value += (sin(notes[i], own) + 0.35 * sin(notes[i] * 2, own) * Math.exp(-own * 9)
+                            + 0.12 * sin(notes[i] * 4, own) * Math.exp(-own * 20)) * Math.exp(-own * (i == 3 ? 5.5 : 13)) * Math.min(1, own * 300);
+                }
+                return value * 0.36;
+            });
             default -> render(0.3, t -> Math.exp(-t * 16) * (0.7 * Math.sin(2 * Math.PI * (210 * t - 130 * t * t)) + 0.3 * sin(431, t))
                     + Math.exp(-t * 220) * 0.35 * (random.nextDouble() * 2 - 1)); // Wood
         };

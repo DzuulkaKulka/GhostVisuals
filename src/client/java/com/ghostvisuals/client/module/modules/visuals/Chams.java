@@ -13,7 +13,7 @@ public abstract class Chams extends Module {
     private static final int[] GLOWS = {0, 0xBFD6FF, 0xFF7A18, 0x22E6FF, 0xFF4A12, 0xA855FF};
 
     private final ModeSetting style = add(new ModeSetting("Style",
-            new String[]{"Outline", "Liquid Metal", "Fire", "Ocean", "Lava", "Galaxy"}, 0));
+            new String[]{"Color", "Liquid Metal", "Fire", "Ocean", "Lava", "Galaxy"}, 0));
     private final ColorSetting color = add(new ColorSetting("Glow color"));
     private final BooleanSetting outline = add(new BooleanSetting("Outline bloom", true));
     private final NumberSetting size = add(new NumberSetting("Glow size", 1f, 0.3f, 2.5f, 0.1f, "x").asPercent(1f));
@@ -27,7 +27,7 @@ public abstract class Chams extends Module {
     public int style() { return style.getIndex(); }
     public float size() { return size.get(); }
     public float trail() { return trail.get(); }
-    /** The plain outline keeps the hand as it is, with only a light wash of the glow colour. */
+    /** The plain colour keeps the hand as it is, with only a light wash of the glow colour. */
     public float fill() { return style.getIndex() == 0 ? fill.get() * 0.35f : fill.get(); }
     public boolean outline() { return outline.get(); }
 

@@ -18,6 +18,21 @@ import org.lwjgl.glfw.GLFW;
 public class GhostClient implements ClientModInitializer {
     private static KeyMapping openGui;
     private static KeyMapping emoteKey;
+    private static KeyMapping hudKey;
+
+    public static String hudKeyLabel() {
+        return hudKey.getTranslatedKeyMessage().getString();
+    }
+
+    public static boolean matchesHudKey(net.minecraft.client.input.KeyEvent event) {
+        return hudKey.matches(event);
+    }
+
+    public static void bindHudKey(net.minecraft.client.input.KeyEvent event) {
+        hudKey.setKey(InputConstants.getKey(event));
+        KeyMapping.resetMapping();
+        net.minecraft.client.Minecraft.getInstance().options.save();
+    }
 
     public static String emoteKeyLabel() {
         return emoteKey.getTranslatedKeyMessage().getString();
@@ -70,6 +85,8 @@ public class GhostClient implements ClientModInitializer {
 
         emoteKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.ghostvisuals.emotes", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, openGui.getCategory()));
+        hudKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.ghostvisuals.hud_editor", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, openGui.getCategory()));
 
         ModuleManager.getInstance();
         com.ghostvisuals.client.config.ConfigManager.init();
@@ -103,6 +120,12 @@ public class GhostClient implements ClientModInitializer {
             if (emoteKey.consumeClick() && client.player != null && client.gui.screen() == null) {
                 client.gui.setScreen(new com.ghostvisuals.client.emote.EmoteWheelScreen());
                 while (emoteKey.consumeClick()) { }
+            }
+            if (hudKey.consumeClick()) {
+                while (hudKey.consumeClick()) { }
+                if (client.player != null && client.gui.screen() == null && com.ghostvisuals.client.hud.HudManager.get() != null) {
+                    client.gui.setScreen(new com.ghostvisuals.client.gui.HudEditorScreen(null));
+                }
             }
             com.ghostvisuals.client.emote.Emotes.tick(client);
             com.ghostvisuals.client.cosmetics.Kite.tick(client);

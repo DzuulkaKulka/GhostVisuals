@@ -166,7 +166,7 @@ register\(\(s, x, y, sx, sy, used\) -> \{\s*GhostSkin\.scroll\(s, sy\);\s*return
 Math\.max\(1, (.*?getGuiScale\(\))\) => Math.max(1, (float) $1)
 
 [GhostClient]
-\b(emoteKey|openGui)\.matches\(event\) => $1.matches(event.key(), event.scancode())
+\b(emoteKey|openGui|hudKey)\.matches\(event\) => $1.matches(event.key(), event.scancode())
 InputConstants\.getKey\(event\) => InputConstants.getKey(event.key(), event.scancode())
 new KeyMapping\.Category\(\s*ResourceLocation\.fromNamespaceAndPath\("ghostvisuals", "category"\)\) => "category.ghostvisuals"
 KeyMapping\.Category => String

@@ -96,6 +96,7 @@ public class FakePlayer extends Module {
         LocalPlayer player = mc.player;
         if (module == null || player == null || mc.level == null || target != module.dummy) return;
         Dummy dummy = module.dummy;
+        com.ghostvisuals.client.module.modules.visuals.TargetEffects.struck(dummy);
 
         ItemStack weapon = player.getMainHandItem();
         double[] base = {player.getAttributeBaseValue(Attributes.ATTACK_DAMAGE)};
@@ -139,7 +140,7 @@ public class FakePlayer extends Module {
         if (crit) player.crit(dummy);
         boolean sweep = !crit && charge > 0.9f && player.onGround() && !player.isSprinting()
                 && weapon.is(net.minecraft.tags.ItemTags.SWORDS);
-        if (!HitSounds.hit(crit ? HitSounds.Kind.CRIT : sweep ? HitSounds.Kind.SWEEP : HitSounds.Kind.NORMAL)) {
+        if (!HitSounds.hit(crit ? HitSounds.Kind.CRIT : sweep ? HitSounds.Kind.SWEEP : HitSounds.Kind.NORMAL, dummy)) {
             module.sound(dummy, crit ? SoundEvents.PLAYER_ATTACK_CRIT
                     : charge > 0.9f ? SoundEvents.PLAYER_ATTACK_STRONG : SoundEvents.PLAYER_ATTACK_WEAK);
         }
@@ -154,6 +155,7 @@ public class FakePlayer extends Module {
                         0, 0.02, 0);
             }
             player.sendOverlayMessage(Component.literal(Lang.t("FakePlayer is down")));
+            HitSounds.killed(dummy);
             com.ghostvisuals.client.module.modules.visuals.KillEffects.died(dummy);
             module.setEnabled(false);
         }

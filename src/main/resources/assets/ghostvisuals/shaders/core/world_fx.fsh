@@ -3,7 +3,7 @@
 #moj_import <minecraft:fog.glsl>
 #moj_import <minecraft:dynamictransforms.glsl>
 
-// Every glowing world shape of TargetEffects, JumpCircles and ChinaHat. The output is premultiplied:
+// Every glowing world shape of TargetEffects, JumpCircles and Hats. The output is premultiplied:
 // "ink" also covers what is behind it (so it reads in daylight), "halo" is mostly added light.
 
 in vec4 tint;
@@ -101,6 +101,12 @@ void main() {
         ink = line(r - 0.72, 0.008, px) * (0.45 + 0.55 * pow(0.5 + 0.5 * cos(a * 2.0 - B * TAU), 3.0));
         base = mix(base, second, 0.5 + 0.5 * cos(a + B * TAU));
         halo *= smoothstep(1.0, 0.85, r);
+    } else if (kind == 8) {             // a lit solid piece of hats and hit animations
+        vec3 n = normalize(cross(dFdx(place), dFdy(place)));
+        float rim = pow(1.0 - abs(dot(n, normalize(place))), 3.0);
+        paint = base * (0.34 + 0.72 * C) + vec3(0.20) * smoothstep(0.72, 1.0, C);
+        cover = A;
+        halo = rim * 0.16;
     } else if (kind == 9) {             // aiming marker, drawn whole on one square facing the camera
         float r = length(uv);
         vec2 q = turn(uv, B * TAU);

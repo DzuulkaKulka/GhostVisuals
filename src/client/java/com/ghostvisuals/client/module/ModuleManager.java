@@ -40,7 +40,7 @@ public class ModuleManager {
         register(new com.ghostvisuals.client.module.modules.visuals.TargetEffects());
         register(new com.ghostvisuals.client.module.modules.visuals.HandChams());
         register(new com.ghostvisuals.client.module.modules.visuals.PlayerChams());
-        register(new com.ghostvisuals.client.module.modules.visuals.ChinaHat());
+        register(new com.ghostvisuals.client.module.modules.visuals.Hats());
         register(new com.ghostvisuals.client.module.modules.visuals.Trails());
         register(new com.ghostvisuals.client.module.modules.visuals.JumpCircles());
         register(new com.ghostvisuals.client.module.modules.visuals.DamageNumbers());

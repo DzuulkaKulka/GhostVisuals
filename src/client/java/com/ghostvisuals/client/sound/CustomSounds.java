@@ -32,14 +32,14 @@ import java.util.concurrent.Executors;
  */
 public final class CustomSounds {
 
-    public static final String[] KEYS = {"normal", "crit", "sweep"};
+    public static final String[] KEYS = {"normal", "crit", "sweep", "kill"};
     private static final int MAX_BYTES = 2 * 1024 * 1024;
     private static final int MAX_SECONDS = 5;
 
-    private static final String[] links = {"", "", ""};
-    private static final Clip[] clips = new Clip[3];
-    private static final String[] status = {"", "", ""};
-    private static final int[] request = new int[3];
+    private static final String[] links = {"", "", "", ""};
+    private static final Clip[] clips = new Clip[4];
+    private static final String[] status = {"", "", "", ""};
+    private static final int[] request = new int[4];
     private static boolean loaded;
 
     private static final ExecutorService IO = Executors.newSingleThreadExecutor(r -> {
