@@ -63,7 +63,8 @@ public class KillEffects extends Module {
 
     // configs keep the number of the effect, so new ones go to the end
     private final ModeSetting effect = new ModeSetting("Effect",
-            new String[]{"Angel", "Lightning", "Ghost", "Ragdoll", "Random", "Bishop", "Tung Tung Tung Sahur"}, ANGEL);
+            new String[]{"Angel", "Lightning", "Ghost", "Ragdoll", "Random", "Bishop", "Tung Tung Tung Sahur"}, ANGEL)
+            .listed("Angel", "Ghost", "Lightning", "Bishop", "Ragdoll", "Tung Tung Tung Sahur", "Random").lineAbove(6);
 
     /** The picked colour, or the part's own colour while none is picked. */
     private static int tinted(int fallback) {

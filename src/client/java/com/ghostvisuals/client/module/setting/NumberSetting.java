@@ -34,7 +34,8 @@ public final class NumberSetting extends Setting {
 
     /** Like {@link #asPercent()}, with this value exactly in the middle (50%). */
     public NumberSetting asPercent(float middle) {
-        normal = middle;
+        // A middle on the edge would leave half of the slider dead.
+        normal = middle > min && middle < max ? middle : Float.NaN;
         return asPercent();
     }
 

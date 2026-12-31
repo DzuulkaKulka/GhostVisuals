@@ -42,7 +42,9 @@ public class TargetEffects extends Module {
 
     private final ModeSetting mode = new ModeSetting("Mode",
             new String[]{"Rings", "Orbits", "Litecoin", "Squares", "Crystals", "Souls", "Marker",
-                    "Helix", "Magic circle", "Lightning", "Vortex", "None"}, RINGS);
+                    "Helix", "Magic circle", "Lightning", "Vortex", "None"}, RINGS)
+            .listed("None", "Rings", "Orbits", "Squares", "Crystals", "Souls", "Marker", "Helix", "Magic circle", "Lightning",
+                    "Vortex", "Litecoin").lineAbove(1);
     private final ColorSetting tint = new ColorSetting("Color").showWhen(this::aura);
     private final ColorSetting second = new ColorSetting("Second color").showWhen(this::glowing);
     private final NumberSetting size = new NumberSetting("Size", 1f, 0.6f, 1.8f, 0.1f, "x").asPercent(1f).showWhen(this::aura);
@@ -57,7 +59,7 @@ public class TargetEffects extends Module {
     private final ColorSetting strikeColor = new ColorSetting("Animation color").showWhen(() -> strike.getIndex() != HitAnimations.NONE);
     private final NumberSetting strikeSize = new NumberSetting("Animation size", 1f, 0.6f, 1.8f, 0.1f, "x").asPercent(1f)
             .showWhen(() -> strike.getIndex() > HitAnimations.RECOLOR);
-    private final NumberSetting strikeStrength = new NumberSetting("Color strength", 70, 10, 100, 5, "%").asPercent(100f)
+    private final NumberSetting strikeStrength = new NumberSetting("Color strength", 70, 0, 100, 5, "%").asPercent()
             .showWhen(() -> strike.getIndex() == HitAnimations.RECOLOR);
     private final HitAnimations animations = new HitAnimations();
     private static TargetEffects instance;

@@ -40,7 +40,8 @@ public final class JumpCircles extends Module {
             new String[]{"Wave", "Thin ring", "Ripples", "Spiral", "Star", "Checkers", "Pixels", "Bounce", "Collapse"}, WAVE)
             .showWhen(this::blocks));
     private final ModeSetting mixing = add(new ModeSetting("Color mix",
-            new String[]{"Outwards", "Around", "Checkered", "Random", "Over time"}, OUTWARDS).showWhen(this::blocks));
+            new String[]{"Outwards", "Around", "Checkered", "Random", "Over time"}, OUTWARDS)
+            .listed("Outwards", "Around", "Checkered", "Over time", "Random").showWhen(this::blocks));
     private final ColorSetting color = add(new ColorSetting("Color"));
     private final ColorSetting second = add(new ColorSetting("Second color"));
     private final NumberSetting radius = add(new NumberSetting("Size", 1.4f, 0.6f, 3f, 0.1f).asPercent());

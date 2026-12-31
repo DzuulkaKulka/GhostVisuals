@@ -704,8 +704,10 @@ public class ClickGuiScreen extends Screen {
         float saved = al;
         al = p;
         com.ghostvisuals.client.hud.HudStyle.surface(ctx, x, y, w, h, 8f, 0xFF151517, al);
-        for (int i = 0; i < m.count(); i++) {
-            float iy = y + 4f + i * itemH;
+        for (int row = 0; row < m.count(); row++) {
+            int i = m.inRow(row);
+            float iy = y + 4f + row * itemH;
+            if (m.hasLineAbove(row)) RenderUtils.hLine(ctx, x + 14f, iy, w - 28f, m(0x24FFFFFF));
             boolean selected = i == m.getIndex();
             boolean hv = hit(mx, my, x + 4f, iy, w - 8f, itemH);
             float v = anim("dd" + System.identityHashCode(m) + i, hv, dt);
@@ -3013,7 +3015,7 @@ public class ClickGuiScreen extends Screen {
             float[] r = dropdownRect();
             if (hit(mx, my, r[0], r[1], r[2], r[3])) {
                 int i = (int) ((my - r[1] - 4f) / 24f);
-                if (i >= 0 && i < dropdown.count()) dropdown.setIndex(i);
+                if (i >= 0 && i < dropdown.count()) dropdown.setIndex(dropdown.inRow(i));
             }
             dropdown = null;
             return true;

@@ -17,7 +17,9 @@ public final class Swing extends Module {
     private static final String[] STYLES = {"No swing", "Vanilla", "Spin 360", "Bonk", "Thrust", "Slash", "Flip",
             "Block hit", "Heavy bonk", "Roll 360", "From me", "Chop", "Stab", "Sweep", "Whirl", "Custom", "Down only"};
     private static final int FIRST_KEYFRAME = 7, CUSTOM = 15, DOWN = 16;
-    private final ModeSetting style = add(new ModeSetting("Animation", STYLES, 0));
+    private final ModeSetting style = add(new ModeSetting("Animation", STYLES, 0)
+            .listed("No swing", "Vanilla", "Down only", "Spin 360", "Bonk", "Thrust", "Slash", "Flip", "Block hit", "Heavy bonk",
+                    "Roll 360", "From me", "Chop", "Stab", "Sweep", "Whirl", "Custom").lineAbove(16));
     private final NumberSetting strength = add(new NumberSetting("Strength", 1f, 0.2f, 2f, 0.05f).asPercent(1f));
     private final NumberSetting ticks = add(new NumberSetting("Duration", 7f, 4f, 16f, 1f, " ticks"));
     private final BooleanSetting blocks = add(new BooleanSetting("Animate on blocks", false));
