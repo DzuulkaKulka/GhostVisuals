@@ -51,8 +51,6 @@ public class TargetEffects extends Module {
     private final NumberSetting speed = new NumberSetting("Speed", 1f, 0.2f, 3f, 0.1f, "x").asPercent(1f).showWhen(this::aura);
     private final BooleanSetting ground = new BooleanSetting("Ground light", true).showWhen(this::glowing);
     private final BooleanSetting sparks = new BooleanSetting("Sparks", true).showWhen(this::glowing);
-    private final BooleanSetting colorOnHit = new BooleanSetting("Color on hit", true).showWhen(this::aura);
-    private final ColorSetting hitColor = new ColorSetting("Hit color").withAuto(0xFF3344).showWhen(() -> aura() && colorOnHit.get());
     private final BooleanSetting wave = new BooleanSetting("Wave on hit", true).showWhen(this::glowing);
 
     private final ModeSetting strike = new ModeSetting("Hit animation", HitAnimations.NAMES, HitAnimations.NONE);
@@ -73,8 +71,6 @@ public class TargetEffects extends Module {
         add(speed);
         add(ground);
         add(sparks);
-        add(colorOnHit);
-        add(hitColor);
         add(wave);
         add(strike);
         add(strikeColor);
@@ -167,7 +163,7 @@ public class TargetEffects extends Module {
             Player target = targets.get(i);
             Vec3 at = target.getPosition(partial);
             Vector3f toCamera = new Vector3f((float) (camera.x - at.x), (float) (camera.y - at.y), (float) (camera.z - at.z));
-            Frame frame = new Frame(time, radius(target), target.getBbHeight(), color(target, i), right, up, toCamera);
+            Frame frame = new Frame(time, radius(target), target.getBbHeight(), color(i), right, up, toCamera);
 
             var pose = ctx.poseStack();
             pose.pushPose();
@@ -182,14 +178,8 @@ public class TargetEffects extends Module {
         return (target.getBbWidth() * 0.5f + 0.42f) * size.get();
     }
 
-    private int color(Player target, int i) {
-        int color = tint.rgb(Theme.highlight(), i * 0.13f);
-        if (colorOnHit.get() && target.hurtTime > 0) color = mix(color, hitRgb(i), Math.min(1, target.hurtTime / 6f));
-        return color;
-    }
-
-    private int hitRgb(int i) {
-        return hitColor.rgb(0xFF3344, i * 0.13f);
+    private int color(int i) {
+        return tint.rgb(Theme.highlight(), i * 0.13f);
     }
 
     private static void submit(LevelRenderContext ctx, PoseStack pose, Identifier texture, Frame frame, Shape shape) {
@@ -315,16 +305,15 @@ public class TargetEffects extends Module {
             if (player.hurtTime > mark.hurt) mark.hitAt = now;
             mark.hurt = player.hurtTime;
             Vector3f place = WorldDraw.relative(mark.at);
-            int color = color(player, mark.order);
+            int color = color(mark.order);
             int other = WorldFx.second(second, tint.rgb(Theme.highlight(), mark.order * 0.13f), mark.order * 0.13f);
-            if (colorOnHit.get() && player.hurtTime > 0) other = mix(other, hitColor.isAuto() ? 0xFF9060 : mix(hitRgb(mark.order), 0xFFFFFF, 0.25f), Math.min(1, player.hurtTime / 6f));
             float hit = wave.get() ? (float) Math.min(1, (now - mark.hitAt) / HIT) : 1;
             float distance = place.length();
             float eased = (float) (1 - Math.pow(1 - mark.shown, 3));
             // a hit pushes the whole effect outwards for a moment
             float push = 1 + 0.16f * (1 - hit) * (1 - hit);
             auras.add(new Aura((float) clock + mark.order * 0.7f, radius(player) * push * (1.35f - 0.35f * eased), player.getBbHeight(),
-                    color, other, colorOnHit.get() ? hitRgb(mark.order) : color, eased, hit, distance > 24 ? 24 : 48, player.getId(), distance));
+                    color, other, color, eased, hit, distance > 24 ? 24 : 48, player.getId(), distance));
             places.add(place);
             standing.add(player.onGround());
         }

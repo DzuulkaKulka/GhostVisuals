@@ -8,20 +8,6 @@ import net.minecraft.world.phys.Vec3;
 final class EnemyAnchor {
     private EnemyAnchor() {}
 
-    static Player nearest(Minecraft mc, double range) {
-        if (mc.level == null || mc.player == null) return null;
-        Player best = null;
-        double limit = range * range;
-        for (Player p : mc.level.players()) {
-            if (p == mc.player || com.ghostvisuals.client.module.modules.visuals.KillEffects.isBody(p) || p.isSpectator() || !p.isAlive() || p.isInvisibleTo(mc.player)) continue;
-            double distance = mc.player.distanceToSqr(p);
-            if (distance > limit || !mc.player.hasLineOfSight(p)) continue;
-            best = p;
-            limit = distance;
-        }
-        return best;
-    }
-
     /**
      * The player on the screen, in GUI units: the box around the whole model, its middle, chest height, and the
      * rectangle of the name above the head ({left, top, right, bottom}, or null).

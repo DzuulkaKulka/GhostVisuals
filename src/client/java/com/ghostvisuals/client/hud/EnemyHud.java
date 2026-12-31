@@ -89,7 +89,7 @@ final class EnemyHud extends HudElement {
             else if (System.nanoTime() - hit > 250_000_000L) trail += (shownHp - trail) * (1 - (float) Math.exp(-dt * 7));
         }
     }
-    private final java.util.WeakHashMap<Player,Motion> motions = new java.util.WeakHashMap<>();
+    private static final java.util.WeakHashMap<Player,Motion> MOTIONS = new java.util.WeakHashMap<>();
     private final Motion previewMotion = new Motion();
     private Motion motion = previewMotion;
     private Player bodyTarget;
@@ -100,23 +100,57 @@ final class EnemyHud extends HudElement {
         double maxSq = range.get()*range.get();
         List<Player> candidates = new ArrayList<>();
         for (Player player : mc.level.players()) {
-            if (player == mc.player || com.ghostvisuals.client.module.modules.visuals.KillEffects.isBody(player)
-                    || player.isSpectator() || !player.isAlive()
-                    || player.isInvisibleTo(mc.player) || mc.player.distanceToSqr(player) > maxSq) continue;
-            if (EnemyAnchor.body(player,sw,sh) != null) candidates.add(player);
+            if (possible(mc, player, maxSq) && EnemyAnchor.body(player,sw,sh) != null) candidates.add(player);
         }
         candidates.sort(java.util.Comparator.comparingDouble(player -> mc.player.distanceToSqr(player)));
         List<Player> selected = new ArrayList<>();
         long now = System.nanoTime();
         for (Player player : candidates) {
-            Motion m = motions.computeIfAbsent(player, key -> new Motion());
-            if (mc.player.hasLineOfSight(player)) m.visible = now;
-            // a corner or a fence post crossing the view must not blink the panel away
-            else if (m.visible == 0 || now - m.visible > 300_000_000L) continue;
+            if (!visible(mc, player, now)) continue;
             selected.add(player);
             if (selected.size() == limit) break;
         }
         return selected;
+    }
+
+    private static boolean possible(Minecraft mc, Player player, double maxSq) {
+        return player != mc.player && !com.ghostvisuals.client.module.modules.visuals.KillEffects.isBody(player)
+                && !player.isSpectator() && player.isAlive() && !player.isRemoved()
+                && !player.isInvisibleTo(mc.player) && mc.player.distanceToSqr(player) <= maxSq;
+    }
+
+    private static boolean visible(Minecraft mc, Player player, long now) {
+        Motion m = MOTIONS.computeIfAbsent(player, key -> new Motion());
+        if (mc.player.hasLineOfSight(player)) m.visible = now;
+        // a corner or a fence post crossing the view must not blink the panel away
+        else return m.visible != 0 && now - m.visible <= 300_000_000L;
+        return true;
+    }
+
+    private static java.lang.ref.WeakReference<Player> viewed = new java.lang.ref.WeakReference<>(null);
+    private static long viewedAt;
+
+    /** The nearest player on the screen; stays for a moment after the last one leaves the view. */
+    private static Player inView(Minecraft mc, double range) {
+        var window = mc.getWindow();
+        int sw = window.getGuiScaledWidth(), sh = window.getGuiScaledHeight();
+        long now = System.nanoTime();
+        Player last = viewed.get(), best = null;
+        double limit = range * range, closest = Double.MAX_VALUE;
+        for (Player player : mc.level.players()) {
+            if (!possible(mc, player, limit)) continue;
+            // two players at about the same distance must not swap all the time
+            double distance = mc.player.distanceTo(player) - (player == last ? .5 : 0);
+            if (distance >= closest || EnemyAnchor.body(player, sw, sh) == null || !visible(mc, player, now)) continue;
+            best = player;
+            closest = distance;
+        }
+        if (best != null) {
+            if (best != last) viewed = new java.lang.ref.WeakReference<>(best);
+            viewedAt = now;
+            return best;
+        }
+        return last != null && last.level() == mc.level && now - viewedAt < 1_000_000_000L && possible(mc, last, limit) ? last : null;
     }
 
     /** Who the Enemy HUD is showing now; the nearest visible player when the HUD is switched off. */
@@ -129,7 +163,7 @@ final class EnemyHud extends HudElement {
             var window = mc.getWindow();
             return hud.bodyTargets(mc, window.getGuiScaledWidth(), window.getGuiScaledHeight());
         }
-        Player nearest = EnemyAnchor.nearest(mc, shown ? hud.range.get() : 30);
+        Player nearest = inView(mc, shown ? hud.range.get() : 30);
         return nearest == null ? List.of() : List.of(nearest);
     }
 
@@ -149,7 +183,7 @@ final class EnemyHud extends HudElement {
     }
 
     private void paint(Player player, Runnable render) {
-        if (motions.get(player).pop < .05f) return;
+        if (MOTIONS.get(player).pop < .05f) return;
         bodyTarget = player;
         render.run();
     }
@@ -175,7 +209,7 @@ final class EnemyHud extends HudElement {
         order.add(0, focus);
         List<float[]> taken = new ArrayList<>();
         for (Player p : order) {
-            Motion m = motions.computeIfAbsent(p, key -> new Motion());
+            Motion m = MOTIONS.computeIfAbsent(p, key -> new Motion());
             EnemyAnchor.Body body = EnemyAnchor.body(p, sw, sh);
             if (body == null) { m.pop = 0; continue; }
             if (m.panelHeight == 0) {
@@ -274,7 +308,7 @@ final class EnemyHud extends HudElement {
     }
 
     private void load(Minecraft mc, boolean editor) {
-        target = editor ? null : bodyTarget != null ? bodyTarget : EnemyAnchor.nearest(mc, range.get());
+        target = editor ? null : bodyTarget != null ? bodyTarget : inView(mc, range.get());
         if (target != null) {
             name = target.getName().getString();
             // Servers name some NPCs with color codes only.
@@ -314,7 +348,7 @@ final class EnemyHud extends HudElement {
         if (target == null && !editor) { w = h = 0; return; }
 
         runtimeScale = 1;
-        motion = target == null ? previewMotion : motions.computeIfAbsent(target, key -> new Motion());
+        motion = target == null ? previewMotion : MOTIONS.computeIfAbsent(target, key -> new Motion());
         motion.update(hp, max, absorb, target == null ? 0 : target.hurtTime, System.nanoTime());
         // a panel on a body is small, so it gets the short codes in a bigger size
         look = new EnchantTags.Look(enchLabels.getIndex() == 0 ? followsWorld() : enchLabels.getIndex() == 2, Math.round(enchPerItem.get()));

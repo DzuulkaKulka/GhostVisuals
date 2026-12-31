@@ -2128,11 +2128,13 @@ public class ClickGuiScreen extends Screen {
         RenderUtils.lucide(ctx, Msdf.CROSS, cx, cy, 13f, m(INK));
 
         float top = y + SHEET_HEAD, bottom = y + h - sheetFoot(module);
-        ctx.enableScissor(Math.round(x), Math.round(top), Math.round(x + w), Math.round(bottom));
+        // a little wider than the tiles: the clip works in whole pixels and would cut the edge of the last one
+        float clipTop = top - 4f, clipBottom = bottom + (module.getCredit().isEmpty() ? 8f : 4f);
+        ctx.enableScissor(Math.round(x), Math.round(clipTop), Math.round(x + w), Math.round(clipBottom));
         float ty = top - scroll;
         for (RowHit row : buildRows(module)) {
             float th = row.h + TILE_PAD * 2f;
-            if (ty + th > top && ty < bottom) {
+            if (ty + th > clipTop && ty < clipBottom) {
                 if (glass) {
                     Sdf.draw(ctx, x + SHEET_PAD, ty, w - SHEET_PAD * 2f, th, 14f, 0f, 1f, m(0x30000000), m(0x1C000000));
                 } else {
@@ -2142,6 +2144,12 @@ public class ClickGuiScreen extends Screen {
             }
             ty += th + TILE_GAP;
         }
+        float limit = sheetLimit();
+        if (!glass && !Theme.isBlur()) {
+            int solid = Glass.solidFill(), clear = Theme.withAlpha(solid, 0f);
+            if (scroll > 2f) RenderUtils.roundedGradient(ctx, x + 4f, clipTop, w - 14f, 18f, 0f, m(solid), m(clear));
+            if (scroll < limit - 2f) RenderUtils.roundedGradient(ctx, x + 4f, clipBottom - 22f, w - 14f, 22f, 0f, m(clear), m(solid));
+        }
         ctx.disableScissor();
         if (!module.getCredit().isEmpty()) {
             String[] credits = module.getCredit().split("\n");
@@ -2149,7 +2157,6 @@ public class ClickGuiScreen extends Screen {
                 RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, credits[i], x + 22f, y + h - 17f - 15f * (credits.length - 1 - i), m(MUTED), s(10.5f));
             }
         }
-        float limit = sheetLimit();
         if (limit > 0f) {
             float view = bottom - top, thumb = view * view / (view + limit);
             RenderUtils.rounded(ctx, x + w - 8f, top + (view - thumb) * clamp01(scroll / limit), 3f, thumb, 1.5f, m(0x50FFFFFF));

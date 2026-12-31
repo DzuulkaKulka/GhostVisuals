@@ -485,9 +485,6 @@ public final class ConfigManager {
                 value(m, def, "key", v -> module.setKey(key(v)));
                 value(m, def, "bind", v -> module.setBindMode(Module.BindMode.valueOf(v.getAsString())));
                 JsonObject settings = object(m, "settings"), defSettings = object(def, "settings");
-                // "Red on hit" became "Color on hit" when the colour could be picked
-                if (settings != null && name.equals("TargetEffects") && settings.has("Red on hit") && !settings.has("Color on hit"))
-                    settings.add("Color on hit", settings.get("Red on hit"));
                 // "Fog" (0 to 3) became "Fog amount" (percent)
                 if (settings != null && name.equals("Ambience") && settings.has("Fog") && !settings.has("Fog amount"))
                     settings.addProperty("Fog amount", com.ghostvisuals.client.module.modules.visuals.Sky.fogAmount(number(settings.get("Fog"))));
