@@ -16,6 +16,7 @@ final class ArmorHud extends HudElement {
     private final ItemStack[] worn = new ItemStack[4];
     // Created lazily: item components are not bound yet when the HUD is constructed at startup.
     private ItemStack[] preview;
+    private final ModeSetting style = option(HudStyle.tileSetting());
     private final BooleanSetting enchants = option(new BooleanSetting("Enchants", false));
     private final ModeSetting labels = option(new ModeSetting("Enchant labels", EnchantTags.LABELS, 0)).showWhen(enchants::get);
     private final NumberSetting perItem = option(new NumberSetting("Enchants per item", 4f, 1f, 7f, 1f, "")).showWhen(enchants::get);
@@ -41,7 +42,7 @@ final class ArmorHud extends HudElement {
             System.arraycopy(preview, 0, worn, 0, 4);
         }
         look = enchants.get() ? new EnchantTags.Look(labels.getIndex() == 2, Math.round(perItem.get())) : null;
-        w = width(worn, false);
+        w = width(worn, style.getIndex() == 1);
         h = height(worn, look);
     }
 
@@ -50,14 +51,14 @@ final class ArmorHud extends HudElement {
     }
 
     @Override public void draw(GuiGraphicsExtractor ctx, float x, float y, float alpha, float dt, boolean editor) {
-        strip(ctx, worn, x, y, alpha, 1f, 16f, false, item -> look);
+        strip(ctx, worn, x, y, alpha, 1f, 16f, style.getIndex() == 1, item -> look);
     }
 
     static boolean damaged(ItemStack item) {
         return !item.isEmpty() && item.isDamageableItem() && item.getMaxDamage() > 0 && item.getDamageValue() > 0;
     }
 
-    private static final float TILE = 20f, GAP = 1.5f;
+    private static final float TILE = 20f, GAP = HudStyle.TILE_GAP;
 
     static float width(ItemStack[] items, boolean tiled) {
         int slots = 0;

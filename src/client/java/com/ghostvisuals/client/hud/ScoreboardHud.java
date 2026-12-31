@@ -22,8 +22,16 @@ import java.util.List;
 /** The server sidebar on a HUD panel: same lines, fonts and colours as the game, but glass and movable. */
 final class ScoreboardHud extends HudElement {
     private static final int LINE_H = 9, PAD_X = 5, PAD_Y = 4, HEAD = 4;
+    private static final int TITLE_H = 13, TILE_H = 11, TILE_STEP = 12, BLANK = 4;
 
-    private record Row(Component name, Component score, int scoreWidth) {}
+    private record Row(Component name, Component score, int scoreWidth) {
+        /** Servers use empty lines as spacing; they get no tile. */
+        boolean blank() {
+            return scoreWidth == 0 && name.getString().replaceAll("\\u00a7.", "").isBlank();
+        }
+    }
+
+    private final com.ghostvisuals.client.module.setting.ModeSetting style = option(HudStyle.tileSetting());
 
     private final List<Row> rows = new ArrayList<>();
     private Component title = Component.empty();
@@ -35,6 +43,7 @@ final class ScoreboardHud extends HudElement {
     /** Until it is moved, the panel grows like the vanilla sidebar (mostly upwards from the middle). */
     @Override public float anchorY(int sh) {
         if (va != V.CENTER || oy != 0f) return super.anchorY(sh);
+        if (style.getIndex() == 1) return sh / 2f + (h - TITLE_H) / 3f * drawScale() - sh();
         return sh / 2f + (rows.size() * LINE_H / 3f + PAD_Y) * drawScale() - sh();
     }
 
@@ -71,6 +80,10 @@ final class ScoreboardHud extends HudElement {
             text = Math.max(text, font.width(row.name) + (row.scoreWidth > 0 ? font.width(": ") + row.scoreWidth : 0));
         w = text + PAD_X * 2;
         h = PAD_Y * 2 + LINE_H + HEAD + rows.size() * LINE_H;
+        if (style.getIndex() == 1) {
+            h = TITLE_H;
+            for (Row row : rows) h += row.blank() ? BLANK : TILE_STEP;
+        }
     }
 
     /** Same choice as the game: the team-coloured sidebar first, then the normal one. */
@@ -85,12 +98,30 @@ final class ScoreboardHud extends HudElement {
     }
 
     @Override public void draw(GuiGraphicsExtractor ctx, float x, float y, float alpha, float dt, boolean editor) {
-        HudStyle.panel(ctx, x, y, w, h, alpha);
+        boolean tiles = style.getIndex() == 1;
+        if (!tiles) HudStyle.panel(ctx, x, y, w, h, alpha);
         Font font = Minecraft.getInstance().font;
         int ink = HudStyle.a(0xFFFFFFFF, alpha);
         var pose = ctx.pose();
         pose.pushMatrix();
         pose.translate(x, y);
+        if (tiles) {
+            HudStyle.tile(ctx, 0, 0, w, TITLE_H, alpha);
+            ctx.text(font, title, ((int) w - font.width(title)) / 2, 3, ink, false);
+            int top = TITLE_H + 1;
+            for (Row row : rows) {
+                if (row.blank()) {
+                    top += BLANK;
+                    continue;
+                }
+                HudStyle.tile(ctx, 0, top, w, TILE_H, alpha);
+                ctx.text(font, row.name, PAD_X, top + 2, ink, false);
+                ctx.text(font, row.score, (int) w - PAD_X - row.scoreWidth, top + 2, ink, false);
+                top += TILE_STEP;
+            }
+            pose.popMatrix();
+            return;
+        }
         ctx.text(font, title, ((int) w - font.width(title)) / 2, PAD_Y + 1, ink, false);
         int line = PAD_Y + LINE_H + HEAD + 1;
         for (Row row : rows) {

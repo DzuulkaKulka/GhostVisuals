@@ -17,6 +17,7 @@ final class HotbarHud extends HudElement {
     /** Raises the stack counts so they stay clear of the white bar under the selected slot. */
     private static final int COUNT_LIFT = 2;
 
+    private final com.ghostvisuals.client.module.setting.ModeSetting style = option(HudStyle.tileSetting());
     private float selected = -1f;
 
     HotbarHud(BooleanSetting visible) {
@@ -46,16 +47,21 @@ final class HotbarHud extends HudElement {
         var pose = ctx.pose();
         pose.pushMatrix();
         pose.translate(x, y);
-        HudStyle.panel(ctx, 0, 0, WIDTH, HEIGHT, alpha);
+        boolean tiles = style.getIndex() == 1;
+        // the slots keep their places, so the hearts above still line up
+        float inset = tiles ? HudStyle.TILE_GAP / 2f : 0f;
+        if (tiles) for (int i = 0; i < 9; i++) HudStyle.tile(ctx, 1f + i * SLOT + inset, 1f, SLOT - inset * 2f, SLOT, alpha);
+        else HudStyle.panel(ctx, 0, 0, WIDTH, HEIGHT, alpha);
         float sx = 1f + selected * SLOT;
-        RenderUtils.rounded(ctx, sx, 1f, SLOT, SLOT, 6f, HudStyle.a(0x52FFFFFF, alpha));
+        RenderUtils.rounded(ctx, sx + inset, 1f, SLOT - inset * 2f, SLOT, tiles ? 5f : 6f, HudStyle.a(0x52FFFFFF, alpha));
         RenderUtils.rounded(ctx, sx + 6f, 19f, SLOT - 12f, 1.5f, .75f, HudStyle.a(0xF0FFFFFF, alpha));
 
         ItemStack off = player.getOffhandItem();
         boolean rightHanded = player.getMainArm() == HumanoidArm.RIGHT;
         if (!off.isEmpty()) {
             int left = rightHanded ? -HEIGHT - 5 : WIDTH + 5;
-            HudStyle.panel(ctx, left, 0, HEIGHT, HEIGHT, alpha);
+            if (tiles) HudStyle.tile(ctx, left + 1f + inset, 1f, SLOT - inset * 2f, SLOT, alpha);
+            else HudStyle.panel(ctx, left, 0, HEIGHT, HEIGHT, alpha);
             item(ctx, mc, player, off, left + 3, 3, 10, COUNT_LIFT);
         }
         for (int i = 0; i < 9; i++) {
@@ -90,7 +96,15 @@ final class HotbarHud extends HudElement {
         ctx.itemDecorations(mc.font, stack, x, y, "");
         if (stack.getCount() > 1) {
             String count = Integer.toString(stack.getCount());
+            // this version draws by depth, and the cooldown shade would cover the count
+            //#if 1.21.4
+            //$ com.ghostvisuals.compat.Gui2d.stack(ctx).pushPose();
+            //$ com.ghostvisuals.compat.Gui2d.stack(ctx).translate(0f, 0f, 300f);
+            //#endif
             ctx.text(mc.font, count, x + 17 - mc.font.width(count), y + 9 - lift, 0xFFFFFFFF, true);
+            //#if 1.21.4
+            //$ com.ghostvisuals.compat.Gui2d.stack(ctx).popPose();
+            //#endif
         }
     }
 

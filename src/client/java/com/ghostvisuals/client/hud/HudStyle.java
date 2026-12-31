@@ -23,7 +23,20 @@ public final class HudStyle {
     public static final float TITLE_EM = 7.5f;
     public static final float SMALL_EM = 6f;
 
+    /** Space between tiles that stand on their own instead of sharing one panel. */
+    public static final float TILE_GAP = 1.5f;
+
     private HudStyle() {}
+
+    /** The "one panel or separate tiles" choice of elements that show several things. */
+    public static com.ghostvisuals.client.module.setting.ModeSetting tileSetting() {
+        return new com.ghostvisuals.client.module.setting.ModeSetting("Style", new String[] { "One panel", "Tiles" }, 0);
+    }
+
+    /** The background of one tile. */
+    public static void tile(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float alpha) {
+        surface(ctx, x, y, w, h, Math.min(5f, h / 2f), PANEL, alpha);
+    }
 
     public static float s(float em) {
         return em / 11f;

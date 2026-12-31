@@ -30,11 +30,17 @@ public final class ListElements {
         private final ModeSetting align = option(new ModeSetting("Align",
                 new String[]{"Right", "Left"}, 0));
         private final BooleanSetting background = option(new BooleanSetting("Background", true));
+        private final ModeSetting style = option(HudStyle.tileSetting()).showWhen(background::get);
         private final BooleanSetting accentLine = option(new BooleanSetting("Accent line", true));
         private final BooleanSetting showKeys = option(new BooleanSetting("Show keybind", false));
 
         private List<Module> active = new ArrayList<>();
         private float rowW;
+        private static final float TILE_H = 12f;
+
+        private boolean tiles() {
+            return background.get() && style.getIndex() == 1;
+        }
 
         public ModuleList(BooleanSetting vis) {
             super("arraylist", "Module list", vis, H.RIGHT, V.TOP, 6f, 6f, null);
@@ -75,24 +81,30 @@ public final class ListElements {
             }
             w = rowW;
             h = active.isEmpty() ? 0f : active.size() * HudStyle.ROW_H + HudStyle.PAD_Y * 2f;
+            if (tiles() && h > 0f) h = active.size() * (TILE_H + HudStyle.TILE_GAP) - HudStyle.TILE_GAP;
         }
 
         @Override
         public void draw(GuiGraphicsExtractor ctx, float x, float y, float alpha, float dt, boolean editor) {
             boolean right = align.getIndex() == 0;
-            if (background.get()) HudStyle.panel(ctx, x, y, w, h, alpha);
-            float ay = y + HudStyle.PAD_Y;
+            boolean tiles = tiles();
+            if (background.get() && !tiles) HudStyle.panel(ctx, x, y, w, h, alpha);
+            float ay = y + (tiles ? (TILE_H - HudStyle.ROW_H) / 2f : HudStyle.PAD_Y);
             for (Module m : active) {
                 String t = text(m);
                 float tw = HudStyle.width(Msdf.Face.MEDIUM, t, HudStyle.ROW_EM);
                 float inset = accentLine.get() ? 13f : 6f;
                 float tx = right ? x + w - inset - tw : x + inset;
+                if (tiles) {
+                    float tileW = tw + inset + 6f;
+                    HudStyle.tile(ctx, right ? x + w - tileW : x, ay - (TILE_H - HudStyle.ROW_H) / 2f, tileW, TILE_H, alpha);
+                }
                 if (accentLine.get()) {
                     float lx = right ? x + w - 8f : x + 6f;
                     RenderUtils.rounded(ctx, lx, ay + HudStyle.ROW_H / 2f - 1f, 2f, 2f, 1f, HudStyle.a(HudStyle.MUTED, alpha));
                 }
                 HudStyle.text(ctx, Msdf.Face.MEDIUM, t, tx, ay + HudStyle.ROW_H / 2f, HudStyle.a(HudStyle.INK, alpha), HudStyle.ROW_EM);
-                ay += HudStyle.ROW_H;
+                ay += tiles ? TILE_H + HudStyle.TILE_GAP : HudStyle.ROW_H;
             }
         }
     }
@@ -175,6 +187,7 @@ public final class ListElements {
     // â”€â”€ Key strokes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     public static final class Keystrokes extends HudElement {
+        private final ModeSetting style = option(HudStyle.tileSetting());
         private final BooleanSetting cps = option(new BooleanSetting("Show CPS", true));
         private final BooleanSetting mouse = option(new BooleanSetting("Mouse buttons", true));
         private final BooleanSetting space = option(new BooleanSetting("Space bar", true));
@@ -189,7 +202,53 @@ public final class ListElements {
         @Override
         public void measure(Minecraft mc, boolean editor) {
             w = 61f;
+            if (style.getIndex() == 1) {
+                h = 2f * KEY + GAP + (mouse.get() ? GAP + mouseH() : 0f) + (space.get() ? GAP + 9f : 0f);
+                return;
+            }
             h = 40f + (mouse.get() ? (cps.get() ? 27f : 17f) : 0f) + (space.get() ? 10f : 0f);
+        }
+
+        private static final float KEY = 19f, GAP = 2f;
+
+        private float mouseH() {
+            return cps.get() ? 25f : 15f;
+        }
+
+        /** One key as a tile of its own; it turns white while held. */
+        private void cap(GuiGraphicsExtractor ctx, String label, String below, float x, float y, float w, float h, float p, float alpha) {
+            float r = rounded.get() ? 5f : 2f;
+            HudStyle.surface(ctx, x, y, w, h, r, HudStyle.PANEL, alpha);
+            if (p > 0f) RenderUtils.rounded(ctx, x, y, w, h, r, HudStyle.a(0xEAF6F6F6, alpha * p));
+            if (label == null) return;
+            int ink = Theme.mix(HudStyle.INK, 0xFF101012, p);
+            float em = w > KEY ? 6.5f : 8.5f, mid = below == null ? y + h / 2f : y + 8f;
+            HudStyle.text(ctx, Msdf.Face.MEDIUM, label, x + (w - HudStyle.width(Msdf.Face.MEDIUM, label, em)) / 2f, mid, HudStyle.a(ink, alpha), em);
+            if (below != null) HudStyle.text(ctx, Msdf.Face.MEDIUM, below, x + (w - HudStyle.width(Msdf.Face.MEDIUM, below, em)) / 2f, y + 17.5f,
+                    HudStyle.a(ink, alpha), em);
+        }
+
+        private void caps(GuiGraphicsExtractor ctx, Minecraft mc, float x, float y, float alpha, boolean live, long now, float dt) {
+            var keys = mc.options;
+            float step = KEY + GAP, row = y + step;
+            cap(ctx, "W", null, x + step, y, KEY, KEY, response(0, live && keys.keyUp.isDown(), dt), alpha);
+            cap(ctx, "A", null, x, row, KEY, KEY, response(1, live && keys.keyLeft.isDown(), dt), alpha);
+            cap(ctx, "S", null, x + step, row, KEY, KEY, response(2, live && keys.keyDown.isDown(), dt), alpha);
+            cap(ctx, "D", null, x + step * 2f, row, KEY, KEY, response(3, live && keys.keyRight.isDown(), dt), alpha);
+            row += step;
+            if (mouse.get()) {
+                float half = (w - GAP) / 2f;
+                cap(ctx, Lang.t("LMB"), cps.get() ? (live ? ClickRate.LEFT.count(now) : 0) + " CPS" : null, x, row, half, mouseH(),
+                        response(4, live && mc.mouseHandler.isLeftPressed(), dt), alpha);
+                cap(ctx, Lang.t("RMB"), cps.get() ? (live ? ClickRate.RIGHT.count(now) : 0) + " CPS" : null, x + half + GAP, row, half, mouseH(),
+                        response(5, live && mc.mouseHandler.isRightPressed(), dt), alpha);
+                row += mouseH() + GAP;
+            }
+            if (space.get()) {
+                float p = response(6, live && keys.keyJump.isDown(), dt);
+                cap(ctx, null, null, x, row, w, 9f, p, alpha);
+                RenderUtils.rounded(ctx, x + w / 2f - 12f, row + 3.5f, 24f, 2f, 1f, HudStyle.a(Theme.mix(HudStyle.INK, 0xFF101012, p), alpha * .7f));
+            }
         }
 
         private float response(int slot, boolean held, float dt) {
@@ -217,6 +276,10 @@ public final class ListElements {
             float elapsed = Math.min(1f, (now - lastFrame) * 1e-9f);
             lastFrame = now;
             boolean live = mc.gui.screen() == null && mc.isWindowActive();
+            if (style.getIndex() == 1) {
+                caps(ctx, mc, x, y, alpha, live, now, elapsed);
+                return;
+            }
             var keys = mc.options;
             float mid = x + w * 0.5f;
             HudStyle.surface(ctx, x, y, w, h, rounded.get() ? 12f : 3f, HudStyle.PANEL, alpha);

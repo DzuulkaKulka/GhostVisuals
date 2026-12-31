@@ -23,9 +23,11 @@ public final class InfoHost extends HudElement {
     private final BooleanSetting showVersion = option(new BooleanSetting("Show version", true));
 
     private final ModeSetting layout = option(new ModeSetting("Layout", new String[]{"Top to bottom", "Left to right"}, 0));
+    private final ModeSetting style = option(HudStyle.tileSetting());
 
     private static final String BRAND = "GhostVisuals";
     private static final float MARK = 13f, MARK_GAP = 2.5f, COL_GAP = 9f, LINE_H = 11f;
+    private static final float TILE_H = 14f;
 
     /** Where each docked row goes in the left-to-right layout: offset from the panel corner and width. */
     private record Cell(RowElement row, float x, float y, float w) {}
@@ -41,6 +43,10 @@ public final class InfoHost extends HudElement {
 
     public InfoHost(BooleanSetting vis) {
         super("watermark", "Watermark", vis, H.LEFT, V.TOP, 6f, 6f, null);
+    }
+
+    private boolean tiles() {
+        return style.getIndex() == 1;
     }
 
     public boolean horizontal() {
@@ -67,7 +73,9 @@ public final class InfoHost extends HudElement {
     private void flow(Minecraft mc, List<RowElement> rows) {
         cells.clear();
         float limit = maxLine(mc);
-        float x = HudStyle.PAD_X, y = HudStyle.PAD_Y, widest = 0f;
+        boolean tiles = tiles();
+        float lineH = tiles ? TILE_H : LINE_H, gap = tiles ? HudStyle.PAD_X * 2f + HudStyle.TILE_GAP : COL_GAP;
+        float x = HudStyle.PAD_X, y = tiles ? 0f : HudStyle.PAD_Y, widest = 0f;
         if (header()) {
             x += brandWidth();
             widest = x;
@@ -75,17 +83,17 @@ public final class InfoHost extends HudElement {
         for (RowElement r : rows) {
             float cw = (r.showLabel.get() ? r.labelW + 4f : 0f) + r.valueW;
             boolean first = x <= HudStyle.PAD_X;
-            float at = first ? x : x + COL_GAP;
+            float at = first ? x : x + gap;
             if (!first && at + cw + HudStyle.PAD_X > limit) {
                 at = HudStyle.PAD_X;
-                y += LINE_H;
+                y += tiles ? lineH + HudStyle.TILE_GAP : lineH;
             }
             cells.add(new Cell(r, at, y, cw));
             x = at + cw;
             widest = Math.max(widest, x);
         }
         targetW = widest + HudStyle.PAD_X;
-        targetH = y + LINE_H + HudStyle.PAD_Y;
+        targetH = y + lineH + (tiles ? 0f : HudStyle.PAD_Y);
     }
 
     private void brand(GuiGraphicsExtractor ctx, float x, float mid, float alpha) {
@@ -131,6 +139,7 @@ public final class InfoHost extends HudElement {
         targetW = HudStyle.PAD_X * 2f + Math.max(headW, rowsW);
         targetH = HudStyle.PAD_Y * 2f + (header() ? LINE_H : 0f)
                 + (header() && !rows.isEmpty() ? 1.5f : 0f) + rows.size() * HudStyle.ROW_H;
+        if (tiles()) targetH = Math.max(0f, ((header() ? 1 : 0) + rows.size()) * (TILE_H + HudStyle.TILE_GAP) - HudStyle.TILE_GAP);
         if (horizontal()) flow(mc, rows);
 
         long now = System.nanoTime();
@@ -155,17 +164,22 @@ public final class InfoHost extends HudElement {
         Minecraft mc = Minecraft.getInstance();
         rects.clear();
 
-        HudStyle.panel(ctx, x, y, w, h, alpha);
+        boolean tiles = tiles();
+        if (!tiles) HudStyle.panel(ctx, x, y, w, h, alpha);
 
         if (horizontal()) {
-            if (header()) brand(ctx, x + HudStyle.PAD_X, y + HudStyle.PAD_Y + LINE_H / 2f, alpha);
+            float lineH = tiles ? TILE_H : LINE_H;
+            if (header()) {
+                if (tiles) HudStyle.tile(ctx, x, y, brandWidth() + HudStyle.PAD_X * 2f, TILE_H, alpha);
+                brand(ctx, x + HudStyle.PAD_X, y + (tiles ? 0f : HudStyle.PAD_Y) + lineH / 2f, alpha);
+            }
             for (Cell c : cells) {
                 RowElement r = c.row();
-                float cx = x + c.x();
-                r.drawText(ctx, mc, editor, cx, cx + r.labelW + 4f, y + c.y() + LINE_H / 2f,
-                        alpha * Math.max(0.15f, r.dockAlpha));
+                float cx = x + c.x(), a = alpha * Math.max(0.15f, r.dockAlpha);
+                if (tiles) HudStyle.tile(ctx, cx - HudStyle.PAD_X, y + c.y(), c.w() + HudStyle.PAD_X * 2f, TILE_H, a);
+                r.drawText(ctx, mc, editor, cx, cx + r.labelW + 4f, y + c.y() + lineH / 2f, a);
                 rects.add(new RowRect(r, x + (c.x() - HudStyle.PAD_X) * scale, y + c.y() * scale,
-                        (c.w() + HudStyle.PAD_X * 2f) * scale, LINE_H * scale));
+                        (c.w() + HudStyle.PAD_X * 2f) * scale, lineH * scale));
             }
             return;
         }
@@ -173,6 +187,23 @@ public final class InfoHost extends HudElement {
         List<RowElement> rows = docked();
         float labelW = 0f;
         for (RowElement r : rows) if (r.showLabel.get()) labelW = Math.max(labelW, r.labelW);
+
+        if (tiles) {
+            float top = y;
+            if (header()) {
+                HudStyle.tile(ctx, x, top, w, TILE_H, alpha);
+                brand(ctx, x + HudStyle.PAD_X, top + TILE_H / 2f, alpha);
+                top += TILE_H + HudStyle.TILE_GAP;
+            }
+            for (RowElement r : rows) {
+                float a = alpha * Math.max(0.15f, r.dockAlpha);
+                HudStyle.tile(ctx, x, top, w, TILE_H, a);
+                r.drawText(ctx, mc, editor, x + HudStyle.PAD_X, x + HudStyle.PAD_X + labelW + 5f, top + TILE_H / 2f, a);
+                rects.add(new RowRect(r, x, y + (top - y) * scale, w * scale, TILE_H * scale));
+                top += TILE_H + HudStyle.TILE_GAP;
+            }
+            return;
+        }
 
         float cy = y + HudStyle.PAD_Y;
         if (header()) {

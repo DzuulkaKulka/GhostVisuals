@@ -14,7 +14,7 @@ import net.minecraft.world.effect.*;
 import java.util.*;
 
 public final class Timers extends HudElement {
-    private record Row(ItemStack stack, Identifier sprite, Component label, String time) {}
+    private record Row(ItemStack stack, Identifier sprite, Component label, String time, int level) {}
     private final List<Row> rows = new ArrayList<>();
     private final boolean effects;
     private static final Map<Identifier,ItemStack> used = new LinkedHashMap<>();
@@ -24,22 +24,23 @@ public final class Timers extends HudElement {
     private int learned = -1;
     private final Map<Identifier,ItemStack> active = new HashMap<>();
     private ItemCooldowns previous;
-    /** Cooldowns only: one list, or a small tile of its own for every item. */
-    private ModeSetting style, direction;
-    private static final float TILE = 24f, TILE_H = 30f, GAP = 1.5f;
+    /** One list, or a tile of its own for every entry: small with the icon and time, or wide with the name too. */
+    private final ModeSetting style = option(new ModeSetting("Style", new String[] { "List", "Icon tiles", "Named tiles" }, 0));
+    private final ModeSetting direction = option(new ModeSetting("Direction", new String[] { "Row", "Column" }, 0)).showWhen(this::tiles);
+    private static final float TILE = 24f, TILE_H = 30f, GAP = HudStyle.TILE_GAP, NAMED_H = 20f, NAMED_GAP = 2f;
 
     public Timers(BooleanSetting vis, boolean effects) {
         super(effects ? "effects" : "cooldowns", effects ? "Potion Effects" : "Cooldowns",
                 vis, H.LEFT, V.CENTER, 7, effects ? -38 : 20, null);
         this.effects = effects;
-        if (!effects) {
-            style = option(new ModeSetting("Style", new String[] { "List", "Tiles" }, 0));
-            direction = option(new ModeSetting("Direction", new String[] { "Row", "Column" }, 0)).showWhen(this::tiles);
-        }
     }
 
     private boolean tiles() {
-        return style != null && style.getIndex() == 1;
+        return style.getIndex() == 1;
+    }
+
+    private boolean named() {
+        return style.getIndex() == 2;
     }
 
     private boolean column() {
@@ -96,7 +97,7 @@ public final class Timers extends HudElement {
         if (e.getAmplifier() > 0) label.append(" " + (e.getAmplifier()+1));
         int sec = (int)Math.ceil(e.getDuration()/20d);
         rows.add(new Row(null, net.minecraft.client.gui.Hud.getMobEffectSprite(e.getEffect()), label,
-                e.isInfiniteDuration() ? "\u221e" : sec/60 + ":" + (sec%60 < 10 ? "0" : "") + sec%60));
+                e.isInfiniteDuration() ? "\u221e" : sec/60 + ":" + (sec%60 < 10 ? "0" : "") + sec%60, e.getAmplifier() + 1));
     }
 
     private void cooldowns(Minecraft mc) {
@@ -128,7 +129,7 @@ public final class Timers extends HudElement {
             int tenths = (ticks+1)/2;
             rows.add(new Row(stack == null ? Items.CLOCK.getDefaultInstance() : stack, null,
                     stack == null ? names.computeIfAbsent(id, Timers::name) : stack.getHoverName(),
-                    tenths/10 + "." + tenths%10 + "s"));
+                    tenths/10 + "." + tenths%10 + "s", 0));
         });
     }
 
@@ -139,15 +140,21 @@ public final class Timers extends HudElement {
             else cooldowns(mc);
         }
         if (editor && rows.isEmpty()) {
-            if (effects) effect(new MobEffectInstance(MobEffects.SPEED, 1200, 1));
+            if (effects) {
+                effect(new MobEffectInstance(MobEffects.SPEED, 1200, 1));
+                if (style.getIndex() != 0) {
+                    effect(new MobEffectInstance(MobEffects.STRENGTH, 1800, 0));
+                    effect(new MobEffectInstance(MobEffects.REGENERATION, 600, 0));
+                }
+            }
             else {
                 var pearl = Items.ENDER_PEARL.getDefaultInstance();
-                rows.add(new Row(pearl, null, pearl.getHoverName(), "1.0s"));
-                if (tiles()) {
+                rows.add(new Row(pearl, null, pearl.getHoverName(), "1.0s", 0));
+                if (style.getIndex() != 0) {
                     var apple = Items.GOLDEN_APPLE.getDefaultInstance();
                     var shield = Items.SHIELD.getDefaultInstance();
-                    rows.add(new Row(apple, null, apple.getHoverName(), "5.0s"));
-                    rows.add(new Row(shield, null, shield.getHoverName(), "3.5s"));
+                    rows.add(new Row(apple, null, apple.getHoverName(), "5.0s", 0));
+                    rows.add(new Row(shield, null, shield.getHoverName(), "3.5s", 0));
                 }
             }
         }
@@ -163,9 +170,9 @@ public final class Timers extends HudElement {
         }
         for (Row row : rows) {
             w = Math.max(w, 36 + mc.font.width(row.label) + mc.font.width(row.time));
-            h += 18;
+            h += named() ? NAMED_H + NAMED_GAP : 18;
         }
-        if (h > 0) h += 4;
+        if (h > 0) h += named() ? -NAMED_GAP : 4;
         runtimeScale = Math.min(.8f, (mc.getWindow().getGuiScaledWidth() - 8f) / (Math.max(1f, w) * scale));
     }
 
@@ -178,24 +185,58 @@ public final class Timers extends HudElement {
                 var pose = ctx.pose();
                 pose.pushMatrix();
                 pose.translate(tx + TILE / 2f - 8f, ty + 2f);
-                ctx.item(row.stack, 0, 0);
+                icon(ctx, row, 0, 0);
+                // without the name the level has to be readable on the icon
+                if (row.level > 1) {
+                    String level = Integer.toString(row.level);
+                    ctx.text(font, level, 17 - font.width(level), 9, HudStyle.a(0xffffffff, alpha), true);
+                }
                 pose.popMatrix();
-                HudStyle.text(ctx, com.ghostvisuals.client.gui.Msdf.Face.MEDIUM, row.time,
-                        tx + (TILE - HudStyle.width(com.ghostvisuals.client.gui.Msdf.Face.MEDIUM, row.time, 7.5f)) / 2f,
-                        ty + 24f, HudStyle.a(0xffb7dafa, alpha), 7.5f);
+                if (row.time.equals("\u221e")) {
+                    pose.pushMatrix();
+                    pose.translate(tx + (TILE - font.width(row.time)) / 2f, ty + 20f);
+                    ctx.text(font, row.time, 0, 0, HudStyle.a(0xffb7dafa, alpha), false);
+                    pose.popMatrix();
+                } else {
+                    var face = com.ghostvisuals.client.gui.Msdf.Face.MEDIUM;
+                    float em = Math.min(7.5f, (TILE - 3f) / HudStyle.width(face, row.time, 1f));
+                    HudStyle.text(ctx, face, row.time, tx + (TILE - HudStyle.width(face, row.time, em)) / 2f,
+                            ty + 24f, HudStyle.a(0xffb7dafa, alpha), em);
+                }
                 if (column()) ty += TILE_H + GAP;
                 else tx += TILE + GAP;
             }
             return;
         }
+        if (named()) {
+            var pose = ctx.pose();
+            pose.pushMatrix();
+            pose.translate(x, y);
+            for (Row row : rows) {
+                HudStyle.tile(ctx, 0, 0, w, NAMED_H, alpha);
+                line(ctx, font, row, 4, 2, (int) w - 6);
+                pose.translate(0, NAMED_H + NAMED_GAP);
+            }
+            pose.popMatrix();
+            return;
+        }
         HudStyle.panel(ctx,x,y,w,h,alpha);
         int top = Math.round(y)+3, left = Math.round(x)+4;
         for (Row row : rows) {
-            if (row.sprite != null) ctx.blitSprite(RenderPipelines.GUI_TEXTURED,row.sprite,left,top,16,16);
-            else ctx.item(row.stack,left,top);
-            ctx.text(font,row.label,left+19,top+4,0xffffffff,false);
-            ctx.text(font,row.time,Math.round(x+w)-6-font.width(row.time),top+4,0xffb7dafa,false);
+            line(ctx, font, row, left, top, Math.round(x+w)-6);
             top += 18;
         }
+    }
+
+    private static void icon(GuiGraphicsExtractor ctx, Row row, int x, int y) {
+        if (row.sprite != null) ctx.blitSprite(RenderPipelines.GUI_TEXTURED, row.sprite, x, y, 16, 16);
+        else ctx.item(row.stack, x, y);
+    }
+
+    /** The icon on the left, then the name, and the time ending at {@code right}. */
+    private static void line(GuiGraphicsExtractor ctx, net.minecraft.client.gui.Font font, Row row, int left, int top, int right) {
+        icon(ctx, row, left, top);
+        ctx.text(font, row.label, left + 19, top + 4, 0xffffffff, false);
+        ctx.text(font, row.time, right - font.width(row.time), top + 4, 0xffb7dafa, false);
     }
 }

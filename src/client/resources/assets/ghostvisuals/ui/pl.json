@@ -892,6 +892,9 @@
   "Subtitle Y": "Subtitle w pionie",
   "List": "Lista",
   "Tiles": "Osobne kafelki",
+  "One panel": "Jeden panel",
+  "Icon tiles": "Kafelki bez nazwy",
+  "Named tiles": "Kafelki z nazwą",
   "Direction": "Kierunek",
   "Row": "W rzędzie",
   "Column": "W kolumnie"
