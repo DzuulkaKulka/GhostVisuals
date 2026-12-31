@@ -24,6 +24,15 @@ final class HotbarHud extends HudElement {
         super("hotbar", "Hotbar", visible, H.CENTER, V.BOTTOM, 0, 0, null);
     }
 
+    @Override public boolean replacesGame() {
+        return true;
+    }
+
+    /** Same rounding as the game, so the slots do not land half a pixel aside on odd widths. */
+    @Override public float anchorX(int sw) {
+        return ha == H.CENTER && ox == 0f ? sw / 2 - WIDTH / 2f * drawScale() : super.anchorX(sw);
+    }
+
     private static Player player(Minecraft mc) {
         return mc.getCameraEntity() instanceof Player p ? p : null;
     }

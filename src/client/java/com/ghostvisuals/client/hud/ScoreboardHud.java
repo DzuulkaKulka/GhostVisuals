@@ -40,6 +40,10 @@ final class ScoreboardHud extends HudElement {
         super("scoreboard", "Scoreboard", visible, H.RIGHT, V.CENTER, 2, 0, null);
     }
 
+    @Override public boolean replacesGame() {
+        return true;
+    }
+
     /** Until it is moved, the panel grows like the vanilla sidebar (mostly upwards from the middle). */
     @Override public float anchorY(int sh) {
         if (va != V.CENTER || oy != 0f) return super.anchorY(sh);

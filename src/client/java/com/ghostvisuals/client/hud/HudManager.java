@@ -111,7 +111,7 @@ public final class HudManager {
         if (!replacesHotbar()) return null;
         HudElement bar = instance.hotbar;
         if (!bar.placed || bar.w <= 0f) return null;
-        float scale = bar.drawScale(), top = bar.dy - 3f * scale;
+        float scale = bar.drawScale(), top = bar.dy - 2f * scale; // the same gap as in the game
         if (top < 32f * scale) return null;
         return new float[] {bar.dx + bar.sw() / 2f, top, scale};
     }

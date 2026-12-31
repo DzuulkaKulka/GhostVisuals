@@ -454,7 +454,8 @@ public final class HudEditing {
                 target.visible.set(true);
                 if (target instanceof RowElement row) hud().detach(row, addX, addY, sw, sh);
                 else target.measure(net.minecraft.client.Minecraft.getInstance(), true);
-                target.setFromPosition(Math.max(0, Math.min(addX, sw-target.sw())),
+                if (target.replacesGame()) target.goHome();
+                else target.setFromPosition(Math.max(0, Math.min(addX, sw-target.sw())),
                         Math.max(0, Math.min(addY, sh-target.sh())), sw, sh);
                 target.placed = false;
                 break;
@@ -589,7 +590,13 @@ public final class HudEditing {
 
         float cx = (sw - ew) / 2f;
         float cy = (sh - eh) / 2f;
-        if (Math.abs(x - 6f) < SNAP) {
+        // an element that replaces a part of the game also snaps to where the game has it
+        float[] home = e.replacesGame() ? e.home(sw, sh) : null;
+        if (home != null && Math.abs(x - home[0]) < SNAP) {
+            x = home[0];
+            drag.guideX = true;
+            drag.guideXPos = e.defH == HudElement.H.LEFT ? x : e.defH == HudElement.H.RIGHT ? x + ew : x + ew / 2f;
+        } else if (Math.abs(x - 6f) < SNAP) {
             x = 6f;
             drag.guideX = true;
             drag.guideXPos = 6f;
@@ -602,7 +609,11 @@ public final class HudEditing {
             drag.guideX = true;
             drag.guideXPos = sw / 2f;
         }
-        if (Math.abs(y - 6f) < SNAP) {
+        if (home != null && Math.abs(y - home[1]) < SNAP) {
+            y = home[1];
+            drag.guideY = true;
+            drag.guideYPos = e.defV == HudElement.V.TOP ? y : e.defV == HudElement.V.BOTTOM ? y + eh : y + eh / 2f;
+        } else if (Math.abs(y - 6f) < SNAP) {
             y = 6f;
             drag.guideY = true;
             drag.guideYPos = 6f;
@@ -663,6 +674,10 @@ public final class HudEditing {
             if (drag.dockHorizontal != null) hud().host().setHorizontal(drag.dockHorizontal);
         } else {
             e.setFromPosition(drag.x, drag.y, sw, sh);
+            if (e.replacesGame()) {
+                float[] home = e.home(sw, sh);
+                if (Math.abs(drag.x - home[0]) < .01f && Math.abs(drag.y - home[1]) < .01f) e.goHome();
+            }
         }
         drag = null;
         return true;

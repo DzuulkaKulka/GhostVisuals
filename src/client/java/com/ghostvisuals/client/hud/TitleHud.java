@@ -35,6 +35,10 @@ public final class TitleHud extends HudElement {
         super("title", "Title", vis, H.CENTER, V.CENTER, 0, -6, null);
     }
 
+    @Override public boolean replacesGame() {
+        return true;
+    }
+
     private static Source source(Minecraft mc) {
         //#if 26.2
         return (Source) mc.gui.hud;

@@ -150,14 +150,40 @@ public abstract class HudElement {
         }
     }
 
-    /** Place, size and every option; only whether the element is shown stays as it is. */
-    public void reset() {
-        optionDefaults.forEach(Runnable::run);
+    /** True when the element stands in for something the game draws; it is added where the game has it. */
+    public boolean replacesGame() {
+        return false;
+    }
+
+    /** Back to the default place; size and options stay. */
+    public void goHome() {
         ha = defH;
         va = defV;
         ox = defOx;
         oy = defOy;
         dock = defDock;
+    }
+
+    /** On-screen top-left of the default place at the current size. */
+    public float[] home(int sw, int sh) {
+        H h0 = ha;
+        V v0 = va;
+        float x0 = ox, y0 = oy;
+        String d0 = dock;
+        goHome();
+        float[] at = {anchorX(sw), anchorY(sh)};
+        ha = h0;
+        va = v0;
+        ox = x0;
+        oy = y0;
+        dock = d0;
+        return at;
+    }
+
+    /** Place, size and every option; only whether the element is shown stays as it is. */
+    public void reset() {
+        optionDefaults.forEach(Runnable::run);
+        goHome();
         scale = defScale;
     }
 
