@@ -2827,6 +2827,13 @@ public class ClickGuiScreen extends Screen {
                 float p = anim("accOn" + i, on[i], dt);
                 switchControl(ctx, x + w - 20f - TOGGLE_W, mid - TOGGLE_H / 2f, p);
                 room = w - 58f - TOGGLE_W - 28f;
+                if (i == 1) {
+                    float ew = accountEditW(), ex = x + w - 20f - TOGGLE_W - 10f - ew;
+                    float eh = anim("accEdit", accountOpen && hit(mx, my, ex, mid - 13f, ew, 26f), dt);
+                    RenderUtils.rounded(ctx, ex, mid - 13f, ew, 26f, 8f, m(Theme.mix(0x1FFFFFFF, 0x40FFFFFF, eh)));
+                    RenderUtils.textCenteredX(ctx, Msdf.Face.MEDIUM, Lang.t("Edit"), ex + ew / 2f, mid, m(INK), s(12f));
+                    room -= ew + 10f;
+                }
             } else {
                 String key = bindingEmote ? "..." : com.ghostvisuals.client.GhostClient.emoteKeyLabel();
                 key = RenderUtils.clip(font, key, 92f, s(12f));
@@ -2838,7 +2845,7 @@ public class ClickGuiScreen extends Screen {
             }
             String hint = switch (i) {
                 case 0 -> com.ghostvisuals.client.online.GhostOnline.hint();
-                case 1 -> on[1] ? Lang.t("Shown on your Discord profile") : Lang.t("Hidden on Discord");
+                case 1 -> on[1] ? Lang.t("Shown on Discord") : Lang.t("Hidden on Discord");
                 default -> bindingEmote ? Lang.t("Press a key, Esc to cancel") : Lang.t("Opens the emote wheel");
             };
             RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, Lang.t(ACC_ROWS[i]), ix + 58f, mid - 7f, m(INK), s(13f));
@@ -2846,6 +2853,10 @@ public class ClickGuiScreen extends Screen {
         }
         pose.popMatrix();
         al = 1f;
+    }
+
+    private static float accountEditW() {
+        return RenderUtils.stringWidth(Msdf.Face.MEDIUM, Lang.t("Edit")) * s(12f) + 20f;
     }
 
     private boolean accountClick(float mx, float my, int button) {
@@ -2859,7 +2870,10 @@ public class ClickGuiScreen extends Screen {
         int row = (int) Math.floor((my - at[1] - ACC_HEAD - 2f) / ACC_ROW);
         if (button != 0 || my < at[1] + ACC_HEAD + 2f || row >= ACC_ROWS.length) return true;
         if (row == 0) com.ghostvisuals.client.online.GhostOnline.set(!com.ghostvisuals.client.online.GhostOnline.isOn());
-        else if (row == 1) Theme.setDiscordStatus(!Theme.discordStatus());
+        else if (row == 1 && hit(mx, my, at[0] + ACC_W - 30f - TOGGLE_W - accountEditW(),
+                at[1] + ACC_HEAD + 2f + 1.5f * ACC_ROW - 13f, accountEditW(), 26f)) {
+            Minecraft.getInstance().gui.setScreen(new DiscordScreen(this));
+        } else if (row == 1) Theme.setDiscordStatus(!Theme.discordStatus());
         else bindingEmote = !waiting;
         return true;
     }

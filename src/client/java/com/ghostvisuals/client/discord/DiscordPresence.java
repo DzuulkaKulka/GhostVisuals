@@ -12,8 +12,8 @@ import java.util.UUID;
 
 /**
  * Discord Rich Presence over the local Discord connection (a pipe on Windows, a socket file on Linux and Mac). Shows "GhostVisuals" through the
- * activity name override, so no own Discord application is needed. Never sends a server address,
- * nickname or world name.
+ * activity name override, so no own Discord application is needed. The server, nick or song are sent
+ * only when the player puts them in the text, see {@link DiscordText}.
  */
 public final class DiscordPresence {
 
@@ -28,7 +28,8 @@ public final class DiscordPresence {
     private static final long RETRY_MS = 15_000, REFRESH_MS = 30_000, MIN_GAP_MS = 5_000;
 
     private static final long STARTED = System.currentTimeMillis() / 1000;
-    private static volatile String state = "In the menu";
+    private static volatile DiscordText.Shown state;
+    private static int ticks;
     private static boolean running;
 
     private static final boolean WINDOWS = System.getProperty("os.name", "").startsWith("Windows");
@@ -50,7 +51,8 @@ public final class DiscordPresence {
 
     /** Called from the client tick; only remembers what to show. */
     public static void tick(Minecraft mc) {
-        state = mc.level == null ? "In the menu" : mc.hasSingleplayerServer() ? "Singleplayer" : "Multiplayer";
+        if (!Theme.discordStatus()) state = null;
+        else if (state == null || ticks++ % 20 == 0) state = DiscordText.current(mc);
     }
 
     private static void loop() {
@@ -68,9 +70,9 @@ public final class DiscordPresence {
                         connect();
                     }
                 } else {
-                    String current = state;
-                    boolean changed = !(current + iconFile()).equals(sent);
-                    if (now - sentAt >= REFRESH_MS || changed && now - sentAt >= MIN_GAP_MS) {
+                    DiscordText.Shown current = state;
+                    boolean changed = current != null && !(current + iconFile()).equals(sent);
+                    if (current != null && now - sentAt >= REFRESH_MS || changed && now - sentAt >= MIN_GAP_MS) {
                         publish(current);
                     }
                 }
@@ -110,29 +112,27 @@ public final class DiscordPresence {
     }
 
     private static String iconBase() {
-        try {
-            java.nio.file.Path f = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
-                    .resolve("ghostvisuals").resolve("rpc.json");
-            if (java.nio.file.Files.exists(f)) {
-                JsonObject o = com.google.gson.JsonParser.parseString(
-                        java.nio.file.Files.readString(f, StandardCharsets.UTF_8)).getAsJsonObject();
-                if (o.has("iconBase")) return o.get("iconBase").getAsString().trim();
-            }
-        } catch (Exception ignored) {
-        }
-        return ICON_BASE;
+        String own = DiscordText.iconBase();
+        return own == null ? ICON_BASE : own;
     }
 
-    private static void publish(String current) throws IOException {
+    /** Seconds since the game started, for the preview. */
+    public static long played() {
+        return System.currentTimeMillis() / 1000 - STARTED;
+    }
+
+    private static JsonObject activity(DiscordText.Shown current) {
         JsonObject activity = new JsonObject();
-        activity.addProperty("name", "GhostVisuals");
+        activity.addProperty("name", current.name());
         activity.addProperty("type", 0);
         activity.addProperty("status_display_type", 0);
-        activity.addProperty("details", "Minecraft visuals");
-        activity.addProperty("state", current);
-        JsonObject timestamps = new JsonObject();
-        timestamps.addProperty("start", STARTED);
-        activity.add("timestamps", timestamps);
+        if (!current.first().isEmpty()) activity.addProperty("details", current.first());
+        if (!current.second().isEmpty()) activity.addProperty("state", current.second());
+        if (current.time()) {
+            JsonObject timestamps = new JsonObject();
+            timestamps.addProperty("start", STARTED);
+            activity.add("timestamps", timestamps);
+        }
         String base = iconBase();
         if (!base.isEmpty()) {
             JsonObject assets = new JsonObject();
@@ -141,16 +141,21 @@ public final class DiscordPresence {
             activity.add("assets", assets);
         }
 
-        JsonObject button = new JsonObject();
-        button.addProperty("label", "Get GhostVisuals");
-        button.addProperty("url", "https://ghostvisuals.xyz");
-        com.google.gson.JsonArray buttons = new com.google.gson.JsonArray();
-        buttons.add(button);
-        activity.add("buttons", buttons);
+        if (current.button()) {
+            JsonObject button = new JsonObject();
+            button.addProperty("label", "Get GhostVisuals");
+            button.addProperty("url", "https://ghostvisuals.xyz");
+            com.google.gson.JsonArray buttons = new com.google.gson.JsonArray();
+            buttons.add(button);
+            activity.add("buttons", buttons);
+        }
+        return activity;
+    }
 
+    private static void publish(DiscordText.Shown current) throws IOException {
         JsonObject args = new JsonObject();
         args.addProperty("pid", ProcessHandle.current().pid());
-        args.add("activity", activity);
+        args.add("activity", activity(current));
 
         JsonObject frame = new JsonObject();
         frame.addProperty("cmd", "SET_ACTIVITY");
