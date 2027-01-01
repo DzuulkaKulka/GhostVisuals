@@ -12,8 +12,8 @@ import java.util.UUID;
 
 /**
  * Discord Rich Presence over the local Discord connection (a pipe on Windows, a socket file on Linux and Mac). Shows "GhostVisuals" through the
- * activity name override, so no own Discord application is needed. The server, nick or song are sent
- * only when the player puts them in the text, see {@link DiscordText}.
+ * activity name override, so no own Discord application is needed. The server or song are sent
+ * only when the player picks a line with them, see {@link DiscordText}.
  */
 public final class DiscordPresence {
 

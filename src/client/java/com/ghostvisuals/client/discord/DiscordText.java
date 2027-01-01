@@ -2,7 +2,6 @@ package com.ghostvisuals.client.discord;
 
 import com.ghostvisuals.GhostMod;
 import com.ghostvisuals.client.hud.MediaBridge;
-import com.ghostvisuals.client.module.modules.player.NameChanger;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -15,20 +14,21 @@ import net.minecraft.world.level.Level;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * What the Discord status says. The player writes the lines and can put words such as {server} in them.
+ * What the Discord status says. The title is fixed and both lines are picked from a ready list: nobody can type a text of their own,
+ * so nothing that breaks Discord's rules gets onto a profile through the mod.
  * It lives in config/ghostvisuals/rpc.json and not in a config, so it is never shared and a friend's config never changes it.
  */
 public final class DiscordText {
 
-    public static final int MAX = 100;
-    /** The title and the two lines under it. */
-    public static final String[] STANDARD = {"GhostVisuals", "Minecraft visuals", "{mode}"};
-    /** Words that are replaced with what is going on in the game. */
-    public static final String[] WORDS = {"server", "version", "mode", "players", "dimension", "item", "song", "nick"};
+    private static final String TITLE = "GhostVisuals";
+    /** The only lines there are; an empty one is not shown. Words in brackets are replaced with what is going on in the game. */
+    public static final String[] LINES = {"Minecraft visuals", "{mode}", "Playing on {server}", "Minecraft {version}", "Players online: {players}",
+            "In the {dimension}", "Holding {item}", "Listening to {song}", ""};
 
     /** What Discord gets; an empty line is not sent. */
     public record Shown(String name, String first, String second, boolean time, boolean button) {
@@ -37,7 +37,7 @@ public final class DiscordText {
     private static final Pattern WORD = Pattern.compile("\\{([a-z]+)}");
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("ghostvisuals").resolve("rpc.json");
 
-    private static final String[] lines = STANDARD.clone();
+    private static final String[] lines = {LINES[0], LINES[1]};
     private static boolean time = true, button = true;
     private static String iconBase;
 
@@ -73,8 +73,7 @@ public final class DiscordText {
         try {
             JsonObject o = read();
             if (o.has("iconBase")) iconBase = o.get("iconBase").getAsString().trim();
-            String[] keys = {"title", "line1", "line2"};
-            for (int i = 0; i < keys.length; i++) if (o.has(keys[i])) lines[i] = clean(o.get(keys[i]).getAsString());
+            for (int i = 0; i < lines.length; i++) if (o.has("line" + (i + 1))) lines[i] = known(o.get("line" + (i + 1)).getAsString(), lines[i]);
             if (o.has("time")) time = o.get("time").getAsBoolean();
             if (o.has("button")) button = o.get("button").getAsBoolean();
         } catch (Exception e) {
@@ -82,10 +81,9 @@ public final class DiscordText {
         }
     }
 
-    public static void set(String title, String first, String second, boolean showTime, boolean showButton) {
-        lines[0] = clean(title);
-        lines[1] = clean(first);
-        lines[2] = clean(second);
+    public static void set(String first, String second, boolean showTime, boolean showButton) {
+        lines[0] = known(first, lines[0]);
+        lines[1] = known(second, lines[1]);
         time = showTime;
         button = showButton;
         JsonObject o;
@@ -94,9 +92,9 @@ public final class DiscordText {
         } catch (Exception e) {
             o = new JsonObject();
         }
-        o.addProperty("title", lines[0]);
-        o.addProperty("line1", lines[1]);
-        o.addProperty("line2", lines[2]);
+        o.remove("title"); // 1.16.8 let you type it
+        o.addProperty("line1", lines[0]);
+        o.addProperty("line2", lines[1]);
         o.addProperty("time", time);
         o.addProperty("button", button);
         try {
@@ -107,22 +105,21 @@ public final class DiscordText {
         }
     }
 
-    private static String clean(String text) {
-        String t = text.strip();
-        return t.length() > MAX ? t.substring(0, MAX) : t;
+    /** Also keeps out anything typed into the file by hand or saved by 1.16.8. */
+    private static String known(String text, String otherwise) {
+        return Arrays.asList(LINES).contains(text) ? text : otherwise;
     }
 
     static Shown current(Minecraft mc) {
-        return fill(mc, lines[0], lines[1], lines[2], time, button);
+        return fill(mc, lines[0], lines[1], time, button);
     }
 
     /** Fills the words in. Also used for the preview, so it shows exactly what Discord gets. */
-    public static Shown fill(Minecraft mc, String title, String first, String second, boolean time, boolean button) {
-        String name = line(mc, clean(title)), a = line(mc, clean(first)), b = line(mc, clean(second));
-        if (name.isEmpty()) name = STANDARD[0];
+    public static Shown fill(Minecraft mc, String first, String second, boolean time, boolean button) {
+        String a = line(mc, known(first, LINES[0])), b = line(mc, known(second, LINES[1]));
         // both lines can end up as "In the menu" or "Singleplayer"
         if (b.equals(a)) b = "";
-        return new Shown(fit(name), fit(a), fit(b), time, button);
+        return new Shown(TITLE, fit(a), fit(b), time, button);
     }
 
     /** One line. A word without a value would leave half a sentence, so such a line says where you are or goes away. */
@@ -132,8 +129,7 @@ public final class DiscordText {
         while (m.find()) {
             String word = m.group(1), value = value(mc, word);
             if (value == null) {
-                if (!java.util.Arrays.asList(WORDS).contains(word)) value = m.group();
-                else if (word.equals("song") || word.equals("item") && mc.level != null) return "";
+                if (word.equals("song") || word.equals("item") && mc.level != null) return "";
                 else return mode(mc);
             }
             m.appendReplacement(out, Matcher.quoteReplacement(value));
@@ -146,13 +142,13 @@ public final class DiscordText {
         return switch (word) {
             case "version" -> SharedConstants.getCurrentVersion().name();
             case "mode" -> mode(mc);
-            case "nick" -> mc.getUser() == null ? null : NameChanger.apply(mc.getUser().getName());
             case "song" -> song();
             case "server" -> in ? server(mc) : null;
             case "players" -> in && mc.getConnection() != null ? String.valueOf(mc.getConnection().getOnlinePlayers().size()) : null;
             case "dimension" -> in ? dimension(mc) : null;
+            // not the name given on an anvil, that can be any text
             case "item" -> !in || mc.player.getMainHandItem().isEmpty() ? null
-                    : mc.player.getMainHandItem().getHoverName().getString().replaceAll("§.", "").strip();
+                    : mc.player.getMainHandItem().getItemName().getString().replaceAll("§.", "").strip();
             default -> null;
         };
     }
