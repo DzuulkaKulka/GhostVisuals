@@ -2846,7 +2846,8 @@ public class ClickGuiScreen extends Screen {
             String hint = switch (i) {
                 case 0 -> com.ghostvisuals.client.online.GhostOnline.hint();
                 case 1 -> on[1] ? Lang.t("Shown on Discord") : Lang.t("Hidden on Discord");
-                default -> bindingEmote ? Lang.t("Press a key, Esc to cancel") : Lang.t("Opens the emote wheel");
+                default -> bindingEmote ? Lang.t("Press a key, Esc to unbind")
+                        : com.ghostvisuals.client.GhostClient.emoteKeySet() ? Lang.t("Opens the emote wheel") : Lang.t("No key, click to set one");
             };
             RenderUtils.textCentered(ctx, Msdf.Face.MEDIUM, Lang.t(ACC_ROWS[i]), ix + 58f, mid - 7f, m(INK), s(13f));
             RenderUtils.textCentered(ctx, Msdf.Face.REGULAR, RenderUtils.clip(font, hint, room, s(10f)), ix + 58f, mid + 9f, m(MUTED), s(10f));
@@ -3288,7 +3289,7 @@ public class ClickGuiScreen extends Screen {
         if (bindingEmote) {
             if (key == GLFW.GLFW_KEY_UNKNOWN) return true;
             bindingEmote = false;
-            if (key != GLFW.GLFW_KEY_ESCAPE) com.ghostvisuals.client.GhostClient.bindEmoteKey(event);
+            com.ghostvisuals.client.GhostClient.bindEmoteKey(event);
             return true;
         }
         if (bindingHud) {

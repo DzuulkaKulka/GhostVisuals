@@ -941,6 +941,7 @@
   "Website button": "Przycisk do strony",
   "Discord RPC is off": "Discord RPC jest wyłączony",
   "Hidden on Discord": "Ukryte na Discordzie",
-  "Press a key, Esc to cancel": "Naciśnij klawisz, Esc anuluje",
+  "Press a key, Esc to unbind": "Naciśnij klawisz, Esc usuwa",
+  "No key, click to set one": "Brak klawisza, kliknij i ustaw",
   "Opens the emote wheel": "Otwiera koło emotek"
 }

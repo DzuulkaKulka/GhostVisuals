@@ -35,7 +35,7 @@ public class GhostClient implements ClientModInitializer {
     }
 
     public static String emoteKeyLabel() {
-        return emoteKey.getTranslatedKeyMessage().getString();
+        return emoteKey.isUnbound() ? Lang.t("None") : emoteKey.getTranslatedKeyMessage().getString();
     }
 
     public static boolean matchesEmoteKey(net.minecraft.client.input.KeyEvent event) {
@@ -54,8 +54,13 @@ public class GhostClient implements ClientModInitializer {
         return key.getType() == InputConstants.Type.KEYSYM && key.getValue() > 0 && GLFW.glfwGetKey(window, key.getValue()) == GLFW.GLFW_PRESS;
     }
 
+    public static boolean emoteKeySet() {
+        return !emoteKey.isUnbound();
+    }
+
+    /** Escape leaves the emote wheel without a key. */
     public static void bindEmoteKey(net.minecraft.client.input.KeyEvent event) {
-        emoteKey.setKey(InputConstants.getKey(event));
+        emoteKey.setKey(event.key() == GLFW.GLFW_KEY_ESCAPE ? InputConstants.UNKNOWN : InputConstants.getKey(event));
         KeyMapping.resetMapping();
         net.minecraft.client.Minecraft.getInstance().options.save();
     }
